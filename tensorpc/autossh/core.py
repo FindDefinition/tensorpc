@@ -749,6 +749,16 @@ class VscodeStyleSSHClientStreamSession(asyncssh.stream.SSHClientStreamSession
             pat = re.compile(separators)
         curbuf = 0
         buflen = 0
+        def _flush_buf(buf, curbuf: int, idx: int):
+            recv_buf[:curbuf] = []
+            recv_buf[0] = buf[idx:]
+            buf = buf[:idx]
+            self._recv_buf_len -= idx
+
+            if not recv_buf[0]:
+                recv_buf.pop(0)
+            return buf
+
         async with self._read_locks[datatype]:
             while True:
                 while curbuf < len(recv_buf):
@@ -788,44 +798,23 @@ class VscodeStyleSSHClientStreamSession(asyncssh.stream.SSHClientStreamSession
                             match = pat.search(buf, start)
                             if match:
                                 idx = match.end()
-                                recv_buf[:curbuf] = []
-                                recv_buf[0] = buf[idx:]
-                                buf = buf[:idx]
-                                self._recv_buf_len -= idx
-
-                                if not recv_buf[0]:
-                                    recv_buf.pop(0)
+                                buf = _flush_buf(buf, curbuf, idx)
                                 self._maybe_resume_reading()
                                 return buf, LineEventType.VSCODE_EVENT_END
                         else:
                             idx = idx_start_all
-                            recv_buf[:curbuf] = []
-                            recv_buf[0] = buf[idx:]
-                            buf = buf[:idx]
-                            self._recv_buf_len -= idx
-                            if not recv_buf[0]:
-                                recv_buf.pop(0)
+                            buf = _flush_buf(buf, curbuf, idx)
                             self._maybe_resume_reading()
                             return buf, LineEventType.VSCODE_EVENT_INCOMPLETE_END
                     elif idx_start_all == -1 and idx_end != -1:
                         idx = idx_end + 1
-                        recv_buf[:curbuf] = []
-                        recv_buf[0] = buf[idx:]
-                        buf = buf[:idx]
-                        self._recv_buf_len -= idx
-                        if not recv_buf[0]:
-                            recv_buf.pop(0)
+                        buf = _flush_buf(buf, curbuf, idx)
                         self._maybe_resume_reading()
                         return buf, LineEventType.VSCODE_EVENT_INCOMPLETE_END
                     elif idx_start_all != -1 and idx_end == -1:
                         if idx_start_all != 0:
                             idx = idx_start_all
-                            recv_buf[:curbuf] = []
-                            recv_buf[0] = buf[idx:]
-                            buf = buf[:idx]
-                            self._recv_buf_len -= idx
-                            if not recv_buf[0]:
-                                recv_buf.pop(0)
+                            buf = _flush_buf(buf, curbuf, idx)
                             self._maybe_resume_reading()
                             return buf, LineEventType.UNKNOWN_INCOMPLETE_END
                     else:
@@ -833,22 +822,12 @@ class VscodeStyleSSHClientStreamSession(asyncssh.stream.SSHClientStreamSession
                         idx_r_buf = buf.rfind(b"\r")
                         if idx != -1:
                             idx += 1
-                            recv_buf[:curbuf] = []
-                            recv_buf[0] = buf[idx:]
-                            buf = buf[:idx]
-                            self._recv_buf_len -= idx
-                            if not recv_buf[0]:
-                                recv_buf.pop(0)
+                            buf = _flush_buf(buf, curbuf, idx)
                             self._maybe_resume_reading()
                             return buf, LineEventType.LINE_END
                         if idx_r_buf >= self._rbuf_max_length:
                             idx = idx_r_buf + 1
-                            recv_buf[:curbuf] = []
-                            recv_buf[0] = buf[idx:]
-                            buf = buf[:idx]
-                            self._recv_buf_len -= idx
-                            if not recv_buf[0]:
-                                recv_buf.pop(0)
+                            buf = _flush_buf(buf, curbuf, idx)
                             self._maybe_resume_reading()
                             return buf, LineEventType.RBUF_OVERFLOW
 
@@ -1347,6 +1326,9 @@ class SSHClient:
                 session.uid = self.uid
                 if init_cmd_pairs is None:
                     init_cmd_pairs = []
+                fwd_ports, rfwd_ports, fwd_listeners, rfwd_listeners = await self._handle_forward_ports(conn, forward_ports, r_forward_ports)
+                if env_port_modifier is not None and (rfwd_ports or fwd_ports):
+                    env_port_modifier(fwd_ports, rfwd_ports, env)
                 if env:
                     if self.encoding is None:
                         cmds2: list[bytes] = []
@@ -1386,13 +1368,10 @@ class SSHClient:
                 raw_ev_task = asyncio.create_task(raw_ev.wait(), name="autossh-raw-wait")
                 if enable_raw_event:
                     wait_tasks.append(raw_ev_task)
-                fwd_ports, rfwd_ports, fwd_listeners, rfwd_listeners = await self._handle_forward_ports(conn, forward_ports, r_forward_ports)
                 # for listener in rfwd_listeners:
                 #     wait_tasks.append(asyncio.create_task(listener.wait_closed()))
                 # for listener in fwd_listeners:
                 #     wait_tasks.append(asyncio.create_task(listener.wait_closed()))
-                if env_port_modifier is not None and (rfwd_ports or fwd_ports):
-                    env_port_modifier(fwd_ports, rfwd_ports, env)
                 await peer_client.is_inited_ev.wait()
                 if init_event is not None:
                     init_event.set()
