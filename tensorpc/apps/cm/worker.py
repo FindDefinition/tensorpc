@@ -794,7 +794,7 @@ class SSHA2AWorker:
             try:
                 assert isinstance(self._raft_node.state_machine, A2AStateMachine)
                 worker_status_dict = self._raft_node.state_machine.worker_status_dict
-                raft_workers = self._raft_node.state_machine.raft_state["workers"]
+                raft_workers = self._raft_node.state_machine.raft_state["workers"].copy()
                 for worker_id, worker_state in raft_workers.items():
                     worker_info = worker_state["worker_info"]
                     if not worker_state["is_connected"]:

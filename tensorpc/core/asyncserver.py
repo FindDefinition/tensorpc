@@ -228,12 +228,14 @@ async def serve_service(
         raise RuntimeError("Cannot find free port")
     server_core = service.server_core
     server_core._set_port(port)
-    await server_core.run_event_async(ServiceEventType.BeforeServerStart)
+    with server_core.enter_exec_context(is_loopback_call=True):
+        await server_core.run_event_async(ServiceEventType.BeforeServerStart)
     if start_thread_ev is not None:
         start_thread_ev.set()
     await server.start()
     loop = asyncio.get_running_loop()
-    await server_core.run_event_async(ServiceEventType.AfterServerStart)
+    with server_core.enter_exec_context(is_loopback_call=True):
+        await server_core.run_event_async(ServiceEventType.AfterServerStart)
 
     async def server_graceful_shutdown():
         # Shuts down the server with 5 seconds of grace period. During the
@@ -249,7 +251,8 @@ async def serve_service(
     # this may be run in keyboard handler.
     async with server_core._shutdown_handler_lock:
         if not server_core._is_exit_async_run:
-            await server_core.run_event_async(ServiceEventType.Exit)
+            with server_core.enter_exec_context(is_loopback_call=True):
+                await server_core.run_event_async(ServiceEventType.Exit)
             server_core._is_exit_async_run = True
 
 
