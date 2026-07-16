@@ -7,7 +7,7 @@ class AsyncRPCCommBase(ABC):
                           target_addr: str,
                           key: str,
                           *args: Any,
-                          rpc_timeout: Optional[int] = None,
+                          rpc_timeout: int | None = None,
                           rpc_wait_for_ready: bool = False,
                           **kwargs: Any) -> Any:
         """Make an asynchronous remote call to the target."""
@@ -17,7 +17,7 @@ class AsyncRPCCommBase(ABC):
                           target_addr: str,
                           key: str,
                           *args: Any,
-                          rpc_timeout: Optional[int] = None,
+                          rpc_timeout: int | None = None,
                           **kwargs: Any) -> AsyncGenerator[Any, None]:
         """Make an asynchronous remote generator call to the target."""
         raise NotImplementedError
@@ -26,9 +26,9 @@ class AsyncRPCCommBase(ABC):
     async def client_stream(self,
                           target_addr: str,
                           key: str,
-                          stream_iter: Union[AsyncGenerator[Any, None], Generator[Any, None, None]],
+                          stream_iter: AsyncGenerator[Any, None] | Generator[Any, None, None],
                           *args: Any,
-                          rpc_timeout: Optional[int] = None,
+                          rpc_timeout: int | None = None,
                           **kwargs: Any) -> Any:
         """Make an asynchronous client stream call to the target."""
 
@@ -36,9 +36,9 @@ class AsyncRPCCommBase(ABC):
     def bi_stream(self,
                           target_addr: str,
                           key: str,
-                          stream_iter: Union[AsyncGenerator[Any, None], Generator[Any, None, None]],
+                          stream_iter: AsyncGenerator[Any, None] | Generator[Any, None, None],
                           *args: Any,
-                          rpc_timeout: Optional[int] = None,
+                          rpc_timeout: int | None = None,
                           **kwargs: Any) -> AsyncGenerator[Any, None]:
         """Make an asynchronous bi stream call to the target."""
 

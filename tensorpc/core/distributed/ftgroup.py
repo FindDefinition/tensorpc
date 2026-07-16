@@ -6,14 +6,14 @@ import grpc
 from typing_extensions import Annotated
 from tensorpc.core import prim
 from tensorpc.core.asyncclient import AsyncRemoteManager, shutdown_server_async, simple_remote_call_async
-from tensorpc.utils.wait_tools import get_primary_ip 
+from tensorpc.utils.wait_tools import get_primary_ip
 from tensorpc.utils import get_service_key_by_type, rich_logging
 from tensorpc.core.datamodel.draft import DraftFieldMeta
 from tensorpc.core.moduleid import import_dynamic_func
 from tensorpc.core.event_emitter.single import SingleAsyncEventEmitter
 import tensorpc.core.dataclass_dispatch as dataclasses
-import enum 
-import json 
+import enum
+import json
 import uuid
 import humanize
 from tensorpc.core.asynctools import cancel_task
@@ -31,8 +31,8 @@ class FTStateBase:
     rank: int
     ip: str
     port: int
-    is_master: bool 
-    cur_cmd: Annotated[Optional[str], DraftFieldMeta(is_external=True)] = None
+    is_master: bool
+    cur_cmd: Annotated[str | None, DraftFieldMeta(is_external=True)] = None
     status: FTStatus = FTStatus.OK
     # backend only states don't need to send to frontend
     uuid: Annotated[str, DraftFieldMeta(is_external=True)] = ""
@@ -41,13 +41,13 @@ class FTStateBase:
 
 @dataclasses.dataclass
 class FTGroupConfig:
-    sync_folder: Optional[str] = None
-    master_discovery_fn: Optional[str] = None
+    sync_folder: str | None = None
+    master_discovery_fn: str | None = None
 
     disconnect_rpc_check_timeout: int = 10
     heartbeat_interval: int = 5
     # when some worker or master disconnected, we assume
-    # your cluster manager will restart it. so we 
+    # your cluster manager will restart it. so we
     # wait for 5 min to check if the worker is really.
     disconnect_total_retry: int = 120
     disconnect_rpc_check_timeout: int = 2
@@ -55,11 +55,11 @@ class FTGroupConfig:
 _SYNC_FILE_NAME = "ftgroup-rank-{}.json"
 
 class FaultToleranceRPCGroup:
-    def __init__(self, global_shutdown_event: asyncio.Event, 
-            rank: int, world_size: int, url: str, port: int, 
+    def __init__(self, global_shutdown_event: asyncio.Event,
+            rank: int, world_size: int, url: str, port: int,
             set_worker_state_serv_key: str,
-            dist_url_with_ports: Optional[list[str]] = None, 
-            cfg: Optional[FTGroupConfig] = None):
+            dist_url_with_ports: list[str] | None = None,
+            cfg: FTGroupConfig | None = None):
         self._rank = rank
         self._world_size = world_size
         self._master_rank = 0
@@ -69,12 +69,12 @@ class FaultToleranceRPCGroup:
         if cfg is None:
             cfg = FTGroupConfig()
         if cfg.sync_folder is None:
-            assert dist_url_with_ports is not None 
+            assert dist_url_with_ports is not None
             assert len(dist_url_with_ports) == world_size, (f"when sync_folder is None, dist_url_with_ports length "
                 "{len(dist_url_with_ports)} must be equal to world_size {world_size}.")
         self._is_master = (rank == self._master_rank)
         self._client_robjs: dict[int, AsyncRemoteManager] = {}
-        self._master_robj: Optional[AsyncRemoteManager] = None
+        self._master_robj: AsyncRemoteManager | None = None
         state = FTStateBase(
             rank=rank,
             uuid=uuid.uuid4().hex,
@@ -109,7 +109,7 @@ class FaultToleranceRPCGroup:
         self._sync_folder = cfg.sync_folder
         self._state_lock = asyncio.Lock()
         self._fast_wakeup_event = asyncio.Event()
-        self._master_discovery_fn: Optional[Callable[[], Optional[tuple[str, str]]]] = None
+        self._master_discovery_fn: Callable[[], tuple[str, str] | None] | None = None
         if cfg.master_discovery_fn is not None:
             self._master_discovery_fn = import_dynamic_func(
                 cfg.master_discovery_fn, is_func_id=True)
@@ -125,17 +125,17 @@ class FaultToleranceRPCGroup:
         self.event_exit = SingleAsyncEventEmitter[()]()
         self.event_master_update_client_state = SingleAsyncEventEmitter[FTStateBase]()
 
-    @property 
+    @property
     def rank(self) -> int:
         return self._rank
 
-    @property 
+    @property
     def is_master(self) -> bool:
         return self._is_master
 
-    @property 
+    @property
     def is_sync_mode(self):
-        return self._dist_url_with_ports is not None 
+        return self._dist_url_with_ports is not None
 
     def init(self):
         if not self.is_sync_mode:
@@ -177,14 +177,14 @@ class FaultToleranceRPCGroup:
                 except:
                     traceback.print_exc()
 
-    async def master_call_all_client(self, key: str, exclude_ranks: set[int], *args, rpc_timeout: Optional[int] = None, rpc_is_health_check: bool = False, **kwargs):
+    async def master_call_all_client(self, key: str, exclude_ranks: set[int], *args, rpc_timeout: int | None = None, rpc_is_health_check: bool = False, **kwargs):
         res_dict: dict[int, Any] = {}
         exc_dict: dict[int, BaseException] = {}
 
         assert self._is_master, "only master can call all client"
         if not rpc_is_health_check and self._dist_url_with_ports is not None:
-            # for sync mode (sync distributed task such as pytorch), 
-            # if some rank fail with disconnect, 
+            # for sync mode (sync distributed task such as pytorch),
+            # if some rank fail with disconnect,
             # we must retry immediately instead of use heartbeat loop.
             assert self._num_client_robj_is_valid(), "all worker must be connected in sync mode."
             assert not exclude_ranks, "exclude_ranks not supported in sync mode."
@@ -237,7 +237,7 @@ class FaultToleranceRPCGroup:
                     break
                 retry_cnt -= 1
             return res_dict, exc_dict, failed
-        
+
         is_all_worker_conn = self._num_client_robj_is_valid()
         tasks = []
         ranks: list[int] = []
@@ -269,7 +269,7 @@ class FaultToleranceRPCGroup:
 
     async def _query_master_robj(self):
         port = self._port
-        robj: Optional[AsyncRemoteManager] = None
+        robj: AsyncRemoteManager | None = None
         if self._master_discovery_fn is not None:
             master_ip_port = self._master_discovery_fn()
             if master_ip_port is not None:
@@ -319,7 +319,7 @@ class FaultToleranceRPCGroup:
         return robj
 
     async def _client_set_worker_state(self, handle_restart: bool = True):
-        assert self._master_robj is not None 
+        assert self._master_robj is not None
         try:
             master_ftstate = await self._master_robj.remote_call(self._set_worker_state_serv_key, self.state)
             if handle_restart:
@@ -330,7 +330,7 @@ class FaultToleranceRPCGroup:
             self.state.master_ip = master_ftstate.master_ip
         except:
             traceback.print_exc()
-            self._master_robj = None 
+            self._master_robj = None
             LOGGER.warning(f"Master disconnected")
             self.state.status = FTStatus.MASTER_DISCONNECTED
             await self.event_heartbeat_ok_to_disconnect.emit_async()
@@ -383,7 +383,7 @@ class FaultToleranceRPCGroup:
         else:
             disconnected_ranks = self._client_ranks - set(self._client_robjs.keys())
             if not self._has_discovery:
-                assert self._dist_url_with_ports is not None 
+                assert self._dist_url_with_ports is not None
 
                 for rank in disconnected_ranks:
                     robj_url = self._dist_url_with_ports[rank]
@@ -407,7 +407,7 @@ class FaultToleranceRPCGroup:
             if len(self._client_robjs) != self._world_size - 1:
                 # get current disconnected worker rank
                 self._disconnect_retry_count += 1
-                LOGGER.warning("master wait for all worker retry: %d/%d, disconnected ranks: %s", 
+                LOGGER.warning("master wait for all worker retry: %d/%d, disconnected ranks: %s",
                     self._disconnect_retry_count, self._cfg.disconnect_total_retry, str(disconnected_ranks))
                 if self._disconnect_retry_count > self._cfg.disconnect_total_retry:
                     LOGGER.warning("master wait for all worker timeout, exit.")
@@ -426,7 +426,7 @@ class FaultToleranceRPCGroup:
                     LOGGER.warning(f"Master disconnected")
                     self.state.status = FTStatus.MASTER_DISCONNECTED
                     await self.event_heartbeat_ok_to_disconnect.emit_async()
-                    return False 
+                    return False
                 else:
                     LOGGER.warning(f"Master {robj.url} connected")
                     self._master_robj = robj
@@ -440,7 +440,7 @@ class FaultToleranceRPCGroup:
                 LOGGER.warning("worker wait for master retry: %d/%d", self._disconnect_retry_count,
                     self._cfg.disconnect_total_retry)
                 if self._disconnect_retry_count > self._cfg.disconnect_total_retry:
-                    return True 
+                    return True
             else:
                 LOGGER.warning(f"Master {robj.url} connected")
 
@@ -448,7 +448,7 @@ class FaultToleranceRPCGroup:
                 self._disconnect_retry_count = 0
                 self.state.status = FTStatus.OK
                 await self.event_heartbeat_disconnect_to_ok.emit_async()
-        return False 
+        return False
 
     async def check_connection(self):
         async with self._state_lock:
@@ -475,7 +475,7 @@ class FaultToleranceRPCGroup:
                     if shutdown_ev_task in done:
                         await cancel_task(sleep_task)
                         await cancel_task(fast_wakeup_task)
-                        break 
+                        break
                     if fast_wakeup_task in done:
                         self._fast_wakeup_event.clear()
                         fast_wakeup_task = asyncio.create_task(
@@ -497,7 +497,7 @@ class FaultToleranceRPCGroup:
                         return_when=asyncio.FIRST_COMPLETED)
                     if shutdown_ev_task in done:
                         await cancel_task(sleep_task)
-                        break 
+                        break
                     LOGGER.info("Worker Heartbeat|status: %s.", self.state.status.name)
                     async with self._state_lock:
                         should_exit = await self._client_check_master()
@@ -509,6 +509,6 @@ class FaultToleranceRPCGroup:
 
         except:
             LOGGER.warning("heartbeat loop exception", exc_info=True)
-            raise 
+            raise
         finally:
             LOGGER.warning("heartbeat loop exit")

@@ -8,9 +8,9 @@ T_v = TypeVar("T_v")
 
 class DictProxy(Generic[T_k, T_v]):
     def __init__(self):
-        self._dict: Dict[T_k, T_v] = {}
+        self._dict: dict[T_k, T_v] = {}
 
-    def set_internal(self, other: Dict[T_k, T_v]):
+    def set_internal(self, other: dict[T_k, T_v]):
         self._dict = other
 
     def __getitem__(self, key: T_k) -> T_v:
@@ -36,7 +36,7 @@ class DictProxy(Generic[T_k, T_v]):
 
     def __str__(self):
         return str(self._dict)
-    
+
     def items(self):
         return self._dict.items()
 
@@ -52,16 +52,16 @@ class DictProxy(Generic[T_k, T_v]):
     @overload
     def get(self, key: T_k, /, default: T_v | T) -> T_v | T: ...
 
-    def get(self, key: T_k, /, default: Union[T, T_v] = None) -> Union[T, T_v]:
+    def get(self, key: T_k, /, default: T | T_v = None) -> T | T_v:
         return self._dict.get(key, default)
 
-    def pop(self, key: T_k, /, default: Optional[T_v] = None) -> Optional[T_v]:
+    def pop(self, key: T_k, /, default: T_v | None = None) -> T_v | None:
         return self._dict.pop(key, default)
 
     def clear(self):
         self._dict.clear()
 
-    def update(self, other: Mapping[T_k, T_v]): 
+    def update(self, other: Mapping[T_k, T_v]):
         self._dict.update(other)
 
     def copy(self):

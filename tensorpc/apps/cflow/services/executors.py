@@ -7,7 +7,7 @@ from tensorpc.apps.cflow.nodes.cnode.ctx import ComputeFlowNodeContext, enter_fl
 from tensorpc.core.asyncclient import AsyncRemoteManager
 from tensorpc.apps.cflow.model import ComputeNodeModel, ComputeNodeRuntime
 from tensorpc.apps.cflow.executors.base import ExecutorType, NodeExecutorBase, DataHandle, ExecutorRemoteDesc, RemoteExecutorServiceKeys
-import inspect 
+import inspect
 import uuid
 from tensorpc import prim
 from tensorpc.core import BuiltinServiceProcType, inspecttools, marker
@@ -16,7 +16,7 @@ from tensorpc.core.datamodel.draft import DraftUpdateOp, capture_draft_update, d
 from tensorpc.core.datamodel.draftast import DraftASTNode
 from tensorpc.core.serviceunit import ServiceEventType
 from tensorpc.core.tree_id import UniqueTreeId
-from tensorpc.dock.components import mui 
+from tensorpc.dock.components import mui
 from tensorpc.dock.serv_names import serv_names as app_serv_names
 from tensorpc.apps.dbg.components.bkptpanel import BreakpointDebugPanel
 from tensorpc.apps.dbg.components.traceview import TraceView
@@ -30,12 +30,12 @@ class _NodeStateManager:
     def __init__(self):
         self._node_id_to_node_rt: dict[str, ComputeNodeRuntime] = {}
         self._node_id_to_impl_key: dict[str, str] = {}
-        self._node_id_to_preview_layout: dict[str, Optional[mui.FlexBox]] = {}
-        self._node_id_to_detail_layout: dict[str, Optional[mui.FlexBox]] = {}
+        self._node_id_to_preview_layout: dict[str, mui.FlexBox | None] = {}
+        self._node_id_to_detail_layout: dict[str, mui.FlexBox | None] = {}
 
-    async def process_node(self, node: ComputeNodeModel, 
+    async def process_node(self, node: ComputeNodeModel,
                 node_impl_code: str):
-        node_id = node.id 
+        node_id = node.id
         cur_impl_key = node.impl.code if node.key == "" else node.key
         if node_id in self._node_id_to_impl_key:
             prev_impl_key = self._node_id_to_impl_key[node_id]
@@ -53,7 +53,7 @@ class _NodeStateManager:
                 await prim.get_service(app_serv_names.REMOTE_COMP_SET_LAYOUT_OBJECT)(UniqueTreeId.from_parts([node_id, "preview"]).uid_encoded, preview_layout)
             if detail_layout is not None:
                 await prim.get_service(app_serv_names.REMOTE_COMP_SET_LAYOUT_OBJECT)(UniqueTreeId.from_parts([node_id, "detail"]).uid_encoded, detail_layout)
-        runtime = self._node_id_to_node_rt[node_id] 
+        runtime = self._node_id_to_node_rt[node_id]
         return runtime
 
     def clear(self):
@@ -95,7 +95,7 @@ class SingleProcNodeExecutor:
         self._desp = desc
         self._has_exc: bool = False
 
-    def get_executor_remote_desp(self) -> ExecutorRemoteDesc: 
+    def get_executor_remote_desp(self) -> ExecutorRemoteDesc:
         return self._desp
 
     async def clear(self):
@@ -114,25 +114,25 @@ class SingleProcNodeExecutor:
         for data_id in data_ids:
             self._cached_data.pop(data_id, None)
 
-    async def setup_node(self, node: ComputeNodeModel, 
+    async def setup_node(self, node: ComputeNodeModel,
                 node_impl_code: str):
         await self._node_state_mgr.process_node(node, node_impl_code)
 
-    async def run_node(self, node: ComputeNodeModel, 
+    async def run_node(self, node: ComputeNodeModel,
                 node_impl_code: str,
                 node_state_dict: dict[str, Any],
-                node_state_ast: DraftASTNode, 
-                inputs: dict[str, DataHandle], 
-                removed_data_ids: Optional[set[str]] = None) -> tuple[Optional[dict[str, DataHandle]], list[DraftUpdateOp]]:
+                node_state_ast: DraftASTNode,
+                inputs: dict[str, DataHandle],
+                removed_data_ids: set[str] | None = None) -> tuple[dict[str, DataHandle] | None, list[DraftUpdateOp]]:
         if removed_data_ids is not None:
             self.remove_cached_datas(removed_data_ids)
-        # 
+        #
         if self._has_exc:
             dbg_serv = prim.get_service(dbg_serv_names.DBG_SET_EXTERNAL_FRAME)
             await dbg_serv(None)
             self._has_exc = False
 
-        node_id = node.id 
+        node_id = node.id
         runtime = await self._node_state_mgr.process_node(node, node_impl_code)
         cnode = runtime.cnode
         compute_func = cnode.get_compute_func()
@@ -165,7 +165,7 @@ class SingleProcNodeExecutor:
                     except:
                         _, _, exc_traceback = sys.exc_info()
                         dbg_serv = prim.get_service(dbg_serv_names.DBG_SET_EXTERNAL_FRAME)
-                        frame: Optional[FrameType] = None
+                        frame: FrameType | None = None
                         # walk to the innermost frame
                         for frame, _ in traceback.walk_tb(exc_traceback):
                             pass
@@ -173,7 +173,7 @@ class SingleProcNodeExecutor:
                             raise
                         self._has_exc = True
                         await dbg_serv(frame)
-                        raise 
+                        raise
             else:
                 data = compute_func(**inputs_val)
                 if inspect.iscoroutine(data):
@@ -194,32 +194,32 @@ class SingleProcNodeExecutor:
 class TorchDistNodeExecutor:
     # TODO
     def __init__(self, desc: ExecutorRemoteDesc):
-        pass 
+        pass
 
     async def clear(self):
         pass
 
     def get_cached_data(self, data_id: str) -> Any:
-        raise NotImplementedError 
+        raise NotImplementedError
 
     def remove_cached_data(self, data_id: str):
-        raise NotImplementedError 
+        raise NotImplementedError
 
     def remove_cached_datas(self, data_ids: set[str]):
-        raise NotImplementedError 
+        raise NotImplementedError
 
-    async def run_node(self, node: ComputeNodeModel, 
+    async def run_node(self, node: ComputeNodeModel,
                 node_impl_code: str,
                 node_state_dict: dict[str, Any],
-                node_state_ast: DraftASTNode, 
-                inputs: dict[str, DataHandle], 
-                removed_data_ids: Optional[set[str]] = None) -> tuple[Optional[dict[str, DataHandle]], list[DraftUpdateOp]]:
-        raise NotImplementedError 
+                node_state_ast: DraftASTNode,
+                inputs: dict[str, DataHandle],
+                removed_data_ids: set[str] | None = None) -> tuple[dict[str, DataHandle] | None, list[DraftUpdateOp]]:
+        raise NotImplementedError
 
-    async def setup_node(self, node: ComputeNodeModel, 
+    async def setup_node(self, node: ComputeNodeModel,
                 node_impl_code: str):
         raise NotImplementedError
-        
+
 class NodeExecutorService:
     def __init__(self, desc: dict[str, Any]):
         desp_obj = ExecutorRemoteDesc(**desc)
@@ -250,7 +250,7 @@ class NodeExecutorService:
             module_key = module_id.split("::")[0]
             importlib.import_module(module_key)
 
-    def get_executor_remote_desp(self) -> ExecutorRemoteDesc: 
+    def get_executor_remote_desp(self) -> ExecutorRemoteDesc:
         return self._desp
 
     @marker.mark_server_event(event_type=ServiceEventType.Exit)
@@ -269,14 +269,14 @@ class NodeExecutorService:
     def remove_cached_datas(self, data_ids: set[str]):
         return self._executor.remove_cached_datas(data_ids)
 
-    async def run_node(self, node: ComputeNodeModel, 
+    async def run_node(self, node: ComputeNodeModel,
                 node_impl_code: str,
                 node_state_dict: dict[str, Any],
-                node_state_ast: DraftASTNode, 
-                inputs: dict[str, DataHandle], 
-                removed_data_ids: Optional[set[str]] = None) -> tuple[Optional[dict[str, DataHandle]], list[DraftUpdateOp]]:
+                node_state_ast: DraftASTNode,
+                inputs: dict[str, DataHandle],
+                removed_data_ids: set[str] | None = None) -> tuple[dict[str, DataHandle] | None, list[DraftUpdateOp]]:
         return await self._executor.run_node(node, node_impl_code, node_state_dict, node_state_ast, inputs, removed_data_ids)
 
-    async def setup_node(self, node: ComputeNodeModel, 
+    async def setup_node(self, node: ComputeNodeModel,
                 node_impl_code: str):
         await self._executor.setup_node(node, node_impl_code)

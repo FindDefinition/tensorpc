@@ -6,7 +6,7 @@ import types
 from typing import Any, Callable, MutableSequence, Optional, Type, TypeVar, Union, cast, get_type_hints
 import tensorpc.core.dataclass_dispatch as dataclasses
 from tensorpc.utils.uniquename import UniqueNamePool
-from tensorpc.core import pfl 
+from tensorpc.core import pfl
 T = TypeVar("T")
 
 # currently jmespath don't support ast to code, so we use a simple ast here.
@@ -59,7 +59,7 @@ class DraftASTNode:
     children: list["DraftASTNode"]
     value: Any
     userdata: Any = None
-    field_id: Optional[int] = None
+    field_id: int | None = None
 
     def get_jmes_path(self) -> str:
         if self.type == DraftASTType.NAME:
@@ -119,7 +119,7 @@ def _draft_ast_to_jmes_path_recursive(node: DraftASTNode) -> str:
     elif node.type == DraftASTType.JSON_LITERAL:
         if isinstance(node.value, (int, float)):
             if isinstance(node.value, bool):
-                return f"`{str(node.value).lower()}`"                
+                return f"`{str(node.value).lower()}`"
             return f"`{node.value}`"
         else:
             return f"`{json.dumps(node.value)}`"
@@ -142,14 +142,14 @@ def _draft_ast_to_jmes_path_recursive(node: DraftASTNode) -> str:
         return f"{node.value}(" + ",".join([
             _draft_ast_to_jmes_path_recursive(child) for child in node.children
         ]) + ")"
-    
+
     elif node.type == DraftASTType.BINARY_OP:
         op = node.value
         return f"({_draft_ast_to_jmes_path_recursive(node.children[0])}{op}{_draft_ast_to_jmes_path_recursive(node.children[1])})"
     elif node.type == DraftASTType.UNARY_OP:
         op = node.value
         return f"{op}{_draft_ast_to_jmes_path_recursive(node.children[0])}"
-    
+
     else:
         raise NotImplementedError(f"node type {node.type} not implemented")
 
@@ -192,7 +192,7 @@ def _draft_ast_to_pfl_path_recursive(node: DraftASTNode) -> str:
         return f"{node.value}(" + ",".join([
             _draft_ast_to_pfl_path_recursive(child) for child in node.children
         ]) + ")"
-    
+
     elif node.type == DraftASTType.BINARY_OP:
         op = node.value
         if op == "&&":
@@ -203,7 +203,7 @@ def _draft_ast_to_pfl_path_recursive(node: DraftASTNode) -> str:
     elif node.type == DraftASTType.UNARY_OP:
         op = node.value
         return f"{op}{_draft_ast_to_pfl_path_recursive(node.children[0])}"
-    
+
     else:
         raise NotImplementedError(f"node type {node.type} not implemented")
 
@@ -213,7 +213,7 @@ def _impl_get_itempath(target, path_list):
     cur_obj = target
     for p in path_list:
         if cur_obj is None:
-            return None 
+            return None
         if isinstance(cur_obj, (Sequence, Mapping)):
             cur_obj = cur_obj[p]
         else:
@@ -439,7 +439,7 @@ class DraftASTCompiler:
                 self._imme_decls.append(f"{imme_var_name} = {res}")
                 self.expr_to_imme_var_cache[expr] = imme_var_name
                 res = imme_var_name
-        return res 
+        return res
 
 def compile_draft_ast_to_python_func(node: DraftASTNode) -> Callable[[Any], Any]:
     code = DraftASTCompiler(node).compile_draft_ast_to_py_lines()
@@ -461,7 +461,7 @@ def _draft_ast_func(obj):
     exec(func_code_obj, globals_container)
     return globals_container["_draft_ast_func"]
 
-def evaluate_draft_ast_noexcept(node: DraftASTNode, obj: Any) -> Optional[Any]:
+def evaluate_draft_ast_noexcept(node: DraftASTNode, obj: Any) -> Any | None:
     try:
         return evaluate_draft_ast(node, obj)
     except NotImplementedError:

@@ -48,7 +48,7 @@ class FileProxy(abc.ABC):
     @abc.abstractmethod
     async def get_file(
             self, offset: int, count: int
-    ) -> AsyncGenerator[Tuple[Union[str, bytes], bool], None]:
+    ) -> AsyncGenerator[tuple[str | bytes, bool], None]:
         ...
 
 
@@ -58,8 +58,8 @@ class FileProxyResponse(web.FileResponse):
         proxy: FileProxy,
         chunk_size: int = 256 * 1024,
         status: int = 200,
-        reason: Optional[str] = None,
-        headers: Optional[Any] = None,
+        reason: str | None = None,
+        headers: Any | None = None,
     ) -> None:
         # we need to provide a dummy but valid path to super's constructor
         super().__init__(
@@ -88,7 +88,7 @@ class FileProxyResponse(web.FileResponse):
 
     def _get_file_path_stat_and_gzip(
             self,
-            check_for_gzipped_file: bool) -> Tuple[Path, stat_result, bool]:
+            check_for_gzipped_file: bool) -> tuple[Path, stat_result, bool]:
         """Return the file path, stat result, and gzip status.
 
         This method should be called from a thread executor
@@ -109,7 +109,7 @@ class FileProxyResponse(web.FileResponse):
 
     def _get_file_path_stat_encoding_proxy(
             self, accept_encoding: str
-    ) -> Tuple[Path, os.stat_result, Optional[str], bool]:
+    ) -> tuple[Path, os.stat_result, str | None, bool]:
         """Return the file path, stat result, and encoding.
 
         If an uncompressed file is returned, the encoding is set to
@@ -133,7 +133,7 @@ class FileProxyResponse(web.FileResponse):
         return Path(path), stat, None, is_fake_stat
 
     async def prepare(
-            self, request: "BaseRequest") -> Optional[AbstractStreamWriter]:
+            self, request: "BaseRequest") -> AbstractStreamWriter | None:
         loop = asyncio.get_running_loop()
         # Encoding comparisons should be case-insensitive
         # https://www.rfc-editor.org/rfc/rfc9110#section-8.4.1

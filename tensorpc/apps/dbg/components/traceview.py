@@ -40,7 +40,7 @@ class VariableTraceCfg:
 
 @dataclasses.dataclass
 class TraceState:
-    id_to_duration_events: Dict[str, dict]
+    id_to_duration_events: dict[str, dict]
     min_ts: float
     max_ts: float
     has_trace_data: bool = False
@@ -132,9 +132,9 @@ class TraceView(mui.FlexBox):
         self.prop(flexFlow="row nowrap", width="100%", height="100%")
 
         self.tree.event_select.on(self._tree_item_select)
-        self._state: Optional[TraceState] = None
+        self._state: TraceState | None = None
 
-    async def _tree_item_select(self, selected: Dict[str, bool]):
+    async def _tree_item_select(self, selected: dict[str, bool]):
         if not selected:
             return
         uid = list(selected.keys())[0]

@@ -4,9 +4,9 @@ from functools import partial
 import io
 from typing import Any, Optional, Type, Union, cast, overload
 import dataclasses
-import numpy as np 
+import numpy as np
 from tensorpc.core import pfl
-import contextlib 
+import contextlib
 import contextvars
 from typing_extensions import Self
 
@@ -17,7 +17,7 @@ from .core import get_sim_mode, TensorSimMode, get_tensorsim_context_checked
 @dataclasses.dataclass
 class SimTensorStorage:
     data: np.ndarray
-    # multi-level io. e.g. load from global and store to shared memory, 
+    # multi-level io. e.g. load from global and store to shared memory,
     # then load from shared memory.
     # both global indices and shared indices will be stored here.
     indices: dict[str, np.ndarray] = dataclasses.field(default_factory=dict)
@@ -36,7 +36,7 @@ class SimTensorStorage:
         return f"{self.__class__.__name__}:\n{self.data}"
 
     def clone(self) -> Self:
-        return dataclasses.replace(self, data=self.data.copy(), indices={k: v.copy() for k, v in self.indices.items()}) 
+        return dataclasses.replace(self, data=self.data.copy(), indices={k: v.copy() for k, v in self.indices.items()})
 
     def __post_init__(self):
         assert not isinstance(self.data, np.number)
@@ -65,9 +65,9 @@ class SimTensorStorage:
 
                 new_slices = [slice(None)] * (indices.ndim - self.data.ndim)
                 if ellipsis_found:
-                    new_inds = (*inds, *new_slices) 
+                    new_inds = (*inds, *new_slices)
                 else:
-                    new_inds = (*inds, ..., *new_slices) 
+                    new_inds = (*inds, ..., *new_slices)
                 new_storage_inds[k] = indices[new_inds].reshape(-1, *element_shape)
             new_storage.indices = new_storage_inds
         else:
@@ -78,7 +78,7 @@ class SimTensorStorage:
             new_storage.indices = new_storage_inds
         return new_storage
 
-    def setitem(self, inds: Any, value: Union[Self, int, float, bool]):
+    def setitem(self, inds: Any, value: Self | int | float | bool):
         if isinstance(value, SimTensorStorage):
             self.data[inds] = value.data
         else:
@@ -101,11 +101,11 @@ class SimTensorStorage:
                 indices, element_shape = self.get_unflatten_inds(k)
                 new_slices = [slice(None)] * (indices.ndim - self.data.ndim)
                 if ellipsis_found:
-                    new_inds = (*inds, *new_slices) 
+                    new_inds = (*inds, *new_slices)
                 else:
-                    new_inds = (*inds, ..., *new_slices) 
+                    new_inds = (*inds, ..., *new_slices)
                 if isinstance(value, SimTensor):
-                    assert value.storage is not None 
+                    assert value.storage is not None
                     indices[new_inds] = value.storage.indices[k]
                 else:
                     indices[new_inds] = -1
@@ -114,13 +114,13 @@ class SimTensorStorage:
             for k in self.indices.keys():
                 indices, element_shape = self.get_unflatten_inds(k)
                 if isinstance(value, SimTensor):
-                    assert value.storage is not None 
+                    assert value.storage is not None
                     indices[inds] = value.storage.indices[k]
                 else:
                     indices[inds] = -1
                 self.indices[k] = indices.reshape(-1, *element_shape)
 
-    @staticmethod 
+    @staticmethod
     def get_reshaped_shape(data_shape: Sequence[int], new_shape: Sequence[int]) -> Sequence[int]:
         """
         Calculate the new shape after reshaping.
@@ -137,7 +137,7 @@ class SimTensorStorage:
                 found_idx = i
             else:
                 total_prod_no_minus_one *= dim
-            total_prod *= dim 
+            total_prod *= dim
         if found_idx >= 0:
             assert total_prod_no_minus_one > 0, "don't support reshape with zero fornow."
             assert total_prod % total_prod_no_minus_one == 0, \
@@ -150,7 +150,7 @@ class SimTensorStorage:
         new_data = self.data.reshape(new_shape_list)
         return dataclasses.replace(self, data=new_data)
 
-    @staticmethod 
+    @staticmethod
     def get_permuted_shape(data_shape: Sequence[int], new_order: Sequence[int]) -> Sequence[int]:
         """
         Calculate the new shape after permuting the dimensions.
@@ -178,7 +178,7 @@ class SimTensorStorage:
         return indices.reshape(*self.data.shape, *element_shape), element_shape
 
     def reduce(self, new_data: np.ndarray, axes: list[int], keepdims: bool) -> Self:
-        new_storage = dataclasses.replace(self, data=new_data) 
+        new_storage = dataclasses.replace(self, data=new_data)
         new_storage.indices = {}
         new_shape: list[int] = []
         permute_inds: list[int] = []
@@ -201,7 +201,7 @@ class SimTensorStorage:
         #     new_indices = indices.transpose(permute_inds_cur)
         #     new_indices_shape = list(new_data.shape) + list(new_indices.shape)[-len(axes) - pure_inds_ndim:]
         #     print("!!!", k, element_shape, indices.shape, permute_inds, new_indices.shape, new_indices_shape)
-        #     new_indices = new_indices.reshape(new_indices_shape) 
+        #     new_indices = new_indices.reshape(new_indices_shape)
         #     new_storage.indices[k] = (cast(np.ndarray, new_indices)).reshape(-1, *permute_shape)
         #     new_storage.get_unflatten_inds(k)
         # print("WTFWTF", new_data.shape, self.data.shape, {k: v.shape for k, v in new_storage.indices.items()})
@@ -228,25 +228,25 @@ class SimTensorStorage:
 class SimTensorBase:
     """
     A CPU/Meta Tensor that can be used for computing simulation or metadata inference.
-    
+
     """
     shape: list[int]
     dtype: int
     # if storage is None, only meta inference is supported.
-    storage: Optional[SimTensorStorage] = None
+    storage: SimTensorStorage | None = None
 
     def __repr__(self):
         shape_str = ",".join(map(str, self.shape))
         return f"{self.__class__.__name__}([{shape_str}|{DTypeEnum(self.dtype).name}|{self.storage}])"
 
     def get_storage_checked(self) -> SimTensorStorage:
-        assert self.storage is not None 
-        return self.storage 
+        assert self.storage is not None
+        return self.storage
 
     def clone(self) -> Self:
         new_storage = self.storage.clone() if self.storage is not None else None
         # memory storage is not cloned, it is shared.
-        return dataclasses.replace(self, storage=new_storage) 
+        return dataclasses.replace(self, storage=new_storage)
 
     @staticmethod
     def dtype_promotion(*args: int):
@@ -288,7 +288,7 @@ class SimTensorBase:
         assert list(new_data.shape) == self.shape, \
             f"New data shape {new_data.shape} does not match tensor shape {self.shape}"
         assert new_data.dtype == self.dtype_to_np(self.dtype), \
-            f"New data dtype {new_data.dtype} does not match tensor dtype {self.dtype_to_np(self.dtype)}" 
+            f"New data dtype {new_data.dtype} does not match tensor dtype {self.dtype_to_np(self.dtype)}"
         new_storage = dataclasses.replace(self.storage, data=new_data)
         res = dataclasses.replace(self, shape=list(map(int, new_data.shape)), storage=new_storage)
         return res
@@ -318,7 +318,7 @@ class SimTensorBase:
                         start += res_shape[dim]
                     if (stop < 0):
                         stop += res_shape[dim]
-                    length = stop - start 
+                    length = stop - start
                     res_dim = (length + step_abs - 1) // step_abs
                     res_shape[dim] = res_dim
                     dim += 1
@@ -330,15 +330,15 @@ class SimTensorBase:
                 else:
                     raise NotImplementedError(f"Unsupported slice type: {type(item)}")
             res = dataclasses.replace(self, shape=res_shape)
-            return res 
+            return res
         else:
-            new_storage = self.storage.getItem(inds) 
+            new_storage = self.storage.getItem(inds)
             res = dataclasses.replace(self, shape=list(map(int, new_storage.data.shape)))
             res.storage = new_storage
-            return res 
+            return res
 
-    def __setitem__(self, inds: Any, value: Union[Self, int, float, bool]):
-        # only needed when storage is not None 
+    def __setitem__(self, inds: Any, value: Self | int | float | bool):
+        # only needed when storage is not None
         if self.storage is not None:
             if isinstance(value, SimTensorBase):
                 assert value.storage is not None, "value must have storage"
@@ -346,7 +346,7 @@ class SimTensorBase:
             else:
                 self.storage.setitem(inds, value)
 
-    @property 
+    @property
     def T(self) -> Self:
         return self.permute(list(range(self.ndim - 1, -1, -1)))
 
@@ -365,7 +365,7 @@ class SimTensorBase:
         res.storage = new_storage
         return res
 
-    def reshape(self, new_shape: Union[Sequence[int], int], *shapes: int) -> Self:
+    def reshape(self, new_shape: Sequence[int] | int, *shapes: int) -> Self:
         if isinstance(new_shape, int):
             new_shape_list = [new_shape, *shapes]
         else:
@@ -379,7 +379,7 @@ class SimTensorBase:
         res.storage = new_storage
         return res
 
-    def permute(self, new_order: Union[Sequence[int], int], *orders: int) -> Self:
+    def permute(self, new_order: Sequence[int] | int, *orders: int) -> Self:
         if isinstance(new_order, int):
             new_order_list = [new_order, *orders]
         else:
@@ -426,7 +426,7 @@ class SimTensorBase:
 
     def __pos__(self) -> Self:
         return self._unary_base(UnaryOpType.UADD)
-        
+
     def __neg__(self) -> Self:
         return self._unary_base(UnaryOpType.USUB)
 
@@ -436,7 +436,7 @@ class SimTensorBase:
     def __not__(self) -> Self:
         return self._unary_base(UnaryOpType.NOT)
 
-    def _binary_base(self, other: Union[Self, int, float, bool], op_type: BinOpType, is_reversed: bool, is_inplace: bool = False) -> Self:
+    def _binary_base(self, other: Self | int | float | bool, op_type: BinOpType, is_reversed: bool, is_inplace: bool = False) -> Self:
         # TODO numpy dtype promotion is different from triton?
         is_pointer = self.is_pointer()
         pointer_dtype = self.dtype
@@ -488,7 +488,7 @@ class SimTensorBase:
             return dataclasses.replace(res_replace_tgt, shape=list(map(int, new_shape)), dtype=new_dtype, storage=new_storage)
         if isinstance(other, SimTensorBase):
             assert not other.is_logicsim_ignore()
-            assert other.storage is not None 
+            assert other.storage is not None
             other_data = other.storage.data
             # new_dtype = self.dtype_promotion(self.dtype, other.dtype)
         else:
@@ -499,7 +499,7 @@ class SimTensorBase:
             self_data, other_data = other_data, self_data
         assert isinstance(self_data, np.ndarray) or isinstance(other_data, np.ndarray), f"{type(self_data)}, {type(other_data)}"
         if op_type == BinOpType.ADD:
-            new_data = self_data + other_data 
+            new_data = self_data + other_data
         elif op_type == BinOpType.SUB:
             new_data = self_data - other_data
         elif op_type == BinOpType.MULT:
@@ -534,10 +534,10 @@ class SimTensorBase:
             assert isinstance(self_data, np.ndarray)
             self_data[:] = new_data
             new_data = self_data
-            return self 
+            return self
         else:
             if is_pointer:
-                new_storage = dataclasses.replace(res_replace_tgt.get_storage_checked(), data=new_data.astype(np.int64), indices={}) 
+                new_storage = dataclasses.replace(res_replace_tgt.get_storage_checked(), data=new_data.astype(np.int64), indices={})
                 res = dataclasses.replace(res_replace_tgt, shape=list(map(int, new_data.shape)), dtype=pointer_dtype, storage=new_storage)
             else:
                 new_storage = dataclasses.replace(self.storage, data=new_data, indices={})
@@ -545,7 +545,7 @@ class SimTensorBase:
                 res.storage = new_storage
             return res
 
-    def _compare_base(self, other: Union[Self, int, float, bool], op_type: CompareType) -> Self:
+    def _compare_base(self, other: Self | int | float | bool, op_type: CompareType) -> Self:
         # TODO how to support compare mask in logic only mode?
         if get_sim_mode() == TensorSimMode.LOGIC_ONLY:
             assert not self.is_floating()
@@ -562,7 +562,7 @@ class SimTensorBase:
             if get_sim_mode() == TensorSimMode.LOGIC_ONLY:
                 assert not other.is_floating()
 
-            assert other.storage is not None 
+            assert other.storage is not None
             new_shape = np.broadcast_shapes(self.shape, other.shape)
             other_data = other.storage.data
             # new_dtype = self.dtype_promotion(self.dtype, other.dtype)
@@ -573,7 +573,7 @@ class SimTensorBase:
         self_data = self.storage.data
         assert isinstance(self_data, np.ndarray) or isinstance(other_data, np.ndarray)
         if op_type == CompareType.EQUAL:
-            new_data = self_data == other_data 
+            new_data = self_data == other_data
         elif op_type == CompareType.NOT_EQUAL:
             new_data = self_data != other_data
         elif op_type == CompareType.GREATER:
@@ -618,7 +618,7 @@ class SimTensorBase:
         new_storage = tensors[0].get_storage_checked().concat([t.get_storage_checked() for t in tensors], axis)
         return dataclasses.replace(self, shape=list(map(int, new_storage.data.shape)), dtype=tensors[0].dtype, storage=new_storage)
 
-    def unsqueeze(self, axis: Optional[Union[int, Sequence[int]]] = None) -> Self:
+    def unsqueeze(self, axis: int | Sequence[int] | None = None) -> Self:
         """
         Add a new dimension to the tensor at the specified axis.
         If axis is None, add a new dimension at the end.
@@ -646,7 +646,7 @@ class SimTensorBase:
             res = dataclasses.replace(self, shape=list(map(int, new_storage.data.shape)), storage=new_storage)
             return res
 
-    def squeeze(self, axis: Optional[Union[int, Sequence[int]]] = None) -> Self:
+    def squeeze(self, axis: int | Sequence[int] | None = None) -> Self:
         """
         Remove dimensions of size 1 from the tensor.
         If axis is specified, only remove those dimensions.
@@ -698,12 +698,12 @@ class SimTensorBase:
 class SimTensor(SimTensorBase):
     """
     A CPU/Meta Tensor that can be used for computing simulation or metadata inference.
-    
+
     """
     def __repr__(self):
         return super().__repr__()
 
-    def _reduce_meta_only(self, axes: Optional[Sequence[int]] = None, keepdims: bool = False) -> Self:
+    def _reduce_meta_only(self, axes: Sequence[int] | None = None, keepdims: bool = False) -> Self:
         if axes is None:
             axes = list(range(len(self.shape)))
         else:
@@ -728,7 +728,7 @@ class SimTensor(SimTensorBase):
         res = dataclasses.replace(self, shape=new_shape, storage=new_storage)
         return res
 
-    def _reduce_base(self, rtype: NumpyReduceType, axis: Optional[Union[Sequence[int], int]] = None, keepdims: bool = False) -> Self:
+    def _reduce_base(self, rtype: NumpyReduceType, axis: Sequence[int] | int | None = None, keepdims: bool = False) -> Self:
         if rtype == NumpyReduceType.ARGMAX or rtype == NumpyReduceType.ARGMIN:
             assert isinstance(axis, int), "axis must be an int for argmax/argmin"
         axis_is_none = False
@@ -757,12 +757,12 @@ class SimTensor(SimTensorBase):
             elif rtype == NumpyReduceType.ARGMAX or rtype == NumpyReduceType.ARGMIN:
                 if axis_is_none:
                     if rtype == NumpyReduceType.ARGMAX:
-                        new_data = self.storage.data.reshape(-1).argmax(keepdims=keepdims) 
+                        new_data = self.storage.data.reshape(-1).argmax(keepdims=keepdims)
                     else:
                         new_data = self.storage.data.reshape(-1).argmin(keepdims=keepdims)
                 else:
                     if rtype == NumpyReduceType.ARGMAX:
-                        new_data = self.storage.data.argmax(axis=axis[0], keepdims=keepdims) 
+                        new_data = self.storage.data.argmax(axis=axis[0], keepdims=keepdims)
                     else:
                         new_data = self.storage.data.argmin(axis=axis[0], keepdims=keepdims)
             else:
@@ -774,95 +774,95 @@ class SimTensor(SimTensorBase):
             res.storage = new_storage
             return res
 
-    def sum(self, axis: Optional[Union[Sequence[int], int]] = None, keepdims: bool = False) -> Self:
+    def sum(self, axis: Sequence[int] | int | None = None, keepdims: bool = False) -> Self:
         return self._reduce_base(NumpyReduceType.SUM, axis, keepdims)
 
-    def mean(self, axis: Optional[Union[Sequence[int], int]] = None, keepdims: bool = False) -> Self:
+    def mean(self, axis: Sequence[int] | int | None = None, keepdims: bool = False) -> Self:
         return self._reduce_base(NumpyReduceType.MEAN, axis, keepdims)
 
-    def max(self, axis: Optional[Union[Sequence[int], int]] = None, keepdims: bool = False) -> Self:
+    def max(self, axis: Sequence[int] | int | None = None, keepdims: bool = False) -> Self:
         return self._reduce_base(NumpyReduceType.MAX, axis, keepdims)
 
-    def min(self, axis: Optional[Union[Sequence[int], int]] = None, keepdims: bool = False) -> Self:
+    def min(self, axis: Sequence[int] | int | None = None, keepdims: bool = False) -> Self:
         return self._reduce_base(NumpyReduceType.MIN, axis, keepdims)
 
-    def prod(self, axis: Optional[Union[Sequence[int], int]] = None, keepdims: bool = False) -> Self:
+    def prod(self, axis: Sequence[int] | int | None = None, keepdims: bool = False) -> Self:
         return self._reduce_base(NumpyReduceType.PROD, axis, keepdims)
 
-    def argmax(self, axis: Optional[int] = None, keepdims: bool = False) -> Self:
+    def argmax(self, axis: int | None = None, keepdims: bool = False) -> Self:
         return self._reduce_base(NumpyReduceType.ARGMAX, axis, keepdims)
-        
-    def argmin(self, axis: Optional[int] = None, keepdims: bool = False) -> Self:
+
+    def argmin(self, axis: int | None = None, keepdims: bool = False) -> Self:
         return self._reduce_base(NumpyReduceType.ARGMIN, axis, keepdims)
-        
-    def __lt__(self, other: Union[Self, int, float]) -> Self:
+
+    def __lt__(self, other: Self | int | float) -> Self:
         return self._compare_base(other, CompareType.LESS)
-    def __le__(self, other: Union[Self, int, float]) -> Self:
+    def __le__(self, other: Self | int | float) -> Self:
         return self._compare_base(other, CompareType.LESS_EQUAL)
-    def __ge__(self, other: Union[Self, int, float]) -> Self:
+    def __ge__(self, other: Self | int | float) -> Self:
         return self._compare_base(other, CompareType.GREATER_EQUAL)
-    def __gt__(self, other: Union[Self, int, float]) -> Self:
+    def __gt__(self, other: Self | int | float) -> Self:
         return self._compare_base(other, CompareType.GREATER)
 
     @overload
     def __eq__(self, other: Self) -> Self: ...
     @overload
-    def __eq__(self, other: Union[int, float]) -> Self: ...
+    def __eq__(self, other: int | float) -> Self: ...
 
     @overload
     def __ne__(self, other: Self) -> Self: ...
     @overload
-    def __ne__(self, other: Union[int, float]) -> Self: ...
+    def __ne__(self, other: int | float) -> Self: ...
 
     def __eq__(self, other: Any) -> Any:
         assert  isinstance(other, (SimTensorBase, int, float))
         return self._compare_base(cast(Self, other), CompareType.EQUAL)
-    
+
     def __ne__(self, other: Any) -> Any:
         assert  isinstance(other, (SimTensorBase, int, float))
         return self._compare_base(cast(Self, other), CompareType.NOT_EQUAL)
 
-    def __add__(self, other: Union[Self, int, float]) -> Self: 
+    def __add__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.ADD, False)
-    def __iadd__(self, other: Union[Self, int, float]) -> Self: 
+    def __iadd__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.ADD, False, True)
-    def __radd__(self, other: Union[Self, int, float]) -> Self:
+    def __radd__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.ADD, True)
 
-    def __sub__(self, other: Union[Self, int, float]) -> Self:
+    def __sub__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.SUB, False)
-    def __isub__(self, other: Union[Self, int, float]) -> Self:
+    def __isub__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.SUB, False, True)
-    def __rsub__(self, other: Union[Self, int, float]) -> Self:
+    def __rsub__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.SUB, True)
 
-    def __mul__(self, other: Union[Self, int, float]) -> Self:
+    def __mul__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.MULT, False)
-    def __imul__(self, other: Union[Self, int, float]) -> Self:
+    def __imul__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.MULT, False, True)
 
-    def __rmul__(self, other: Union[Self, int, float]) -> Self:
+    def __rmul__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.MULT, True)
 
-    def __truediv__(self, other: Union[Self, int, float]) -> Self:
+    def __truediv__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.DIV, False)
-    def __rtruediv__(self, other: Union[Self, int, float]) -> Self:
+    def __rtruediv__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.DIV, True)
-    def __itruediv__(self, other: Union[Self, int, float]) -> Self:
+    def __itruediv__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.DIV, False, True)
 
-    def __floordiv__(self, other: Union[Self, int, float]) -> Self:
+    def __floordiv__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.FLOOR_DIV, False)
-    def __rfloordiv__(self, other: Union[Self, int, float]) -> Self:
+    def __rfloordiv__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.FLOOR_DIV, True)
-    def __ifloordiv__(self, other: Union[Self, int, float]) -> Self:
+    def __ifloordiv__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.FLOOR_DIV, False, True)
 
-    def __mod__(self, other: Union[Self, int, float]) -> Self:
+    def __mod__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.MOD, False)
-    def __rmod__(self, other: Union[Self, int, float]) -> Self:
+    def __rmod__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.MOD, True)
-    def __imod__(self, other: Union[Self, int, float]) -> Self:
+    def __imod__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.MOD, False, True)
 
 
@@ -886,32 +886,32 @@ class SimTensor(SimTensorBase):
     def __ror__(self, other: Self) -> Self:
         return self._binary_base(other, BinOpType.BIT_OR, True)
 
-    def __lshift__(self, other: Union[Self, int]) -> Self:
+    def __lshift__(self, other: Self | int) -> Self:
         return self._binary_base(other, BinOpType.LSHIFT, False)
-    def __rlshift__(self, other: Union[Self, int]) -> Self:
+    def __rlshift__(self, other: Self | int) -> Self:
         return self._binary_base(other, BinOpType.LSHIFT, True)
-    def __ilshift__(self, other: Union[Self, int]) -> Self:
+    def __ilshift__(self, other: Self | int) -> Self:
         return self._binary_base(other, BinOpType.LSHIFT, False, True)
-    
-    def __rshift__(self, other: Union[Self, int]) -> Self:
+
+    def __rshift__(self, other: Self | int) -> Self:
         return self._binary_base(other, BinOpType.RSHIFT, False)
-    def __rrshift__(self, other: Union[Self, int]) -> Self:
+    def __rrshift__(self, other: Self | int) -> Self:
         return self._binary_base(other, BinOpType.RSHIFT, True)
-    def __irshift__(self, other: Union[Self, int]) -> Self:
+    def __irshift__(self, other: Self | int) -> Self:
         return self._binary_base(other, BinOpType.RSHIFT, False, True)
 
-    def __pow__(self, other: Union[Self, int, float]) -> Self:
+    def __pow__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.POW, False)
-    def __rpow__(self, other: Union[Self, int, float]) -> Self:
+    def __rpow__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.POW, True)
-    def __ipow__(self, other: Union[Self, int, float]) -> Self:
+    def __ipow__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.POW, False, True)
 
-    def __matmul__(self, other: Union[Self, int, float]) -> Self:
+    def __matmul__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.MATMUL, False)
-    def __rmatmul__(self, other: Union[Self, int, float]) -> Self:
+    def __rmatmul__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.MATMUL, True)
-    def __imatmul__(self, other: Union[Self, int, float]) -> Self:
+    def __imatmul__(self, other: Self | int | float) -> Self:
         return self._binary_base(other, BinOpType.MATMUL, False, True)
 
     def clone(self) -> Self:
@@ -931,11 +931,11 @@ def zeros(shape: Sequence[int], dtype: int) -> SimTensor:
     parse_ctx = pfl.get_parse_context()
     meta_only = False
     if parse_ctx is not None:
-        meta_only = True 
+        meta_only = True
     if not meta_only:
         ctx = get_tensorsim_context()
         if ctx is not None and ctx.cfg.meta_only:
-            meta_only = True 
+            meta_only = True
     if meta_only:
         # only meta inference is supported
         return SimTensor(shape=list(map(int, shape)), dtype=dtype, storage=None)
@@ -943,18 +943,18 @@ def zeros(shape: Sequence[int], dtype: int) -> SimTensor:
     storage = SimTensorStorage(data=data)
     return SimTensor(shape=list(map(int, shape)), dtype=dtype, storage=storage)
 
-def full(shape: Sequence[int], value: Union[int, float, bool], dtype: int) -> SimTensor:
+def full(shape: Sequence[int], value: int | float | bool, dtype: int) -> SimTensor:
     """
     Create a tensor filled with zeros.
     """
     parse_ctx = pfl.get_parse_context()
     meta_only = False
     if parse_ctx is not None:
-        meta_only = True 
+        meta_only = True
     if not meta_only:
         ctx = get_tensorsim_context()
         if ctx is not None and ctx.cfg.meta_only:
-            meta_only = True 
+            meta_only = True
     if meta_only:
         # only meta inference is supported
         return SimTensor(shape=list(map(int, shape)), dtype=dtype, storage=None)
@@ -969,11 +969,11 @@ def ones(shape: Sequence[int], dtype: int) -> SimTensor:
     parse_ctx = pfl.get_parse_context()
     meta_only = False
     if parse_ctx is not None:
-        meta_only = True 
+        meta_only = True
     if not meta_only:
         ctx = get_tensorsim_context()
         if ctx is not None and ctx.cfg.meta_only:
-            meta_only = True 
+            meta_only = True
     if meta_only:
         # only meta inference is supported
         return SimTensor(shape=list(map(int, shape)), dtype=dtype, storage=None)
@@ -988,11 +988,11 @@ def empty(shape: Sequence[int], dtype: int, *, _internal_cached_empty: bool = Fa
     parse_ctx = pfl.get_parse_context()
     meta_only = False
     if parse_ctx is not None:
-        meta_only = True 
+        meta_only = True
     if not meta_only:
         ctx = get_tensorsim_context()
         if ctx is not None and ctx.cfg.meta_only:
-            meta_only = True 
+            meta_only = True
     if meta_only:
         # only meta inference is supported
         return SimTensor(shape=list(map(int, shape)), dtype=dtype, storage=None)
@@ -1015,18 +1015,18 @@ def broadcast_to(tensor: SimTensor, shape: Sequence[int]) -> SimTensor:
     new_storage = tensor.storage.broadcast_to(shape)
     return dataclasses.replace(tensor, shape=list(map(int, new_storage.data.shape)), storage=new_storage)
 
-def arange(start: int, stop: Optional[int] = None, step: int = 1, dtype: int = DTypeEnum.int64) -> SimTensor:
+def arange(start: int, stop: int | None = None, step: int = 1, dtype: int = DTypeEnum.int64) -> SimTensor:
     """
     Create a tensor with a range of values.
     """
     parse_ctx = pfl.get_parse_context()
     meta_only = False
     if parse_ctx is not None:
-        meta_only = True 
+        meta_only = True
     if not meta_only:
         ctx = get_tensorsim_context()
         if ctx is not None and ctx.cfg.meta_only:
-            meta_only = True 
+            meta_only = True
     if meta_only:
         # only meta inference is supported
         if stop is None:
@@ -1042,7 +1042,7 @@ def arange(start: int, stop: Optional[int] = None, step: int = 1, dtype: int = D
     return SimTensor(shape=list(map(int, data.shape)), dtype=dtype, storage=storage)
 
 
-def get_may_tensor_dtype(x: Union[int, float, bool, SimTensor]):
+def get_may_tensor_dtype(x: int | float | bool | SimTensor):
     if isinstance(x, bool):
         return DTypeEnum.bool_
     elif isinstance(x, int):
@@ -1062,11 +1062,11 @@ def from_numpy(arr: np.ndarray) -> SimTensor:
     parse_ctx = pfl.get_parse_context()
     meta_only = False
     if parse_ctx is not None:
-        meta_only = True 
+        meta_only = True
     if not meta_only:
         ctx = get_tensorsim_context()
         if ctx is not None and ctx.cfg.meta_only:
-            meta_only = True 
+            meta_only = True
     if meta_only:
         # only meta inference is supported
         return SimTensor(shape=list(map(int, arr.shape)), dtype=dtype, storage=None)

@@ -77,16 +77,16 @@ class DataStorageTreeItem(TreeItem):
 
     async def get_child_desps(
             self,
-            parent_ns: UniqueTreeIdForTree) -> Dict[str, mui.JsonLikeNode]:
+            parent_ns: UniqueTreeIdForTree) -> dict[str, mui.JsonLikeNode]:
         metas = await appctx.list_data_storage(self.node_id)
         for m in metas:
             m.id = parent_ns + m.id
             userdata = {
-                "id": m.id.uid_encoded, 
+                "id": m.id.uid_encoded,
                 "type": ContextMenuType.DataStorageItemDelete.value,
             }
             userdata_cpycmd = {
-                "id": m.id.uid_encoded, 
+                "id": m.id.uid_encoded,
                 "type": ContextMenuType.DataStorageItemCommand.value,
             }
             m.menus = [
@@ -107,7 +107,7 @@ class DataStorageTreeItem(TreeItem):
         return res
 
     def get_json_like_node(
-            self, id: UniqueTreeIdForTree) -> Optional[mui.JsonLikeNode]:
+            self, id: UniqueTreeIdForTree) -> mui.JsonLikeNode | None:
         btns = [
             IconButtonData(ButtonType.Delete.value, mui.IconType.Delete.value)
         ]
@@ -137,7 +137,7 @@ class DataStorageTreeItem(TreeItem):
         return True
 
     async def handle_child_context_menu(self, child_key: str,
-                                        userdata: Dict[str, Any]):
+                                        userdata: dict[str, Any]):
         type = ContextMenuType(userdata["type"])
         if type == ContextMenuType.DataStorageItemDelete:
             await appctx.remove_data_storage(child_key, self.node_id)
@@ -147,21 +147,21 @@ class DataStorageTreeItem(TreeItem):
                 f"await appctx.read_data_storage('{child_key}', '{self.node_id}')"
             )
 
-    async def handle_context_menu(self, userdata: Dict[str, Any]):
+    async def handle_context_menu(self, userdata: dict[str, Any]):
         return
 
 class ObservedFunctionTree(TreeItem):
 
     def __init__(self) -> None:
         super().__init__()
-        self._watched_funcs: Set[str] = set()
+        self._watched_funcs: set[str] = set()
 
     # async def get_childs(self):
 
     async def get_child_desps(
             self,
-            parent_ns: UniqueTreeIdForTree) -> Dict[str, mui.JsonLikeNode]:
-        metas: Dict[str, mui.JsonLikeNode] = {}
+            parent_ns: UniqueTreeIdForTree) -> dict[str, mui.JsonLikeNode]:
+        metas: dict[str, mui.JsonLikeNode] = {}
         for k, v in appctx.get_app().get_observed_func_registry().items():
             node = mui.JsonLikeNode(parent_ns + k,
                                     v.name,
@@ -188,7 +188,7 @@ class ObservedFunctionTree(TreeItem):
         return appctx.get_app().get_observed_func_registry()[key]
 
     def get_json_like_node(
-            self, id: UniqueTreeIdForTree) -> Optional[mui.JsonLikeNode]:
+            self, id: UniqueTreeIdForTree) -> mui.JsonLikeNode | None:
         return mui.JsonLikeNode(UniqueTreeIdForTree.from_parts(
             ["observedFunc"]),
                                 "observedFunc",
@@ -229,8 +229,8 @@ class BasicTreeEventType(enum.IntEnum):
 @dataclasses.dataclass
 class SelectSingleEvent:
     uid: UniqueTreeIdForTree
-    nodes: List[mui.JsonLikeNode]
-    objs: Optional[List[Any]] = None
+    nodes: list[mui.JsonLikeNode]
+    objs: list[Any] | None = None
 
 
 class BasicObjectTree(mui.FlexBox):
@@ -240,19 +240,19 @@ class BasicObjectTree(mui.FlexBox):
     """
 
     def __init__(self,
-                 init: Optional[Any] = None,
-                 cared_types: Optional[Set[Type]] = None,
-                 ignored_types: Optional[Set[Type]] = None,
+                 init: Any | None = None,
+                 cared_types: set[type] | None = None,
+                 ignored_types: set[type] | None = None,
                  auto_folder_limit: int = 50,
                  use_fast_tree: bool = True,
                  auto_lazy_expand: bool = True,
                  default_expand_level: int = 2,
                  fixed_size: bool = False,
-                 custom_tree_handler: Optional[CustomTreeItemHandler] = None,
+                 custom_tree_handler: CustomTreeItemHandler | None = None,
                  use_init_as_root: bool = False,
                  drag_userdata: Any = None,
                  clear_data_when_unmount: bool = True,
-                 expand_filters: Optional[list[TreeExpandFilterDesc]] = None) -> None:
+                 expand_filters: list[TreeExpandFilterDesc] | None = None) -> None:
         if use_fast_tree:
             self.tree = mui.TanstackJsonLikeTree()
         else:
@@ -271,7 +271,7 @@ class BasicObjectTree(mui.FlexBox):
             ignored_types,
             custom_tree_item_handler=custom_tree_handler,
             expand_filters=expand_filters)
-        self._uid_to_node: Dict[str, mui.JsonLikeNode] = {}
+        self._uid_to_node: dict[str, mui.JsonLikeNode] = {}
         if cared_types is None:
             cared_types = set()
         if ignored_types is None:
@@ -280,7 +280,7 @@ class BasicObjectTree(mui.FlexBox):
         self._ignored_types = ignored_types
         self._obj_meta_cache = {}
         self._auto_lazy_expand = auto_lazy_expand
-        self._cared_dnd_uids: Dict[UniqueTreeIdForTree,
+        self._cared_dnd_uids: dict[UniqueTreeIdForTree,
                                    Callable[[UniqueTreeIdForTree, Any],
                                             mui.CORO_NONE]] = {}
         self._auto_folder_limit = auto_folder_limit
@@ -341,16 +341,16 @@ class BasicObjectTree(mui.FlexBox):
         return await self.tree.expand_all()
 
     async def _get_obj_by_uid(self, uid: UniqueTreeIdForTree,
-                              tree_node_trace: List[mui.JsonLikeNode]):
+                              tree_node_trace: list[mui.JsonLikeNode]):
         res, found = await self._get_obj_by_uid_trace(
             uid, tree_node_trace)
         return res[-1], found
 
     async def _get_obj_by_uid_trace(self, uid: UniqueTreeIdForTree,
-                                    tree_node_trace: List[mui.JsonLikeNode]):
+                                    tree_node_trace: list[mui.JsonLikeNode]):
         uids = uid.parts
-        real_uids: List[str] = []
-        real_keys: List[Union[Hashable, mui.Undefined]] = []
+        real_uids: list[str] = []
+        real_keys: list[Hashable | mui.Undefined] = []
         for i in range(len(tree_node_trace)):
             k = tree_node_trace[i].get_dict_key()
             if not tree_node_trace[i].is_folder():
@@ -378,7 +378,7 @@ class BasicObjectTree(mui.FlexBox):
     async def _do_when_tree_updated(self, updated_uid: UniqueTreeIdForTree):
         # iterate all cared dnd uids
         # if updated, launch callback to perform dnd
-        deleted: List[UniqueTreeIdForTree] = []
+        deleted: list[UniqueTreeIdForTree] = []
         for k, v in self._cared_dnd_uids.items():
             if k.startswith(updated_uid):
                 k_obj = k
@@ -408,7 +408,7 @@ class BasicObjectTree(mui.FlexBox):
         if "complexLayoutTabNodeId" in data:
             # for complex layout UI: FlexLayout
             tab_id = data["complexLayoutTabNodeId"]
-        root: Optional[UserObjTreeProtocol] = None
+        root: UserObjTreeProtocol | None = None
         for obj in objs:
             if isinstance(obj, tuple(USER_OBJ_TREE_TYPES)):
                 root = obj
@@ -419,8 +419,7 @@ class BasicObjectTree(mui.FlexBox):
                                   lambda: root.enter_context(root))
         return TreeDragTarget(objs[-1], uid, tab_id, self._flow_uid_encoded, userdata=self._drag_userdata)
 
-    async def _on_select_single(self, uid_list: Union[List[str], str,
-                                                      Dict[str, bool]]):
+    async def _on_select_single(self, uid_list: list[str] | str | dict[str, bool]):
         if isinstance(uid_list, list):
             # node id list may empty
             if not uid_list:
@@ -440,7 +439,7 @@ class BasicObjectTree(mui.FlexBox):
             mui.Event(BasicTreeEventType.SelectSingle,
                       SelectSingleEvent(uid_obj, nodes, objs if found else None)))
 
-    def _get_new_expanded_event(self, new_tree: mui.JsonLikeNode, new_node_ids: List[UniqueTreeIdForTree]):
+    def _get_new_expanded_event(self, new_tree: mui.JsonLikeNode, new_node_ids: list[UniqueTreeIdForTree]):
         if isinstance(self.tree, mui.TanstackJsonLikeTree):
             if not isinstance(self.tree.props.expanded, bool):
                 for uid in new_node_ids:
@@ -453,7 +452,7 @@ class BasicObjectTree(mui.FlexBox):
             return self.tree.update_event(tree=new_tree, expanded=self.tree.props.expanded)
 
     async def expand_uid(self, uid_encoded: str, lazy_expand_event: bool = True, expand_method: str = DEFAULT_EXPAND_METHOD):
-        """Expand tree trace by uid. 
+        """Expand tree trace by uid.
         WARNING: if `auto_folder_limit` > 0, don't support nested expand
 
         Args:
@@ -465,7 +464,7 @@ class BasicObjectTree(mui.FlexBox):
             uid = UniqueTreeIdForTree(uid_encoded)
             nodes, node_found = self._objinspect_root._get_node_by_uid_trace_found(
                 uid.parts)
-            expand_parts_list: List[List[str]] = [[]]
+            expand_parts_list: list[list[str]] = [[]]
             start_uid = uid
             if not node_found:
                 if self._auto_folder_limit > 0:
@@ -479,9 +478,9 @@ class BasicObjectTree(mui.FlexBox):
                 for j in range(common_start, len(uid.parts)):
                     expand_parts_list.append(uid.parts[common_start:j + 1])
             # uid_target = uid
-            new_expanded: List[UniqueTreeIdForTree] = []
-            new_objs: List[Any] = []
-            root_assign: Optional[Tuple[mui.JsonLikeNode, List[mui.JsonLikeNode]]] = None
+            new_expanded: list[UniqueTreeIdForTree] = []
+            new_objs: list[Any] = []
+            root_assign: tuple[mui.JsonLikeNode, list[mui.JsonLikeNode]] | None = None
             try:
                 for i, expand_parts in enumerate(expand_parts_list):
                     uid = start_uid.extend_parts(expand_parts)
@@ -490,7 +489,7 @@ class BasicObjectTree(mui.FlexBox):
                     assert node_found, f"can't find your node via uid {uid}"
 
                     node = nodes[-1]
-                    obj_dict: Dict[Hashable, Any] = {}
+                    obj_dict: dict[Hashable, Any] = {}
                     if self._auto_lazy_expand:
                         self._tree_parser.update_lazy_expand_uids(uid)
                     if node.type in FOLDER_TYPES:
@@ -565,7 +564,7 @@ class BasicObjectTree(mui.FlexBox):
             upd = self._get_new_expanded_event(self._objinspect_root, new_expanded)
             return await self.tree.send_and_wait(upd)
 
-    async def _on_rename(self, uid_newname: Tuple[str, str]):
+    async def _on_rename(self, uid_newname: tuple[str, str]):
         with enter_tree_context(TreeContext(self._tree_parser, self.tree,
                                             self)):
 
@@ -592,7 +591,7 @@ class BasicObjectTree(mui.FlexBox):
                         await self.expand_uid(parent_node.id.uid_encoded)
                     return
 
-    async def _on_custom_button(self, uid_btn: Tuple[str, str]):
+    async def _on_custom_button(self, uid_btn: tuple[str, str]):
         with enter_tree_context(TreeContext(self._tree_parser, self.tree,
                                             self)):
             uid = uid_btn[0]
@@ -636,10 +635,10 @@ class BasicObjectTree(mui.FlexBox):
                     obj_trace, nodes, uid_btn[1])
 
     async def _on_user_contextmenu(self, uid_obj: UniqueTreeIdForTree, userdata: Any, obj: Any):
-        return 
+        return
 
-    async def _on_contextmenu(self, uid_menuid_data: Tuple[str, str,
-                                                           Optional[Any]]):
+    async def _on_contextmenu(self, uid_menuid_data: tuple[str, str,
+                                                           Any | None]):
         with enter_tree_context(TreeContext(self._tree_parser, self.tree,
                                             self)):
 
@@ -693,27 +692,27 @@ class BasicObjectTree(mui.FlexBox):
                          obj,
                          key: str = _DEFAULT_OBJ_NAME,
                          expand_level: int = 1,
-                         validator: Optional[Callable[[Any], bool]] = None):
+                         validator: Callable[[Any], bool] | None = None):
         return await self.update_root_object_dict({key: obj}, expand_level, validator)
-    
+
     async def set_root_object_dict(self,
                          obj_dict: Mapping[str, Any],
                          expand_level: int = 1,
-                         validator: Optional[Callable[[Any], bool]] = None,
+                         validator: Callable[[Any], bool] | None = None,
                          expand_all: bool = False):
         return await self.update_root_object_dict(obj_dict, expand_level, validator, keep_old=False, expand_all=expand_all)
 
     async def update_root_object_dict(self,
                          obj_dict: Mapping[str, Any],
                          expand_level: int = 1,
-                         validator: Optional[Callable[[Any], bool]] = None,
+                         validator: Callable[[Any], bool] | None = None,
                          keep_old: bool = True,
                          expand_all: bool = False):
-        obj_key_to_tree: Dict[str, mui.JsonLikeNode] = {}
+        obj_key_to_tree: dict[str, mui.JsonLikeNode] = {}
         if not keep_old:
             self.root.clear()
             self.tree.props.tree.children.clear()
-        all_updated_nodes: List[mui.JsonLikeNode] = []
+        all_updated_nodes: list[mui.JsonLikeNode] = []
         for key, obj in obj_dict.items():
 
             key_in_root = key in self.root
@@ -785,8 +784,8 @@ class BasicObjectTree(mui.FlexBox):
             self.tree.update_event(tree=self.tree.props.tree))
 
     async def _get_obj_by_uid_with_folder(
-            self, uid_may_obj: Union[str, UniqueTreeIdForTree],
-            nodes: List[mui.JsonLikeNode]):
+            self, uid_may_obj: str | UniqueTreeIdForTree,
+            nodes: list[mui.JsonLikeNode]):
         if isinstance(uid_may_obj, str):
             uid_obj = UniqueTreeIdForTree(uid_may_obj)
             uid = uid_may_obj
@@ -828,8 +827,8 @@ class BasicObjectTree(mui.FlexBox):
         return obj, found
 
     async def _get_obj_by_uid_with_folder_trace(
-            self, uid_may_obj: Union[str, UniqueTreeIdForTree],
-            nodes: List[mui.JsonLikeNode]):
+            self, uid_may_obj: str | UniqueTreeIdForTree,
+            nodes: list[mui.JsonLikeNode]):
         # TODO merge this with _get_obj_by_uid_with_folder
         node = nodes[-1]
         if isinstance(uid_may_obj, str):
@@ -876,8 +875,7 @@ class BasicObjectTree(mui.FlexBox):
             obj_trace, found = await self._get_obj_by_uid(uid_obj, nodes)
         return obj_trace, found
 
-    async def get_object_by_uid(self, uid_may_obj: Union[str,
-                                                         UniqueTreeIdForTree]):
+    async def get_object_by_uid(self, uid_may_obj: str | UniqueTreeIdForTree):
         if isinstance(uid_may_obj, str):
             uid_obj = UniqueTreeIdForTree(uid_may_obj)
             uid = uid_may_obj
@@ -929,17 +927,17 @@ class ObjectTree(BasicObjectTree):
 
     def __init__(
             self,
-            init: Optional[Any] = None,
-            cared_types: Optional[Set[Type]] = None,
-            ignored_types: Optional[Set[Type]] = None,
+            init: Any | None = None,
+            cared_types: set[type] | None = None,
+            ignored_types: set[type] | None = None,
             use_fast_tree: bool = True,
             limit: int = 50,
             fixed_size: bool = False,
-            custom_tree_handler: Optional[CustomTreeItemHandler] = None,
+            custom_tree_handler: CustomTreeItemHandler | None = None,
             with_builtins: bool = True,
     ) -> None:
         master_meta = MasterMeta()
-        self._default_data_storage_nodes: Dict[str, DataStorageTreeItem] = {}
+        self._default_data_storage_nodes: dict[str, DataStorageTreeItem] = {}
         if is_inside_devflow():
             self._default_app_storage_nodes = DataStorageTreeItem(master_meta.node_id, "appStorage")
 
@@ -984,7 +982,7 @@ class ObjectTree(BasicObjectTree):
             "type": ContextMenuType.CopyReadItemCode.value,
         }
 
-        context_menus: List[mui.MenuItem] = [
+        context_menus: list[mui.MenuItem] = [
             mui.MenuItem(f"Copy Load Code",
                         userdata=userdata)
         ]
@@ -1025,7 +1023,7 @@ class ObjectTree(BasicObjectTree):
             AppSpecialEventType.ObservedFunctionChange,
             self._on_obs_func_change)
 
-    async def _on_obs_func_change(self, changed_qualnames: List[str]):
+    async def _on_obs_func_change(self, changed_qualnames: list[str]):
         rg = appctx.get_app().get_observed_func_registry()
         for qualname in changed_qualnames:
             entry = rg[qualname]

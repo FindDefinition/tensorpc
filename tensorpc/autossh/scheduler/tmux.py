@@ -1,5 +1,3 @@
-import time
-from typing import List, Tuple
 import libtmux
 from tensorpc.autossh.scheduler import constants
 from tensorpc.autossh.scheduler.core import ResourceType
@@ -51,7 +49,7 @@ def launch_tmux_task(uuid_str: str,
                      window_command: str,
                      one_shot: bool,
                      sched_port: int,
-                     resources: List[Tuple[ResourceType, int]],
+                     resources: list[tuple[ResourceType, int]],
                      cwd: str = ""):
     s = libtmux.Server()
     sess_name = f"{constants.TMUX_SESSION_TASK_PREFIX}{_SPLIT}{uuid_str}"
@@ -59,7 +57,7 @@ def launch_tmux_task(uuid_str: str,
         constants.TENSORPC_TMUX_TASK_SCHEDULER_PORT: sched_port,
         constants.TENSORPC_TMUX_TASK_UID: uuid_str,
     }
-    all_gpu_ids: List[int] = []
+    all_gpu_ids: list[int] = []
     for res_type, res_index in resources:
         if res_type == ResourceType.GPU:
             all_gpu_ids.append(res_index)

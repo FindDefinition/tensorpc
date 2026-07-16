@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from typing import Dict, Optional, Union
 from typing_extensions import Literal
-import os 
+import os
 import fire
 import time
 from tensorpc.constants import TENSORPC_PORT_MAX_TRY
@@ -17,16 +17,16 @@ from tensorpc.core.server_core import ServerDistributedMeta
 # TODO service prompt
 def serve_in_terminal(*modules: str,
                       wait_time=-1,
-                      port: Union[str, int, tuple]=50051,
+                      port: str | int | tuple=50051,
                       http_port=None,
                       length=-1,
-                      serv_def_file: Optional[str] = None,
+                      serv_def_file: str | None = None,
                       max_threads=10,
                       serv_config_b64: str = "",
                       serv_config_is_gzip: bool = False,
                       ssl_key_path: str = "",
                       ssl_crt_path: str = "",
-                      serv_config_json: Optional[dict] = None,
+                      serv_config_json: dict | None = None,
                       max_port_retry: int = TENSORPC_PORT_MAX_TRY,
                       distributed_mode: Literal['torch_gloo', 'torch_nccl', 'torch_gloo_nccl', 'none'] = "none"):
     dist_meta = None

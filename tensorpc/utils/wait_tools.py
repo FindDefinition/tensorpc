@@ -94,7 +94,7 @@ def get_free_loopback_tcp_port():
 
 
 def get_free_ports(count: int):
-    ports: List[int] = []
+    ports: list[int] = []
     for i in range(count):
         with get_free_loopback_tcp_port() as port:
             ports.append(port)
@@ -126,7 +126,7 @@ class Debouncer:
     def __init__(self, f: Callable[..., Any], interval: float):
         self.f = f
         self.interval = interval
-        self._timer: Optional[threading.Timer] = None
+        self._timer: threading.Timer | None = None
         self._lock = threading.Lock()
 
     def __call__(self, *args, **kwargs) -> None:
@@ -207,7 +207,7 @@ async def wait_queue_until_event(handler: Callable[[Any], None],
                                  q: asyncio.Queue, ev: asyncio.Event):
     q_get_task = asyncio.create_task(q.get())
     shut_task = asyncio.create_task(ev.wait())
-    wait_tasks: List[asyncio.Task] = [q_get_task, shut_task]
+    wait_tasks: list[asyncio.Task] = [q_get_task, shut_task]
     while True:
         (done,
          pending) = await asyncio.wait(wait_tasks,

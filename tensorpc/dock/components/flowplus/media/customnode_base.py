@@ -1,7 +1,7 @@
 from typing import Any, Dict, Optional, TypedDict, List, Tuple
 from typing_extensions import NotRequired # for TypedDict
 
-from tensorpc.dock import flowplus, flowui, mui, plus, three, appctx 
+from tensorpc.dock import flowplus, flowui, mui, plus, three, appctx
 
 
 class OutputDict(TypedDict):
@@ -11,7 +11,7 @@ class OutputDict(TypedDict):
 class MyCustomNode(flowplus.ComputeNode):
     def init_node(self):
         self._layout_root = mui.VBox([mui.Typography(self.name)])
-        disable_event_propagation = True 
+        disable_event_propagation = True
         if disable_event_propagation:
             self._layout_root.event_click.disable_and_stop_propagation()
 
@@ -19,16 +19,16 @@ class MyCustomNode(flowplus.ComputeNode):
     async def compute(self, a: int, b: int) -> OutputDict:
         return {'output': a + b}
 
-    def get_node_layout(self) -> Optional[mui.FlexBox]:
+    def get_node_layout(self) -> mui.FlexBox | None:
         return self._layout_root
 
-    def state_dict(self) -> Dict[str, Any]:
+    def state_dict(self) -> dict[str, Any]:
         # save state here, can be used to restore state such as textfield.
         res = super().state_dict()
         return res
 
     @classmethod
-    async def from_state_dict(cls, data: Dict[str, Any]):
+    async def from_state_dict(cls, data: dict[str, Any]):
         # load state here. you can schedule this node again with restored state.
         res = cls.from_state_dict_default(data, cls)
         return res

@@ -158,7 +158,7 @@ class Handle:
         return f"{self.type}@{self.target_node_id}"
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]):
+    def from_dict(cls, data: dict[str, Any]):
         return cls(data["target_node_id"], data["type"], data["edge_id"])
 
 
@@ -166,16 +166,16 @@ class Handle:
 class Node:
 
     def __init__(self,
-                 flow_data: Dict[str, Any],
+                 flow_data: dict[str, Any],
                  graph_id: str = "",
                  schedulable: bool = False) -> None:
         self._flow_data = flow_data
         flow_data["data"]["graphId"] = graph_id
         self.id: str = flow_data["id"]
-        self.inputs: Dict[str, List[Handle]] = {}
-        self.outputs: Dict[str, List[Handle]] = {}
+        self.inputs: dict[str, list[Handle]] = {}
+        self.outputs: dict[str, list[Handle]] = {}
         # self.remote_driver_id: str = ""
-        self.messages: Dict[str, Message] = {}
+        self.messages: dict[str, Message] = {}
 
         self._schedulable = schedulable
 
@@ -191,7 +191,7 @@ class Node:
     #     return self.remote_driver_id != ""
 
     def schedule_next(self, ev: ScheduleEvent,
-                      graph: "FlowGraph") -> Dict[str, ScheduleEvent]:
+                      graph: "FlowGraph") -> dict[str, ScheduleEvent]:
         return {}
 
     def to_save_dict(self):
@@ -224,11 +224,11 @@ class Node:
     def get_local_state(self):
         return {}
 
-    def set_local_state(self, state: Dict[str, Any]):
+    def set_local_state(self, state: dict[str, Any]):
         return
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]):
+    def from_dict(cls, data: dict[str, Any]):
         extra_data = data["tensorpc_flow"]
         node = cls(data, extra_data["graph_id"])
         # node.remote_driver_id = extra_data['remote_driver_id']
@@ -253,7 +253,7 @@ class Node:
         return self.outputs[type]
 
     @property
-    def position(self) -> Tuple[float, float]:
+    def position(self) -> tuple[float, float]:
         pos = self._flow_data["position"]
         return (pos["x"], pos["y"])
 
@@ -266,7 +266,7 @@ class Node:
         return self._flow_data["data"]["graphId"]
 
     @property
-    def node_data(self) -> Dict[str, Any]:
+    def node_data(self) -> dict[str, Any]:
         return self._flow_data["data"]
 
     @property
@@ -274,17 +274,17 @@ class Node:
         return self._flow_data["data"]["readableNodeId"]
 
     @property
-    def raw_data(self) -> Dict[str, Any]:
+    def raw_data(self) -> dict[str, Any]:
         return self._flow_data
 
-    def update_data(self, update_data: Dict[str, Any]):
+    def update_data(self, update_data: dict[str, Any]):
         self._flow_data["data"].update(update_data)
 
-    def set_data(self, graph_id: str, flow_data: Dict[str, Any]):
+    def set_data(self, graph_id: str, flow_data: dict[str, Any]):
         self._flow_data = flow_data
         # graph id may change due to rename
-        self.inputs: Dict[str, List[Handle]] = {}
-        self.outputs: Dict[str, List[Handle]] = {}
+        self.inputs: dict[str, list[Handle]] = {}
+        self.outputs: dict[str, list[Handle]] = {}
         if "tensorpc_flow" in flow_data:
             # for remote workers
             extra_data = flow_data["tensorpc_flow"]
@@ -329,7 +329,7 @@ class RunnableNodeBase(Node):
     pass
 
 
-def node_from_data(data: Dict[str, Any]) -> Node:
+def node_from_data(data: dict[str, Any]) -> Node:
     for k, v in ALL_NODES.items():
         if k == data["tensorpc_flow"]["type"]:
             return v.from_dict(data)
@@ -379,7 +379,7 @@ class DirectSSHNode(Node):
 class MarkdownNode(Node):
 
     def __init__(self,
-                 flow_data: Dict[str, Any],
+                 flow_data: dict[str, Any],
                  graph_id: str = "",
                  schedulable: bool = False) -> None:
         super().__init__(flow_data, graph_id, schedulable)
@@ -389,8 +389,8 @@ class MarkdownNode(Node):
             if not root.exists():
                 root.mkdir(mode=0o755, parents=True)
             mds = list(root.glob("*.md"))
-            pages: List[Dict[str, str]] = []
-            all_pgs: Set[str] = set()
+            pages: list[dict[str, str]] = []
+            all_pgs: set[str] = set()
             for md_path in mds:
                 with md_path.open("r") as f:
                     data = f.read()
@@ -450,7 +450,7 @@ class GroupNode(Node):
         return self.node_data["name"].strip()
 
     @property
-    def roles(self) -> List[str]:
+    def roles(self) -> list[str]:
         return self.node_data["roles"]
 
     @property
@@ -461,18 +461,18 @@ class GroupNode(Node):
 class NodeWithSSHBase(RunnableNodeBase):
 
     def __init__(self,
-                 flow_data: Dict[str, Any],
+                 flow_data: dict[str, Any],
                  graph_id: str = "",
                  schedulable: bool = False) -> None:
         super().__init__(flow_data, graph_id, schedulable)
         self.shutdown_ev = asyncio.Event()
-        self.task: Optional[asyncio.Task] = None
+        self.task: asyncio.Task | None = None
         self.input_queue = asyncio.Queue()
         self.last_event: CommandEventType = CommandEventType.PROMPT_END
         self.stdout = b""
 
-        self.init_terminal_size: Tuple[int, int] = (34, 16)
-        self._terminal_size: Optional[Tuple[int, int]] = None
+        self.init_terminal_size: tuple[int, int] = (34, 16)
+        self._terminal_size: tuple[int, int] | None = None
 
         self._terminal_state = b""
         self.terminal_close_ts: int = -1
@@ -481,7 +481,7 @@ class NodeWithSSHBase(RunnableNodeBase):
 
         self.exit_event = asyncio.Event()
 
-        self.queued_commands: List[ScheduleEvent] = []
+        self.queued_commands: list[ScheduleEvent] = []
         self.running_driver_id = ""
 
         self.session_identify_key = None
@@ -554,7 +554,7 @@ class NodeWithSSHBase(RunnableNodeBase):
                                self.get_session_status())
 
     @staticmethod
-    def _env_port_modifier(fwd_ports: List[int], rfwd_ports: List[int],
+    def _env_port_modifier(fwd_ports: list[int], rfwd_ports: list[int],
                            env: MutableMapping[str, str]):
         if (len(rfwd_ports) > 0):
             env[TENSORPC_FLOW_MASTER_GRPC_PORT] = str(rfwd_ports[0])
@@ -573,21 +573,21 @@ class EnvNode(Node):
         return self.node_data["value"]
 
 class DataStorageKeyError(KeyError):
-    pass 
+    pass
 
 class DataStorageNodeBase(abc.ABC):
-    """storage: 
+    """storage:
     """
 
     def __init__(self) -> None:
-        self.stored_data: Dict[str, StorageDataItem] = {}
+        self.stored_data: dict[str, StorageDataItem] = {}
 
     def _check_and_split_key(self, key: str):
         key_to_path = Path(key)
         for p in key_to_path.parts:
             assert len(p) > 0, f"{key} contains empty part."
-        return key_to_path.parts 
-    
+        return key_to_path.parts
+
     @abc.abstractmethod
     def get_store_root(self) -> Path:
         ...
@@ -600,7 +600,7 @@ class DataStorageNodeBase(abc.ABC):
     def get_in_memory_limit(self) -> int:
         raise NotImplementedError
 
-    def get_data_attrs(self, glob_prefix: Optional[str] = None):
+    def get_data_attrs(self, glob_prefix: str | None = None):
         items = self.get_items(glob_prefix)
         res = []
         for item in items:
@@ -612,8 +612,8 @@ class DataStorageNodeBase(abc.ABC):
     def count(self):
         return sum(map(len, self.stored_data.values()), start=0)
 
-    def get_items(self, glob_prefix: Optional[str] = None):
-        res: List[str] = []
+    def get_items(self, glob_prefix: str | None = None):
+        res: list[str] = []
         root = self.get_store_root() / self.get_node_id()
         if not root.exists():
             return res
@@ -651,11 +651,11 @@ class DataStorageNodeBase(abc.ABC):
             raise ValueError(f"not supported {type}")
 
     def get_save_path(self, key: str, type: StorageType):
-        root, last = self._get_and_create_storage_root_path(key) 
+        root, last = self._get_and_create_storage_root_path(key)
         return root / f"{last}{self._get_suffix_by_type(type)}"
 
     def get_meta_path(self, key: str):
-        root, last = self._get_and_create_storage_root_path(key) 
+        root, last = self._get_and_create_storage_root_path(key)
         return root / f"{last}.json"
 
     def update_storage_data(self, key: str, timestamp: int, ops: list[DraftUpdateOp], create_type: StorageType = StorageType.JSON):
@@ -683,10 +683,10 @@ class DataStorageNodeBase(abc.ABC):
             res = core_io.dumps(data_dec)
             mem = memoryview(res)
             self.save_data(key, mem, meta, timestamp, type=create_type)
-        return True 
+        return True
 
     def save_data(self, key: str, data: bytes, meta: JsonLikeNode,
-                  timestamp: int, raise_if_exist: bool = False, 
+                  timestamp: int, raise_if_exist: bool = False,
                   type: StorageType = StorageType.RAW):
         meta.userdata = {
             "timestamp": timestamp,
@@ -708,7 +708,7 @@ class DataStorageNodeBase(abc.ABC):
             self.stored_data[key] = item
         else:
             self.stored_data[key] = StorageDataItem(bytes(), meta)
-        
+
     def read_meta_dict(self, key: str) -> dict:
         if key in self.stored_data:
             data_item = self.stored_data[key]
@@ -724,10 +724,10 @@ class DataStorageNodeBase(abc.ABC):
         path_p = self.get_store_root() / path
         if path_p.exists():
             shutil.rmtree(path_p)
-            return True 
+            return True
         return False
 
-    def remove_data(self, key: Optional[str]):
+    def remove_data(self, key: str | None):
         if key is None:
             items = self.get_items()
             for k in items:
@@ -764,7 +764,7 @@ class DataStorageNodeBase(abc.ABC):
             data_old = self.read_data(key)
             self.remove_data(key)
             self.save_data(new_name, data_old.data, data_old.meta, data_old.timestamp)
-            return 
+            return
         if path.exists():
             path.rename(self.get_save_path(new_name, StorageType(item.storage_type)))
         item.meta.name = new_name
@@ -777,11 +777,11 @@ class DataStorageNodeBase(abc.ABC):
         return True
 
     def read_data_by_glob_prefix(self, glob_prefix: str):
-        res: Dict[str, StorageDataItem] = {}
+        res: dict[str, StorageDataItem] = {}
         keys = self.get_items(glob_prefix)
         for key in keys:
             res[key] = self.read_data(key)
-        return res 
+        return res
 
     def read_data(self, key: str) -> StorageDataItem:
         if key in self.stored_data:
@@ -834,10 +834,10 @@ class DataStorageNodeBase(abc.ABC):
                 res = self.stored_data[key]
                 res = res.shallow_copy()
                 res.data = bytes()
-                return res 
+                return res
 
 class GraphDataStorage(DataStorageNodeBase):
-    """storage: 
+    """storage:
     """
 
     def __init__(self,
@@ -863,11 +863,11 @@ class GraphDataStorage(DataStorageNodeBase):
 
 @ALL_NODES.register
 class DataStorageNode(Node, DataStorageNodeBase):
-    """storage: 
+    """storage:
     """
 
     def __init__(self,
-                 flow_data: Dict[str, bytes],
+                 flow_data: dict[str, bytes],
                  graph_id: str = "") -> None:
         Node.__init__(self, flow_data, graph_id, True)
         DataStorageNodeBase.__init__(self)
@@ -895,7 +895,7 @@ class DataStorageNode(Node, DataStorageNodeBase):
 
 class CommandResult:
 
-    def __init__(self, cmd: str, stdouts: List[bytes],
+    def __init__(self, cmd: str, stdouts: list[bytes],
                  return_code: int) -> None:
         self.cmd = cmd
         self.stdouts = stdouts
@@ -909,19 +909,19 @@ class CommandResult:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]):
+    def from_dict(cls, data: dict[str, Any]):
         return cls(data["cmd"], data["stdouts"], data["return_code"])
 
 
 @ALL_NODES.register
 class CommandNode(NodeWithSSHBase):
 
-    def __init__(self, flow_data: Dict[str, Any], graph_id: str = "") -> None:
+    def __init__(self, flow_data: dict[str, Any], graph_id: str = "") -> None:
         super().__init__(flow_data, graph_id, schedulable=True)
         self._start_record_stdout: bool = False
         self._previous_cmd = ""
         self._previous_ret_code = -1
-        self._current_line_events: List[LineEvent] = []
+        self._current_line_events: list[LineEvent] = []
 
     def push_command(self, ev: LineEvent):
         if self._start_record_stdout:
@@ -944,8 +944,8 @@ class CommandNode(NodeWithSSHBase):
         return [x["value"] for x in filter(lambda x: x["enabled"], args)]
 
     async def run_command(self,
-                          newenvs: Optional[Dict[str, Any]] = None,
-                          cmd_renderer: Optional[Callable[[str], str]] = None):
+                          newenvs: dict[str, Any] | None = None,
+                          cmd_renderer: Callable[[str], str] | None = None):
         cmd = " ".join(self.commands)
         if cmd_renderer:
             cmd = cmd_renderer(cmd)
@@ -961,11 +961,11 @@ class CommandNode(NodeWithSSHBase):
     #     await self.input_queue.put(" && ".join(envs_stmt) + "\n")
 
     def schedule_next(self, ev: ScheduleEvent,
-                      graph: "FlowGraph") -> Dict[str, ScheduleEvent]:
+                      graph: "FlowGraph") -> dict[str, ScheduleEvent]:
         next_nodes = graph.get_output_nodes_of_handle_type(
             self, HandleTypes.Output)
         # print("NEXT NODES", next_nodes, self.outputs, self.inputs)
-        res: Dict[str, ScheduleEvent] = {}
+        res: dict[str, ScheduleEvent] = {}
         for n in next_nodes:
             if n.schedulable:
                 res[n.id] = ev
@@ -980,12 +980,10 @@ class CommandNode(NodeWithSSHBase):
                             username: str,
                             password: str,
                             session_key: str,
-                            envs: Dict[str, str],
+                            envs: dict[str, str],
                             is_worker: bool,
                             enable_port_forward: bool,
-                            rfports: Optional[List[Union[int,
-                                                         Tuple[int,
-                                                               int]]]] = None,
+                            rfports: list[int | tuple[int, int]] | None = None,
                             init_cmds: str = "",
                             running_driver_id: str = ""):
         assert self.task is None
@@ -1031,7 +1029,7 @@ class CommandNode(NodeWithSSHBase):
 @ALL_NODES.register
 class AppNode(CommandNode, DataStorageNodeBase):
 
-    def __init__(self, flow_data: Dict[str, Any], graph_id: str = "") -> None:
+    def __init__(self, flow_data: dict[str, Any], graph_id: str = "") -> None:
         CommandNode.__init__(self, flow_data, graph_id)
         DataStorageNodeBase.__init__(self)
         self.grpc_port = -1
@@ -1041,7 +1039,7 @@ class AppNode(CommandNode, DataStorageNodeBase):
 
         self.rtc_port = -1
 
-        self.state: Optional[dict] = None
+        self.state: dict | None = None
 
     def get_node_id(self) -> str:
         return self.id
@@ -1069,7 +1067,7 @@ class AppNode(CommandNode, DataStorageNodeBase):
             return {}
         return json.loads(self.node_data["initConfig"])
 
-    def _app_env_port_modifier(self, fports: List[int], rfports: List[int],
+    def _app_env_port_modifier(self, fports: list[int], rfports: list[int],
                                env: MutableMapping[str, str]):
         if fports:
             self.fwd_grpc_port = fports[0]
@@ -1097,12 +1095,10 @@ class AppNode(CommandNode, DataStorageNodeBase):
                             username: str,
                             password: str,
                             session_key: str,
-                            envs: Dict[str, str],
+                            envs: dict[str, str],
                             is_worker: bool,
                             enable_port_forward: bool,
-                            rfports: Optional[List[Union[int,
-                                                         Tuple[int,
-                                                               int]]]] = None,
+                            rfports: list[int | tuple[int, int]] | None = None,
                             init_cmds: str = "",
                             running_driver_id: str = ""):
         assert self.task is None
@@ -1195,8 +1191,8 @@ class AppNode(CommandNode, DataStorageNodeBase):
         return cmd
 
     async def run_command(self,
-                          newenvs: Optional[Dict[str, Any]] = None,
-                          cmd_renderer: Optional[Callable[[str], str]] = None):
+                          newenvs: dict[str, Any] | None = None,
+                          cmd_renderer: Callable[[str], str] | None = None):
         # TODO only use http port
         cmd = self._get_app_run_cmd()
         await self.input_queue.put(cmd + "\n")
@@ -1206,7 +1202,7 @@ class AppNode(CommandNode, DataStorageNodeBase):
         part_of_cmd = f"python -m tensorpc.serve {serv_name}"
         return super().is_running() and part_of_cmd in self._cur_cmd
 
-_TYPE_TO_NODE_CLS: Dict[str, Type[Node]] = {
+_TYPE_TO_NODE_CLS: dict[str, type[Node]] = {
     "command": CommandNode,
     "env": EnvNode,
     "directssh": DirectSSHNode,
@@ -1220,19 +1216,19 @@ _TYPE_TO_NODE_CLS: Dict[str, Type[Node]] = {
 
 class Edge:
 
-    def __init__(self, flow_data: Dict[str, Any], graph_id: str = "") -> None:
+    def __init__(self, flow_data: dict[str, Any], graph_id: str = "") -> None:
         self._flow_data = flow_data
         self.id: str = flow_data["id"]
         self.graph_id: str = graph_id
 
     @property
-    def raw_data(self) -> Dict[str, Any]:
+    def raw_data(self) -> dict[str, Any]:
         return self._flow_data
 
     def get_uid(self):
         return _get_uid(self.graph_id, self.id)
 
-    def set_data(self, graph_id: str, flow_data: Dict[str, Any]):
+    def set_data(self, graph_id: str, flow_data: dict[str, Any]):
         self._flow_data = flow_data
         self.graph_id = graph_id
 
@@ -1255,7 +1251,7 @@ class Edge:
 
 class FlowGraph:
 
-    def __init__(self, flow_data: Dict[str, Any], graph_id: str = "") -> None:
+    def __init__(self, flow_data: dict[str, Any], graph_id: str = "") -> None:
         graph_data = flow_data
         assert not prim.get_server_is_sync(), "only support async server"
 
@@ -1283,7 +1279,7 @@ class FlowGraph:
         if "group" in graph_data:
             self.group = graph_data["group"]
 
-        self.messages: Dict[str, Message] = {}
+        self.messages: dict[str, Message] = {}
 
         # in-memory per-graph salt that will be
         # created when user firstly login devflow frontend.
@@ -1306,14 +1302,14 @@ class FlowGraph:
         template = JINJA2_VARIABLE_ENV.from_string(cmd)
         return template.render(**self.variable_dict)
 
-    def _get_jinja_variable_dict(self, nodes: List[Node]):
-        variable_dict: Dict[str, str] = {}
+    def _get_jinja_variable_dict(self, nodes: list[Node]):
+        variable_dict: dict[str, str] = {}
         for n in nodes:
             if isinstance(n, EnvNode):
                 variable_dict[n.key] = n.value
         return variable_dict
 
-    def _update_connection(self, edges: List[Edge]):
+    def _update_connection(self, edges: list[Edge]):
         for k, v in self._node_id_to_node.items():
             v.clear_connections()
         for edge in edges:
@@ -1411,7 +1407,7 @@ class FlowGraph:
             for d in new_graph_data["nodes"]
         ]
         edges = [Edge(d, graph_id) for d in new_graph_data["edges"]]
-        new_node_id_to_node: Dict[str, Node] = {}
+        new_node_id_to_node: dict[str, Node] = {}
         # update unchanged node data
         for node in nodes:
             if node.id in self._node_id_to_node:
@@ -1483,7 +1479,7 @@ async def _get_free_port(count: int,
     async with client.simple_connect() as conn:
         shell_type = await client.determine_shell_type_by_conn(conn)
         try:
-            
+
             if init_cmds:
                 cmds = [
                     init_cmds,
@@ -1543,7 +1539,7 @@ async def _close_lang_serv(uid: str,
 class NodeDesc:
 
     def __init__(self, node: Node, graph: FlowGraph,
-                 driver: Optional[Node]) -> None:
+                 driver: Node | None) -> None:
         self.node = node
         self.driver = driver
         self.graph = graph
@@ -1552,8 +1548,8 @@ class NodeDesc:
 
 class Flow:
 
-    def __init__(self, root: Optional[str] = None) -> None:
-        self._user_ev_q: "asyncio.Queue[Tuple[str, UserEvent]]" = asyncio.Queue(
+    def __init__(self, root: str | None = None) -> None:
+        self._user_ev_q: "asyncio.Queue[tuple[str, UserEvent]]" = asyncio.Queue(
         )
         self._ssh_q: "asyncio.Queue[Event]" = asyncio.Queue()
         self._msg_q: "asyncio.Queue[MessageEvent]" = asyncio.Queue()
@@ -1571,21 +1567,21 @@ class Flow:
             with self.default_flow_path.open("w") as f:
                 json.dump(
                     _empty_flow_graph(FLOW_DEFAULT_GRAPH_ID).to_dict(), f)
-        self.flow_dict: Dict[str, FlowGraph] = {}
+        self.flow_dict: dict[str, FlowGraph] = {}
         for flow_path in self.root.glob("*.json"):
             with flow_path.open("r") as f:
                 flow_data = json.load(f)
             self.flow_dict[flow_path.stem] = FlowGraph(flow_data,
                                                        flow_path.stem)
 
-        self._prev_ssh_q_task: Optional[asyncio.Task[Event]] = None
+        self._prev_ssh_q_task: asyncio.Task[Event] | None = None
 
     def _get_node_desp(self, graph_id: str, node_id: str):
         assert graph_id in self.flow_dict, f"can't find graph {graph_id}"
         gh = self.flow_dict[graph_id]
         assert gh.node_exists(node_id), f"can't find node {node_id}"
         node = gh.get_node_by_id(node_id)
-        driver: Optional[Node] = None
+        driver: Node | None = None
         if node.driver_id != "":
             if gh.node_exists(node.driver_id):
                 driver = gh.get_node_by_id(node.driver_id)
@@ -1629,7 +1625,7 @@ class Flow:
         async for ev_dict in ev_dict_iter:
             await self.put_app_event(ev_dict)
 
-    async def put_app_event(self, ev_dict: Dict[str, Any]):
+    async def put_app_event(self, ev_dict: dict[str, Any]):
         ev = app_event_from_data(ev_dict)
         new_t2e = []
         gid, nid = _extract_graph_node_id(ev.uid)
@@ -1660,7 +1656,7 @@ class Flow:
 
     async def run_app_service(self, graph_id: str, node_id: str, key: str, *args, **kwargs):
         node, driver = self._get_app_node_and_driver(graph_id, node_id)
-    
+
         grpc_port = node.grpc_port
         durl, _ = get_url_port(driver.url)
         if driver.enable_port_forward:
@@ -1672,7 +1668,7 @@ class Flow:
 
     async def run_app_async_gen_service(self, graph_id: str, node_id: str, key: str, *args, **kwargs):
         node, driver = self._get_app_node_and_driver(graph_id, node_id)
-    
+
         grpc_port = node.grpc_port
         durl, _ = get_url_port(driver.url)
         if driver.enable_port_forward:
@@ -1682,10 +1678,10 @@ class Flow:
         async with AsyncRemoteManager(app_url) as robj:
             async for msg in robj.chunked_remote_generator(
                     app_url, key, *args, **kwargs):
-                yield msg 
+                yield msg
 
     async def schedule_next(self, graph_id: str, node_id: str,
-                            sche_ev_data: Dict[str, Any]):
+                            sche_ev_data: dict[str, Any]):
         # schedule next node(s) of this node with data.
         cur_sche_ev = ScheduleEvent.from_dict(sche_ev_data)
         node_desp = self._get_node_desp(graph_id, node_id)
@@ -1700,7 +1696,7 @@ class Flow:
         for node_id, sche_ev in next_schedule.items():
             # print(node_id)
             sche_node = node_desp.graph.get_node_by_id(node_id)
-            sche_driv: Optional[DirectSSHNode] = None
+            sche_driv: DirectSSHNode | None = None
             if node_desp.graph.node_exists(sche_node.driver_id):
                 drv = node_desp.graph.get_node_by_id(sche_node.driver_id)
                 assert isinstance(drv, (DirectSSHNode,))
@@ -1742,7 +1738,7 @@ class Flow:
                                graph_id: str,
                                node_id: str,
                                type: int,
-                               ui_ev_dict: Dict[str, Any],
+                               ui_ev_dict: dict[str, Any],
                                use_grpc: bool = False,
                                is_sync: bool = False):
         app_key = serv_names.APP_RUN_SINGLE_EVENT
@@ -1772,7 +1768,7 @@ class Flow:
     async def run_ui_event(self,
                            graph_id: str,
                            node_id: str,
-                           ui_ev_dict: Dict[str, Any],
+                           ui_ev_dict: dict[str, Any],
                            is_sync: bool = False):
         try:
             return await self.run_single_event(graph_id,
@@ -1788,7 +1784,7 @@ class Flow:
             raise e
 
     async def run_app_editor_event(self, graph_id: str, node_id: str,
-                                   ui_ev_dict: Dict[str, Any]):
+                                   ui_ev_dict: dict[str, Any]):
         return await self.run_single_event(graph_id, node_id,
                                            AppEventType.AppEditor.value,
                                            ui_ev_dict)
@@ -1808,7 +1804,7 @@ class Flow:
                                                AppEventType.UIEvent.value,
                                                ev.to_dict(), True)
 
-    async def app_get_file(self, node_uid: str, file_key: str, offset: int, count: Optional[int], comp_uid: Optional[str] = None):
+    async def app_get_file(self, node_uid: str, file_key: str, offset: int, count: int | None, comp_uid: str | None = None):
         graph_id = node_uid.split("@")[0]
         node_id = node_uid.split("@")[1]
 
@@ -1826,7 +1822,7 @@ class Flow:
                                                     file_key, offset, count, comp_uid=comp_uid):
                 yield x
 
-    async def app_get_file_metadata(self, node_uid: str, file_key: str, comp_uid: Optional[str] = None):
+    async def app_get_file_metadata(self, node_uid: str, file_key: str, comp_uid: str | None = None):
         graph_id = node_uid.split("@")[0]
         node_id = node_uid.split("@")[1]
 
@@ -1921,7 +1917,7 @@ class Flow:
     def set_salt(self, salt: str):
         self.salt = salt
 
-    async def add_message(self, raw_msgs: List[Any]):
+    async def add_message(self, raw_msgs: list[Any]):
         await self._msg_q.put(MessageEvent(MessageEventType.Update, raw_msgs))
         for m in raw_msgs:
             msg = Message.from_dict(m)
@@ -1957,7 +1953,7 @@ class Flow:
         # uid: {graph_id}@{node_id}
         # flush cache every time_limit_rate second
         time_limit_rate = 0.05
-        event_caches: List[Tuple[str, Any]] = []
+        event_caches: list[tuple[str, Any]] = []
         last_send_timestamp_ns = time.time_ns()
         while True:
             cur_timestamp = time.time_ns()
@@ -2054,7 +2050,7 @@ class Flow:
             return node_desp.node.get_node_status().to_dict()
         return UserStatusEvent.empty().to_dict()
 
-    def _get_all_node_status(self, graphs: List[FlowGraph]):
+    def _get_all_node_status(self, graphs: list[FlowGraph]):
         res = {}
         for graph in graphs:
             graph_id = graph.graph_id
@@ -2153,7 +2149,7 @@ class Flow:
         else:
             return []
 
-    async def save_favorite_nodes(self, nodeIds: List[str]):
+    async def save_favorite_nodes(self, nodeIds: list[str]):
         # TODO do we need a async lock here?
         flow_path = self.root / "dockview" / f"favorite_nodes.json"
         if not flow_path.parent.exists():
@@ -2163,7 +2159,7 @@ class Flow:
 
     async def update_node_data_and_save_graph(self, graph_id: str,
                                               node_id: str,
-                                              update_node_data: Dict[str,
+                                              update_node_data: dict[str,
                                                                      Any]):
         graph = self.flow_dict[graph_id]
         node_desp = self._get_node_desp(graph_id, node_id)
@@ -2203,7 +2199,7 @@ class Flow:
         if flow_path.exists():
             flow_path.unlink()
 
-    async def configure_graph(self, graph_id: str, settings: Dict[str, Any]):
+    async def configure_graph(self, graph_id: str, settings: dict[str, Any]):
         flow = self.flow_dict[graph_id]
         if "name" in settings and settings["name"] != "":
             # rename
@@ -2260,7 +2256,7 @@ class Flow:
 
     def _get_node_envs(self, graph_id: str, node_id: str):
         node = self.flow_dict[graph_id].get_node_by_id(node_id)
-        envs: Dict[str, str] = {}
+        envs: dict[str, str] = {}
         if isinstance(node, CommandNode):
             envs[TENSORPC_FLOW_NODE_ID] = node_id
             envs[TENSORPC_FLOW_GRAPH_ID] = graph_id
@@ -2283,7 +2279,7 @@ class Flow:
         assert isinstance(driver, DirectSSHNode)
         assert (driver.url != "" and driver.username != "")
         envs = self._get_node_envs(graph_id, node.id)
-        rfports: List[Union[int, Tuple[int, int]]] = []
+        rfports: list[int | tuple[int, int]] = []
         if driver.enable_port_forward:
             rfports = [prim.get_server_meta().port]
             if prim.get_server_meta().http_port >= 0:
@@ -2360,7 +2356,7 @@ class Flow:
         else:
             raise NotImplementedError
 
-    def _get_data_node(self, graph_id: str, node_id: Optional[str]):
+    def _get_data_node(self, graph_id: str, node_id: str | None):
         if node_id is not None:
             node_desp = self._get_node_desp(graph_id, node_id)
             node = node_desp.node
@@ -2369,22 +2365,22 @@ class Flow:
             node = self.flow_dict[graph_id]._data_node
         return node
 
-    async def query_data_items(self, graph_id: str, node_id: Optional[str]):
+    async def query_data_items(self, graph_id: str, node_id: str | None):
         return self._get_data_node(graph_id, node_id).get_items()
 
-    async def has_data_item(self, graph_id: str, node_id: Optional[str], key: str):
+    async def has_data_item(self, graph_id: str, node_id: str | None, key: str):
         return self._get_data_node(graph_id, node_id).has_data_item(key)
 
     async def query_all_data_node_ids(self, graph_id: str):
         assert graph_id in self.flow_dict, f"can't find graph {graph_id}"
         gh = self.flow_dict[graph_id]
-        res: List[Tuple[str, str]] = []
+        res: list[tuple[str, str]] = []
         for n in gh.nodes:
             if isinstance(n, DataStorageNode):
                 res.append((n.id, n.readable_id))
         return res
 
-    async def save_data_to_storage(self, graph_id: str, node_id: Optional[str], key: str,
+    async def save_data_to_storage(self, graph_id: str, node_id: str | None, key: str,
                                    data: bytes, meta: JsonLikeNode,
                                    timestamp: int,
                                    raise_if_exist: bool = False,
@@ -2396,7 +2392,7 @@ class Flow:
                 (node.get_uid(), UserDataUpdateEvent(node.get_data_attrs())))
         return res
 
-    async def update_data_in_storage(self, graph_id: str, node_id: Optional[str], key: str,
+    async def update_data_in_storage(self, graph_id: str, node_id: str | None, key: str,
                                    timestamp: int,
                                    ops: list[DraftUpdateOp],
                                    create_type: StorageType = StorageType.JSON):
@@ -2409,9 +2405,9 @@ class Flow:
 
     async def read_data_from_storage(self,
                                      graph_id: str,
-                                     node_id: Optional[str],
+                                     node_id: str | None,
                                      key: str,
-                                     timestamp: Optional[int] = None,
+                                     timestamp: int | None = None,
                                      raise_if_not_found: bool = True):
         node = self._get_data_node(graph_id, node_id)
         if raise_if_not_found:
@@ -2426,15 +2422,15 @@ class Flow:
                 else:
                     return node.read_data(key)
             except DataStorageKeyError:
-                return None 
+                return None
 
     async def read_data_from_storage_by_glob_prefix(self, graph_id: str,
-                                     node_id: Optional[str],
+                                     node_id: str | None,
                                      glob_prefix: str):
         node = self._get_data_node(graph_id, node_id)
         return node.read_data_by_glob_prefix(glob_prefix)
 
-    async def query_data_attrs(self, graph_id: str, node_id: Optional[str], glob_prefix: Optional[str] = None):
+    async def query_data_attrs(self, graph_id: str, node_id: str | None, glob_prefix: str | None = None):
         node = self._get_data_node(graph_id, node_id)
         return node.get_data_attrs(glob_prefix)
 
@@ -2448,7 +2444,7 @@ class Flow:
         return res
 
     async def delete_datastorage_data(self, graph_id: str, node_id: str,
-                                      key: Optional[str]):
+                                      key: str | None):
         node = self._get_data_node(graph_id, node_id)
         res = node.remove_data(key)
         if isinstance(node, DataStorageNode):

@@ -94,9 +94,9 @@ LOGGER = APP_LOGGER
 
 ALL_APP_EVENTS = HashableRegistry()
 
-_CORO_NONE = Union[Coroutine[None, None, None], None]
+_CORO_NONE = Coroutine[None, None, None] | None
 
-_CORO_ANY: TypeAlias = Union[Coroutine[None, None, Any], Any]
+_CORO_ANY: TypeAlias = Coroutine[None, None, Any] | Any
 
 
 class NoDefault:
@@ -199,7 +199,7 @@ class UIType(enum.IntEnum):
     MUILineChart = 0x53
     MUIScatterChart = 0x54
     MUISparkLineChart = 0x55
-    
+
     RANGE_CHART_END = 0x90
     # special containers
     # react fragment
@@ -396,9 +396,9 @@ class AppEventType(enum.IntEnum):
 
 class FrontendEventType(enum.IntEnum):
     """type for all component events.
-    
+
     event handled in handle_event use FrontendEventType.EventName.value,
-    
+
     event handled in event_emitter use FrontendEventType.EventName.name,
     """
     # only used on backend
@@ -516,7 +516,7 @@ class FrontendEventType(enum.IntEnum):
     MapZoom = 150
     MapMove = 151
 
-    # chart events 
+    # chart events
     # used by bar and scatter
     ChartItemClick = 160
     # used by line/area line
@@ -528,7 +528,7 @@ class FrontendEventType(enum.IntEnum):
     VideoStreamReady = 170
     RTCSdpRequest = 171
 
-UI_TYPES_SUPPORT_DATACLASS: Set[UIType] = {
+UI_TYPES_SUPPORT_DATACLASS: set[UIType] = {
     UIType.DataGrid, UIType.MatchCase, UIType.DataFlexBox, UIType.Tabs,
     UIType.Allotment, UIType.GridLayout, UIType.MenuList,
     UIType.MatrixDataGrid, UIType.Flow, UIType.Markdown,
@@ -680,7 +680,7 @@ def patch_unique_id(data: Any, prefixes: list[str]):
                 d = patch_unique_id(d, prefixes)
             new_data.append(d)
         return tuple(new_data)
-        
+
     elif isinstance(data, collections.abc.Mapping):
         new_data = {}
         for k, d in data.items():
@@ -768,7 +768,7 @@ class UpdateUsedEventsEvent:
 class FrontendUIEvent:
 
     def __init__(
-            self, uid_to_data: dict[str, tuple[Union[NumberType, str],
+            self, uid_to_data: dict[str, tuple[NumberType | str,
                                                Any]]) -> None:
         self.uid_to_data = uid_to_data
 
@@ -776,7 +776,7 @@ class FrontendUIEvent:
         return self.uid_to_data
 
     @classmethod
-    def from_dict(cls, data: dict[str, tuple[Union[NumberType, str], Any]]):
+    def from_dict(cls, data: dict[str, tuple[NumberType | str, Any]]):
         return cls(data)
 
     def merge_new(self, new):
@@ -878,7 +878,7 @@ class UIUpdateEvent:
             self.uid_to_data_undefined, prefixes)
 
     @classmethod
-    def from_dict(cls, data: Union[dict[str, Any], JsonSpecialData]):
+    def from_dict(cls, data: dict[str, Any] | JsonSpecialData):
         json_only = False
         if isinstance(data, JsonSpecialData):
             json_only = True
@@ -966,13 +966,13 @@ class UpdateComponentsEvent:
 
     def __init__(self,
                  data: dict[str, Any],
-                 deleted: Optional[list[str]] = None) -> None:
+                 deleted: list[str] | None = None) -> None:
         self.data = data
         if deleted is None:
             deleted = []
         self.deleted = deleted
         # only added before sent to connected remote app.
-        self.remote_component_all_childs: Optional[list[str]] = None
+        self.remote_component_all_childs: list[str] | None = None
 
     def patch_keys_prefix_inplace(self, prefixes: list[str]):
         self.data = patch_uid_keys_with_prefix(self.data, prefixes)
@@ -1028,7 +1028,7 @@ class CopyToClipboardEvent:
 @ALL_APP_EVENTS.register(key=AppEventType.InitLSPClient.value)
 class InitLSPClientEvent:
 
-    def __init__(self, port: Union[int, str], init_cfg: dict) -> None:
+    def __init__(self, port: int | str, init_cfg: dict) -> None:
         self.port = port
         self.init_cfg = init_cfg
 
@@ -1062,12 +1062,12 @@ class ScheduleNextForApp:
         return new
 
 
-APP_EVENT_TYPES = Union[UIEvent, LayoutEvent, CopyToClipboardEvent,
-                        UpdateComponentsEvent, ScheduleNextForApp,
-                        AppEditorEvent, UIUpdateEvent, UISaveStateEvent,
-                        NotifyEvent, UIExceptionEvent, ComponentEvent,
-                        FrontendUIEvent, UpdateUsedEventsEvent,
-                        InitLSPClientEvent]
+APP_EVENT_TYPES = (UIEvent | LayoutEvent | CopyToClipboardEvent
+                   | UpdateComponentsEvent | ScheduleNextForApp
+                   | AppEditorEvent | UIUpdateEvent | UISaveStateEvent
+                   | NotifyEvent | UIExceptionEvent | ComponentEvent
+                   | FrontendUIEvent | UpdateUsedEventsEvent
+                   | InitLSPClientEvent)
 
 
 def app_event_from_data(data: dict[str, Any]) -> "AppEvent":
@@ -1102,11 +1102,11 @@ class AppEvent:
     def __init__(self,
                  uid: str,
                  type_event_tuple: list[tuple[AppEventType, APP_EVENT_TYPES]],
-                 sent_event: Optional[asyncio.Event] = None,
+                 sent_event: asyncio.Event | None = None,
                  event_id: str = "",
                  is_loopback: bool = False,
-                 remote_prefixes: Optional[list[str]] = None,
-                 after_send_callback: Optional[Callable[[], Awaitable[None]]] = None) -> None:
+                 remote_prefixes: list[str] | None = None,
+                 after_send_callback: Callable[[], Awaitable[None]] | None = None) -> None:
         # node uid, not component uid
         self.uid = uid
         self.type_event_tuple = type_event_tuple
@@ -1161,7 +1161,7 @@ class AppEvent:
             sent_event = new.sent_event
         res = AppEvent(self.uid, self.type_event_tuple + new_type_ev_tuple, sent_event)
         res._additional_events = self._additional_events + new._additional_events
-        return res 
+        return res
 
     def get_event_uid(self):
         if self.event_id:
@@ -1196,19 +1196,19 @@ class BasicProps(DataClassWithUndefined):
 
 @dataclasses_strict.dataclass
 class ContainerBaseProps(BasicProps):
-    pass 
+    pass
     # childs: list[str] = dataclasses_strict.field(default_factory=list)
 
 @dataclasses_strict.dataclass
 class _DataModelPFLQueryDesc:
     dm: Any
-    func_uid: str 
+    func_uid: str
     key: str
     query_desc: Any
 
-def _preprocess_pfl_func(func: Callable, num_fixed_args: int = 2) -> tuple[Callable, Optional[list[Any]]]:
+def _preprocess_pfl_func(func: Callable, num_fixed_args: int = 2) -> tuple[Callable, list[Any] | None]:
     tail_kws = None
-    
+
     if isinstance(func, partial):
         assert not func.args, "args isn't supported in partial, use keywords instead."
         tail_kws = func.keywords
@@ -1243,7 +1243,7 @@ T3 = TypeVar('T3')
 
 def init_anno_fwd(
         this: Callable[P, Any],
-        val: Optional[T3] = None) -> Callable[[Callable], Callable[P, T3]]:
+        val: T3 | None = None) -> Callable[[Callable], Callable[P, T3]]:
 
     def decorator(real_function: Callable) -> Callable[P, T3]:
 
@@ -1298,7 +1298,7 @@ def _draft_expr_or_str_to_str(draft_expr: Any) -> str:
 
 class _EventSlotBase(Generic[TEventData]):
 
-    def __init__(self, event_type: EventDataType, comp: "Component", converter: Optional[Callable[[Any], TEventData]] = None):
+    def __init__(self, event_type: EventDataType, comp: "Component", converter: Callable[[Any], TEventData] | None = None):
         self.event_type = event_type
         self.comp = comp
         self.converter = converter
@@ -1315,13 +1315,13 @@ class _EventSlotBase(Generic[TEventData]):
         return self
 
     def configure(self,
-                  stop_propagation: Optional[bool] = None,
-                  throttle: Optional[NumberType] = None,
-                  debounce: Optional[NumberType] = None,
-                  key_codes: Optional[list[str]] = None,
+                  stop_propagation: bool | None = None,
+                  throttle: NumberType | None = None,
+                  debounce: NumberType | None = None,
+                  key_codes: list[str] | None = None,
                   set_pointer_capture: bool = False,
                   release_pointer_capture: bool = False,
-                  key_hold_interval_delay: Optional[NumberType] = None) -> Self:
+                  key_hold_interval_delay: NumberType | None = None) -> Self:
         """configure event handlers.
         Args:
             stop_propagation: whether to stop propagation of the event.
@@ -1353,7 +1353,7 @@ class _EventSlotBase(Generic[TEventData]):
             update_ops=update_ops)
         return self
 
-    def add_frontend_draft_change(self, target_draft: Any, attr: Union[str, int], src_draft: Optional[Any] = None, target_comp: Union["Component", Undefined] = undefined) -> Self:
+    def add_frontend_draft_change(self, target_draft: Any, attr: str | int, src_draft: Any | None = None, target_comp: "Component | Undefined" = undefined) -> Self:
         """Set draft exprs to change frontend datamodel directly.
         """
         target_draft_str = _draft_expr_or_str_to_str(target_draft)
@@ -1399,7 +1399,7 @@ class _EventSlotBase(Generic[TEventData]):
             update_op=op)
         return self
 
-    def add_frontend_draft_set_none(self, target_draft: Any, attr: Union[str, int], target_comp: Union["Component", Undefined] = undefined) -> Self:
+    def add_frontend_draft_set_none(self, target_draft: Any, attr: str | int, target_comp: "Component | Undefined" = undefined) -> Self:
         """Set draft exprs to change frontend datamodel directly.
         """
         target_draft_str = _draft_expr_or_str_to_str(target_draft)
@@ -1481,7 +1481,7 @@ class EventSlotEmitter(_EventSlotEmitterBase, Generic[TEventData]):
     def __init__(self,
                  event_type: EventDataType,
                  emitter: "AsyncIOEventEmitter[EventDataType, Event]",
-                 converter: Optional[Callable[[Any], TEventData]] = None):
+                 converter: Callable[[Any], TEventData] | None = None):
         self.event_type = event_type
         self.emitter = emitter
         self.converter = converter
@@ -1532,16 +1532,16 @@ class EventSlotNoArgEmitter(_EventSlotEmitterBase):
 
 @dataclasses.dataclass
 class EventFrontendUpdateOp:
-    attr: Union[str, int]
-    targetPath: Union[Undefined, str] = undefined 
-    targetComp: Union[Undefined, "Component"] = undefined
-    srcPath: Optional[Union[Undefined, str]] = undefined
-    pflAstJson: Union[Undefined, str] = undefined
-    pflCode: Union[Undefined, str] = undefined
-    dontUseImmer: Union[Undefined, bool] = undefined
-    partialTailArgs: Union[Undefined, list[Any]] = undefined
-    pflFuncUid: Union[Undefined, str] = undefined
-    isPFLPath: Union[Undefined, bool] = undefined
+    attr: str | int
+    targetPath: Undefined | str = undefined
+    targetComp: "Undefined | Component" = undefined
+    srcPath: Undefined | str | None = undefined
+    pflAstJson: Undefined | str = undefined
+    pflCode: Undefined | str = undefined
+    dontUseImmer: Undefined | bool = undefined
+    partialTailArgs: Undefined | list[Any] = undefined
+    pflFuncUid: Undefined | str = undefined
+    isPFLPath: Undefined | bool = undefined
 
 T_child_structure = TypeVar("T_child_structure",
                             default=Any,
@@ -1551,19 +1551,14 @@ T_child_structure = TypeVar("T_child_structure",
 class _ComponentEffects:
 
     def __init__(self) -> None:
-        self._flow_effects: dict[str, list[Callable[[], Union[Callable[
-            [], Any], None, Coroutine[None, None, Union[Callable[[], Any],
-                                                        None]]]]]] = {}
+        self._flow_effects: dict[str, list[Callable[[], Callable[[], Any] | None | Coroutine[None, None, Callable[[], Any] | None]]]] = {}
         self._flow_unmounted_effects: dict[str,
                                            list[tuple[Any, Callable[[],
                                                          _CORO_NONE]]]] = {}
 
     def use_effect(self,
                    effect: Callable[[],
-                                    Union[Optional[Callable[[], Any]],
-                                          Coroutine[None, None,
-                                                    Optional[Callable[[],
-                                                                      Any]]]]],
+                                    Callable[[], Any] | None | Coroutine[None, None, Callable[[], Any] | None]],
                    key: str = ""):
         if key not in self._flow_effects:
             self._flow_effects[key] = []
@@ -1590,27 +1585,27 @@ class Component(Generic[T_base_props, T_child]):
 
     def __init__(self,
                  type: UIType,
-                 prop_cls: Type[T_base_props],
-                 allowed_events: Optional[Iterable[EventDataType]] = None,
-                 uid: Optional[UniqueTreeIdForComp] = None,
+                 prop_cls: type[T_base_props],
+                 allowed_events: Iterable[EventDataType] | None = None,
+                 uid: UniqueTreeIdForComp | None = None,
                  json_only: bool = False) -> None:
-        self._flow_comp_core: Optional[AppComponentCore] = None
-        self._flow_uid: Optional[UniqueTreeIdForComp] = uid
+        self._flow_comp_core: AppComponentCore | None = None
+        self._flow_uid: UniqueTreeIdForComp | None = uid
         self._flow_comp_type = type
         # self._status = UIRunStatus.Stop
         # task for callback of controls
         # if previous control callback hasn't finished yet,
         # the new control event will be IGNORED
-        self._task: Optional[asyncio.Task] = None
+        self._task: asyncio.Task | None = None
         self._parent = ""
         self.__props = prop_cls()
         self.__prop_cls = prop_cls
         self._prop_validator = TypeAdapter(self.__prop_cls)
-        self._prop_field_names: Set[str] = set(
+        self._prop_field_names: set[str] = set(
             [x.name for x in dataclasses.fields(prop_cls)])
         self._mounted_override = False
         self.__raw_props: dict[str, Any] = {}
-        self._flow_allowed_events: Set[EventDataType] = set([
+        self._flow_allowed_events: set[EventDataType] = set([
             FrontendEventType.BeforeMount.value,
             FrontendEventType.BeforeUnmount.value
         ])
@@ -1620,8 +1615,8 @@ class Component(Generic[T_base_props, T_child]):
         self._flow_comp_def_path = _get_obj_def_path(self)
         self._flow_reference_count = 0
 
-        self._flow_pfl_library: Optional[bytes] = None
-        self._flow_data_model_paths: dict[str, Union[str, tuple[Component, str], _DataModelPFLQueryDesc]] = {}
+        self._flow_pfl_library: bytes | None = None
+        self._flow_data_model_paths: dict[str, str | tuple[Component, str] | _DataModelPFLQueryDesc] = {}
         self._flow_exclude_field_ids: set[int] = set()
 
         # tensorpc will scan your prop dict to find
@@ -1634,8 +1629,7 @@ class Component(Generic[T_base_props, T_child]):
         self.effects = _ComponentEffects()
         self._flow_unmount_effect_objects: list[Callable[[], _CORO_NONE]] = []
 
-        self._flow_event_context_creator: Optional[Callable[
-            [], ContextManager]] = None
+        self._flow_event_context_creator: Callable[[], ContextManager] | None = None
         # flow event handlers is used for frontend events
         self._flow_event_handlers: dict[EventDataType, EventHandlers] = {}
         # event emitter is used for backend events, e.g. mount, unmount
@@ -1657,10 +1651,7 @@ class Component(Generic[T_base_props, T_child]):
 
     def use_effect(self,
                    effect: Callable[[],
-                                    Union[Optional[Callable[[], Any]],
-                                          Coroutine[None, None,
-                                                    Optional[Callable[[],
-                                                                      Any]]]]],
+                                    Callable[[], Any] | None | Coroutine[None, None, Callable[[], Any] | None]],
                    key: str = ""):
         return self.effects.use_effect(effect, key)
 
@@ -1679,19 +1670,16 @@ class Component(Generic[T_base_props, T_child]):
         return v
 
     def _create_event_slot(self,
-                           event_type: Union[FrontendEventType, EventDataType],
-                           converter: Optional[Callable[[Any],
-                                                        TEventData]] = None):
+                           event_type: FrontendEventType | EventDataType,
+                           converter: Callable[[Any], TEventData] | None = None):
         if isinstance(event_type, FrontendEventType):
             event_type_value = event_type.value
         else:
             event_type_value = event_type
         return EventSlot(event_type_value, self, converter)
 
-    def _create_event_slot_noarg(self, event_type: Union[FrontendEventType,
-                                                         EventDataType],
-                                converter: Optional[Callable[[Any],
-                                                        TEventData]] = None):
+    def _create_event_slot_noarg(self, event_type: FrontendEventType | EventDataType,
+                                converter: Callable[[Any], TEventData] | None = None):
         if isinstance(event_type, FrontendEventType):
             event_type_value = event_type.value
         else:
@@ -1700,8 +1688,8 @@ class Component(Generic[T_base_props, T_child]):
 
     def _create_emitter_event_slot(
             self,
-            event_type: Union[FrontendEventType, EventDataType],
-            converter: Optional[Callable[[Any], TEventData]] = None):
+            event_type: FrontendEventType | EventDataType,
+            converter: Callable[[Any], TEventData] | None = None):
         if isinstance(event_type, FrontendEventType):
             event_type_value = event_type.value
             assert event_type.value < 0, "only support backend events"
@@ -1713,8 +1701,7 @@ class Component(Generic[T_base_props, T_child]):
                                 converter)
 
     def _create_emitter_event_slot_noarg(self,
-                                         event_type: Union[FrontendEventType,
-                                                           EventDataType]):
+                                         event_type: FrontendEventType | EventDataType):
         if isinstance(event_type, FrontendEventType):
             event_type_value = event_type.value
             assert event_type.value < 0, "only support backend events"
@@ -1734,7 +1721,7 @@ class Component(Generic[T_base_props, T_child]):
                                                   no_code=True,
                                                   include_base=True)
         if not metas:
-            return None 
+            return None
         # copy here to avoid different obj bind same meta.
         metas = [x.copy() for x in metas]
         res = FlowSpecialMethods(metas)
@@ -1742,7 +1729,7 @@ class Component(Generic[T_base_props, T_child]):
         return res
 
     def set_flow_event_context_creator(
-            self, context_creator: Optional[Callable[[], ContextManager]]):
+            self, context_creator: Callable[[], ContextManager] | None):
         """set a context which will be entered before event handler is called
         """
         self._flow_event_context_creator = context_creator
@@ -1757,7 +1744,7 @@ class Component(Generic[T_base_props, T_child]):
         return self._flow_uid.uid_encoded
 
     @property
-    def propcls(self) -> Type[T_base_props]:
+    def propcls(self) -> type[T_base_props]:
         return self.__prop_cls
 
     def merge_prop(self, prop: T_base_props):
@@ -1829,7 +1816,7 @@ class Component(Generic[T_base_props, T_child]):
     def _update_props_base(self,
                            prop: Callable[P, Any],
                            json_only: bool = False,
-                           ensure_json_keys: Optional[list[str]] = None,
+                           ensure_json_keys: list[str] | None = None,
                            exclude_field_ids: set[int] | None = None):
         """create prop update event by keyword arguments
         this function is used to provide intellisense result for all props.
@@ -1857,7 +1844,7 @@ class Component(Generic[T_base_props, T_child]):
         res = f"{self.__class__.__name__}({self._flow_uid_encoded})"
         return res
 
-    def find_user_meta_by_type(self, type: Type[T]) -> Optional[T]:
+    def find_user_meta_by_type(self, type: type[T]) -> T | None:
         for x in self._flow_user_datas:
             if isinstance(x, type):
                 return x
@@ -1895,7 +1882,7 @@ class Component(Generic[T_base_props, T_child]):
     def get_raw_props(self):
         return self.__raw_props
 
-    def _get_dm_props_for_frontend(self, model_paths: dict[str, Union[str, tuple["Component", str], _DataModelPFLQueryDesc]]):
+    def _get_dm_props_for_frontend(self, model_paths: dict[str, str | tuple["Component", str] | _DataModelPFLQueryDesc]):
         dm_paths_new = {}
         for k, v in model_paths.items():
             if isinstance(v, _DataModelPFLQueryDesc):
@@ -1939,7 +1926,7 @@ class Component(Generic[T_base_props, T_child]):
 
     def to_dict(self):
         """undefined will be removed here.
-        if you reimplement to_dict, you need to use 
+        if you reimplement to_dict, you need to use
         camel name, no conversion provided.
         """
         props = self.get_props_dict()
@@ -1997,7 +1984,7 @@ class Component(Generic[T_base_props, T_child]):
         return {}
         # return {"status": self._flow_comp_status}
 
-    def get_persist_props(self) -> Optional[dict[str, Any]]:
+    def get_persist_props(self) -> dict[str, Any] | None:
         return None
 
     async def set_persist_props_async(self, state: dict[str, Any]) -> None:
@@ -2042,13 +2029,13 @@ class Component(Generic[T_base_props, T_child]):
         if self.is_mounted():
             return await self.queue.put(ev)
 
-    def bind_fields(self, **kwargs: Union[str, tuple["Component", Union[str, Any]], Any]):
+    def bind_fields(self, **kwargs: str | tuple["Component", str | Any] | Any):
         for k in kwargs.keys():
             assert k in self._prop_field_names, f"overrided prop must be defined in props class, {k}"
         return self.bind_fields_unchecked(**kwargs)
 
-    def bind_fields_unchecked_dict(self, kwargs: dict[str, Union[str, tuple["Component", Union[str, Any]], Any]]):
-        new_kwargs: dict[str, Union[str, tuple["Component", str]]] = {}
+    def bind_fields_unchecked_dict(self, kwargs: dict[str, str | tuple["Component", str | Any] | Any]):
+        new_kwargs: dict[str, str | tuple["Component", str]] = {}
         for k, v_may_draft in kwargs.items():
             if isinstance(v_may_draft, DraftBase):
                 v = get_draft_pflpath(v_may_draft)
@@ -2060,7 +2047,7 @@ class Component(Generic[T_base_props, T_child]):
             else:
                 assert isinstance(v, tuple) and len(v) == 2
                 assert isinstance(v[0], Component)
-                vv = v[1] 
+                vv = v[1]
                 if isinstance(vv, DraftBase):
                     vp = get_draft_pflpath(vv)
                     vp = pfl.compile_pflpath_to_compact_str(vp)
@@ -2082,12 +2069,12 @@ class Component(Generic[T_base_props, T_child]):
         assert dm._pfl_library is not None, "your datamodel must define pfl marked functions."
         for prop, (func, key) in kwargs.items():
             if isinstance(func, partial):
-                func_real = func.func 
+                func_real = func.func
             else:
-                func_real = func 
+                func_real = func
             meta = pfl.get_compilable_meta(func_real)
-            assert meta is not None 
-            assert meta.userdata is not None 
+            assert meta is not None
+            assert meta.userdata is not None
             fn_type = meta.userdata["dmFuncType"]
             assert fn_type in [1, 2], "only support mark_pfl_query_func/mark_pfl_query_nested_func"
             if fn_type == 1:
@@ -2123,9 +2110,9 @@ class Component(Generic[T_base_props, T_child]):
             if tail_args is not None:
                 query_desc["tailArgs"] = tail_args
             self._flow_data_model_paths[prop] = _DataModelPFLQueryDesc(dm, pfl_func_id, key, query_desc)
-        return self 
-        
-    def bind_fields_unchecked(self, **kwargs: Union[str, tuple["Component", Union[str, Any]], Any]):
+        return self
+
+    def bind_fields_unchecked(self, **kwargs: str | tuple["Component", str | Any] | Any):
         return self.bind_fields_unchecked_dict(kwargs)
 
     @property
@@ -2139,16 +2126,16 @@ class Component(Generic[T_base_props, T_child]):
         return self._flow_comp_core
 
     def configure_event_handlers(self,
-                                 type: Union[FrontendEventType, EventDataType],
-                                 stop_propagation: Optional[bool] = False,
-                                 throttle: Optional[NumberType] = None,
-                                 debounce: Optional[NumberType] = None,
-                                 backend_only: Optional[bool] = False,
-                                 update_ops: Optional[list[EventFrontendUpdateOp]] = None,
-                                 key_codes: Optional[list[str]] = None,
+                                 type: FrontendEventType | EventDataType,
+                                 stop_propagation: bool | None = False,
+                                 throttle: NumberType | None = None,
+                                 debounce: NumberType | None = None,
+                                 backend_only: bool | None = False,
+                                 update_ops: list[EventFrontendUpdateOp] | None = None,
+                                 key_codes: list[str] | None = None,
                                 set_pointer_capture: bool = False,
                                 release_pointer_capture: bool = False,
-                                key_hold_interval_delay: Optional[NumberType] = None):
+                                key_hold_interval_delay: NumberType | None = None):
         if isinstance(type, FrontendEventType):
             type_value = type.value
         else:
@@ -2174,7 +2161,7 @@ class Component(Generic[T_base_props, T_child]):
         return
 
     def _append_event_handler_update_op(self,
-                                 type: Union[FrontendEventType, EventDataType],
+                                 type: FrontendEventType | EventDataType,
                                  update_op: EventFrontendUpdateOp):
         if isinstance(type, FrontendEventType):
             type_value = type.value
@@ -2187,16 +2174,15 @@ class Component(Generic[T_base_props, T_child]):
         return
 
     def register_event_handler(self,
-                               type: Union[FrontendEventType, EventDataType],
+                               type: FrontendEventType | EventDataType,
                                cb: Callable,
                                stop_propagation: bool = False,
-                               throttle: Optional[NumberType] = None,
-                               debounce: Optional[NumberType] = None,
+                               throttle: NumberType | None = None,
+                               debounce: NumberType | None = None,
                                backend_only: bool = False,
                                simple_event: bool = True,
-                               converter: Optional[Callable[[Any],
-                                                            Any]] = None,
-                               update_ops: Optional[list[EventFrontendUpdateOp]] = None):
+                               converter: Callable[[Any], Any] | None = None,
+                               update_ops: list[EventFrontendUpdateOp] | None = None):
         if self._flow_allowed_events:
             if not backend_only:
                 assert type in self._flow_allowed_events, f"only support events: {self._flow_allowed_events}, but got {type}"
@@ -2250,11 +2236,11 @@ class Component(Generic[T_base_props, T_child]):
         pass
 
     def create_update_event(self,
-                            data: dict[str, Union[Any, Undefined]],
+                            data: dict[str, Any | Undefined],
                             json_only: bool = False,
                             validate: bool = False,
-                            ensure_json_keys: Optional[list[str]] = None,
-                            exclude_field_ids: Optional[set[int]] = None):
+                            ensure_json_keys: list[str] | None = None,
+                            exclude_field_ids: set[int] | None = None):
         if validate:
             self.__prop_cls(**data)  # type: ignore
         data_no_und = {}
@@ -2278,10 +2264,10 @@ class Component(Generic[T_base_props, T_child]):
         # uid is set in flowapp service later.
         return AppEvent("", [(AppEventType.UIUpdateEvent, ev)])
 
-    def _create_update_base_props_event(self, dm_props: Optional[Union[dict[str, Any], Undefined]] = None, 
-                used_events: Optional[Union[list[Any], Undefined]] = None,
-                pfl_library: Optional[Union[bytes, Undefined]] = None,
-                status: Optional[int] = None):
+    def _create_update_base_props_event(self, dm_props: dict[str, Any] | Undefined | None = None,
+                used_events: list[Any] | Undefined | None = None,
+                pfl_library: bytes | Undefined | None = None,
+                status: int | None = None):
         data_no_und = {}
         data_unds = []
         if isinstance(dm_props, Undefined):
@@ -2346,7 +2332,7 @@ class Component(Generic[T_base_props, T_child]):
                 await ev.sent_event.wait()
 
     def create_update_comp_event(self, updates: dict[str, Any],
-                                 deleted: Optional[list[str]]):
+                                 deleted: list[str] | None):
         ev = UpdateComponentsEvent(updates, deleted)
         # uid is set in flowapp service later.
         return AppEvent("", [(AppEventType.UpdateComponents, ev)])
@@ -2412,10 +2398,9 @@ class Component(Generic[T_base_props, T_child]):
                            cb: Callable[[], _CORO_ANY],
                            sync_state: bool = False,
                            sync_status_first: bool = False,
-                           res_callback: Optional[Callable[[Any],
-                                                           _CORO_ANY]] = None,
+                           res_callback: Callable[[Any], _CORO_ANY] | None = None,
                            change_status: bool = True,
-                           capture_draft: bool = False) -> Optional[Any]:
+                           capture_draft: bool = False) -> Any | None:
         """
         Runs the given callback function and handles its result and potential exceptions.
 
@@ -2496,10 +2481,10 @@ class Component(Generic[T_base_props, T_child]):
             cbs: list[Callable[[], _CORO_NONE]],
             sync_state: bool = False,
             sync_status_first: bool = False,
-            res_callback: Optional[Callable[[Any], _CORO_NONE]] = None,
+            res_callback: Callable[[Any], _CORO_NONE] | None = None,
             change_status: bool = True,
             capture_draft: bool = False,
-            finish_callback: Optional[Callable[[], _CORO_NONE]] = None):
+            finish_callback: Callable[[], _CORO_NONE] | None = None):
         """
         Runs the given callback function and handles its result and potential exceptions.
 
@@ -2589,7 +2574,7 @@ class Component(Generic[T_base_props, T_child]):
 
     async def _run_draft_update(self, ops: list[DraftUpdateOp]):
         if not ops:
-            return 
+            return
         comp_uid_to_ops = {}
         for op in ops:
             userdata = op.get_userdata_typed(DraftOpUserData)
@@ -2614,7 +2599,7 @@ class Component(Generic[T_base_props, T_child]):
         async with comp.draft_update():
             insert_assign_draft_op(draft, value)
 
-    async def __uncontrolled_draft_change_handler(self, ev: DraftChangeEvent, prop_name: str, value_prep: Optional[Callable[[Any], Any]] = None):
+    async def __uncontrolled_draft_change_handler(self, ev: DraftChangeEvent, prop_name: str, value_prep: Callable[[Any], Any] | None = None):
         new_value = ev.new_value
         if value_prep is not None:
             new_value = value_prep(new_value)
@@ -2623,7 +2608,7 @@ class Component(Generic[T_base_props, T_child]):
         }))
 
 
-    def _bind_field_with_change_event(self, field_name: str, draft: Any, sync_update: bool = False, uncontrolled: bool = False, uncontrolled_prep: Optional[Callable[[Any], Any]] = None):
+    def _bind_field_with_change_event(self, field_name: str, draft: Any, sync_update: bool = False, uncontrolled: bool = False, uncontrolled_prep: Callable[[Any], Any] | None = None):
         """Bind a draft with change event. bind_fields is called automatically.
         Equal to following code:
 
@@ -2643,24 +2628,24 @@ class Component(Generic[T_base_props, T_child]):
         if not uncontrolled:
             self.bind_fields(**{field_name: draft})
         if sync_update:
-            self.register_event_handler(FrontendEventType.Change, 
+            self.register_event_handler(FrontendEventType.Change,
                 partial(self.__data_model_auto_event_handler_sync, draft=draft, comp=comp), simple_event=True)
         else:
-            self.register_event_handler(FrontendEventType.Change, 
+            self.register_event_handler(FrontendEventType.Change,
                 partial(self.__data_model_auto_event_handler, draft=draft), simple_event=True)
         if uncontrolled:
-            comp.install_draft_change_handler(draft, partial(self.__uncontrolled_draft_change_handler, 
+            comp.install_draft_change_handler(draft, partial(self.__uncontrolled_draft_change_handler,
                 prop_name=field_name, value_prep=uncontrolled_prep), installed_comp=self)
-        return self 
+        return self
 
     async def sync_status(self,
                           sync_state: bool = False,
-                          sent_event: Optional[asyncio.Event] = None):
+                          sent_event: asyncio.Event | None = None):
         ev = self.get_sync_event(sync_state)
         ev.sent_event = sent_event
         await self.put_app_event(ev)
 
-    async def sync_state(self, sent_event: Optional[asyncio.Event] = None):
+    async def sync_state(self, sent_event: asyncio.Event | None = None):
         return await self.sync_status(True, sent_event)
 
     def get_sync_event(self, sync_state: bool = False):
@@ -2674,7 +2659,7 @@ class Component(Generic[T_base_props, T_child]):
             return self._create_update_base_props_event(status=self._flow_comp_status)
             # return self.create_update_event({"status": self._flow_comp_status})
 
-    async def _run_mount_special_methods(self, container_comp: "Component", reload_mgr: Optional[AppReloadManager] = None):
+    async def _run_mount_special_methods(self, container_comp: "Component", reload_mgr: AppReloadManager | None = None):
         if reload_mgr is None:
             reload_mgr = container_comp.flow_app_comp_core.reload_mgr
 
@@ -2689,7 +2674,7 @@ class Component(Generic[T_base_props, T_child]):
         if not self._flow_event_emitter.empty():
             with capture_draft_update() as ctx:
                 await self._flow_event_emitter.emit_async(FrontendEventType.AfterMount.value,
-                                                        Event(FrontendEventType.AfterMount.value, None)) 
+                                                        Event(FrontendEventType.AfterMount.value, None))
             if ctx._ops:
                 await self._run_draft_update(ctx._ops)
 
@@ -2705,7 +2690,7 @@ class Component(Generic[T_base_props, T_child]):
                     self.effects._flow_unmounted_effects[k].append(
                         (effect, res))
 
-    async def _run_unmount_special_methods(self, container_comp: "Component", reload_mgr: Optional[AppReloadManager] = None):
+    async def _run_unmount_special_methods(self, container_comp: "Component", reload_mgr: AppReloadManager | None = None):
         if reload_mgr is None:
             reload_mgr = container_comp.flow_app_comp_core.reload_mgr
         special_methods = self.get_special_methods(reload_mgr)
@@ -2718,7 +2703,7 @@ class Component(Generic[T_base_props, T_child]):
                 change_status=False)
         if not self._flow_event_emitter.empty():
             await self._flow_event_emitter.emit_async(FrontendEventType.BeforeUnmount.value,
-                                                    Event(FrontendEventType.BeforeUnmount.value, None)) 
+                                                    Event(FrontendEventType.BeforeUnmount.value, None))
         for k, unmount_effects in self.effects._flow_unmounted_effects.items(
         ):
             for _, unmount_effect in unmount_effects:
@@ -2856,13 +2841,12 @@ class ContainerBase(Component[T_container_props, T_child]):
 
     def __init__(self,
                  base_type: UIType,
-                 prop_cls: Type[T_container_props],
-                 _children: Optional[Union[Mapping[str, T_child],
-                                           DataclassType]] = None,
+                 prop_cls: type[T_container_props],
+                 _children: Mapping[str, T_child] | DataclassType | None = None,
                  inited: bool = False,
-                 allowed_events: Optional[Iterable[EventDataType]] = None,
-                 uid: Optional[UniqueTreeIdForComp] = None,
-                 app_comp_core: Optional[AppComponentCore] = None,
+                 allowed_events: Iterable[EventDataType] | None = None,
+                 uid: UniqueTreeIdForComp | None = None,
+                 app_comp_core: AppComponentCore | None = None,
                  json_only: bool = False) -> None:
         super().__init__(base_type, prop_cls, allowed_events, uid, json_only)
         self._flow_comp_core = app_comp_core
@@ -2873,7 +2857,7 @@ class ContainerBase(Component[T_container_props, T_child]):
             _children = {}
         # self._children = _children
         self._child_comps: dict[str, Component] = {}
-        self._child_structure: Optional[DataclassType] = None
+        self._child_structure: DataclassType | None = None
 
         if isinstance(_children, dict):
             for k, v in _children.items():
@@ -2953,7 +2937,7 @@ class ContainerBase(Component[T_container_props, T_child]):
 
     def _foreach_comp_recursive(self, child_ns: UniqueTreeIdForComp,
                                 handler: Callable[[UniqueTreeIdForComp, Component],
-                                                  Union[ForEachResult, None]]):
+                                                  ForEachResult | None]):
         res_foreach: list[tuple[UniqueTreeIdForComp, ContainerBase]] = []
         for k, v in self._child_comps.items():
             child_uid = child_ns.append_part(k)
@@ -2975,7 +2959,7 @@ class ContainerBase(Component[T_container_props, T_child]):
             v._foreach_comp_recursive(child_uid, handler)
 
     def _foreach_comp(self, handler: Callable[[UniqueTreeIdForComp, Component],
-                                              Union[ForEachResult, None]]):
+                                              ForEachResult | None]):
         assert self._flow_uid is not None, f"_flow_uid must be set before modify_comp, {type(self)}, {self._flow_reference_count}, {id(self)}"
         handler(self._flow_uid, self)
         self._foreach_comp_recursive(self._flow_uid, handler)
@@ -2993,7 +2977,7 @@ class ContainerBase(Component[T_container_props, T_child]):
             disposed_uids.update(v._prepare_detach())
         return disposed_uids
 
-    def _prepare_detach_child(self, childs: Optional[list[str]] = None):
+    def _prepare_detach_child(self, childs: list[str] | None = None):
         disposed_uids: dict[UniqueTreeIdForComp, Component] = {}
         if childs is None:
             childs = list(self._child_comps.keys())
@@ -3004,7 +2988,7 @@ class ContainerBase(Component[T_container_props, T_child]):
 
     def _attach_child(self,
                       comp_core: AppComponentCore,
-                      childs: Optional[list[str]] = None):
+                      childs: list[str] | None = None):
         atached_uids: dict[UniqueTreeIdForComp, Component] = {}
         assert self._flow_uid is not None
         if childs is None:
@@ -3050,7 +3034,7 @@ class ContainerBase(Component[T_container_props, T_child]):
         await super()._clear()
         self._pool.unique_set.clear()
 
-    def get_item_type_checked(self, key: str, check_type: Type[T]) -> T:
+    def get_item_type_checked(self, key: str, check_type: type[T]) -> T:
         assert key in self._child_comps, f"{key}, {self._child_comps.keys()}"
         res = self._child_comps[key]
         assert isinstance(res, check_type)
@@ -3078,7 +3062,7 @@ class ContainerBase(Component[T_container_props, T_child]):
         self._get_all_nested_child_recursive(name, res)
         return res
 
-    def _get_all_nested_childs(self, names: Optional[list[str]] = None):
+    def _get_all_nested_childs(self, names: list[str] | None = None):
         if names is None:
             names = list(self._child_comps.keys())
         comps: list[Component] = []
@@ -3086,15 +3070,13 @@ class ContainerBase(Component[T_container_props, T_child]):
             comps.extend(self._get_all_nested_child(c))
         return comps
 
-    def add_layout(self, layout: Union[Mapping[str, Component],
-                                       Sequence[Component]]):
+    def add_layout(self, layout: Mapping[str, Component] | Sequence[Component]):
         return self.init_add_layout(layout)
 
     def __check_child_structure_is_none(self):
         assert self._child_structure is None, "you can only use set_layout or init to specify child with structure"
 
-    def init_add_layout(self, layout: Union[Mapping[str, Component],
-                                            Sequence[Component]]):
+    def init_add_layout(self, layout: Mapping[str, Component] | Sequence[Component]):
         # TODO prevent call this in layout function
         """ {
             btn0: Button(...),
@@ -3134,8 +3116,8 @@ class ContainerBase(Component[T_container_props, T_child]):
             self,
             attached: list[Component],
             detached: dict[UniqueTreeIdForComp, Component],
-            reload_mgr: Optional[AppReloadManager] = None,
-            center_callback: Optional[Callable[[], Awaitable[None]]] = None):
+            reload_mgr: AppReloadManager | None = None,
+            center_callback: Callable[[], Awaitable[None]] | None = None):
         """Run lifecycle methods.
         All methods must run in leaf-to-root order, include attach
         and detach.
@@ -3170,11 +3152,10 @@ class ContainerBase(Component[T_container_props, T_child]):
                 attach = comp
                 await attach._run_mount_special_methods(self, reload_mgr)
 
-    async def set_new_layout_locally(self, layout: Union[dict[str, Component],
-                                                         T_child_structure],
+    async def set_new_layout_locally(self, layout: dict[str, Component] | T_child_structure,
                                     update_child_complex: bool = True):
-        detach_childs: Optional[list[str]] = None
-        attach_childs: Optional[list[str]] = None
+        detach_childs: list[str] | None = None
+        attach_childs: list[str] | None = None
         if isinstance(layout, dict):
             detach_childs = []
             attach_childs = []
@@ -3234,9 +3215,8 @@ class ContainerBase(Component[T_container_props, T_child]):
 
     async def set_new_layout(
             self,
-            layout: Union[dict[str, Component], list[Component],
-                          T_child_structure],
-            post_ev_creator: Optional[Callable[[], AppEvent]] = None,
+            layout: dict[str, Component] | list[Component] | T_child_structure,
+            post_ev_creator: Callable[[], AppEvent] | None = None,
             disable_delay: bool = False,
             update_child_complex: bool = True):
         if isinstance(layout, list):
@@ -3256,7 +3236,7 @@ class ContainerBase(Component[T_container_props, T_child]):
                 layout, post_ev_creator=post_ev_creator,
                 update_child_complex=update_child_complex)
 
-    async def _lifecycle_center_cb(self, new_ev: AppEvent, post_ev_creator: Optional[Callable[[], AppEvent]] = None):
+    async def _lifecycle_center_cb(self, new_ev: AppEvent, post_ev_creator: Callable[[], AppEvent] | None = None):
         if post_ev_creator is not None:
             await self.put_app_event(new_ev + post_ev_creator())
         else:
@@ -3264,9 +3244,9 @@ class ContainerBase(Component[T_container_props, T_child]):
 
     async def _set_new_layout_delay(
             self,
-            layout: Union[dict[str, Component], T_child_structure],
-            comp_dont_need_cancel: Optional[UniqueTreeIdForComp] = None,
-            post_ev_creator: Optional[Callable[[], AppEvent]] = None,
+            layout: dict[str, Component] | T_child_structure,
+            comp_dont_need_cancel: UniqueTreeIdForComp | None = None,
+            post_ev_creator: Callable[[], AppEvent] | None = None,
             update_child_complex: bool = True):
         new_ev, attached, removed_dict = await self.set_new_layout_locally(
             layout, update_child_complex=update_child_complex)
@@ -3281,7 +3261,7 @@ class ContainerBase(Component[T_container_props, T_child]):
         for v in removed_dict.values():
             v._finish_detach()
 
-    def _check_ctx_contains_self(self, keys: Union[list[str], Set[str]]):
+    def _check_ctx_contains_self(self, keys: list[str] | set[str]):
         evctx = get_event_handling_context()
         self_to_be_removed = False
         if evctx is not None:
@@ -3298,7 +3278,7 @@ class ContainerBase(Component[T_container_props, T_child]):
             self,
             keys: list[str],
             update_child_complex: bool = True,
-            post_ev_creator: Optional[Callable[[], AppEvent]] = None):
+            post_ev_creator: Callable[[], AppEvent] | None = None):
         if update_child_complex:
             self.__check_child_structure_is_none()
         self_to_be_removed = self._check_ctx_contains_self(keys)
@@ -3316,8 +3296,8 @@ class ContainerBase(Component[T_container_props, T_child]):
     async def _remove_childs_by_keys_delay(
             self,
             keys: list[str],
-            post_ev_creator: Optional[Callable[[], AppEvent]] = None,
-            comp_dont_need_cancel: Optional[UniqueTreeIdForComp] = None):
+            post_ev_creator: Callable[[], AppEvent] | None = None,
+            comp_dont_need_cancel: UniqueTreeIdForComp | None = None):
         detached_uid_to_comp = self._prepare_detach_child(keys)
         for k, comp in detached_uid_to_comp.items():
             if comp_dont_need_cancel is not None and comp_dont_need_cancel == k:
@@ -3363,10 +3343,10 @@ class ContainerBase(Component[T_container_props, T_child]):
                                     layout: dict[str, Component],
                                     update_child_complex: bool = True):
         """update child components locally, without sending event to frontend.
-        
+
         Args:
             layout: new layout
-            update_child_complex: whether to update child complex structure. only 
+            update_child_complex: whether to update child complex structure. only
                 for advanced usage.
         """
         if update_child_complex:
@@ -3410,14 +3390,14 @@ class ContainerBase(Component[T_container_props, T_child]):
 
     async def update_childs(
             self,
-            layout: Union[dict[str, Component], list[Component]],
+            layout: dict[str, Component] | list[Component],
             update_child_complex: bool = True,
-            post_ev_creator: Optional[Callable[[], AppEvent]] = None):
+            post_ev_creator: Callable[[], AppEvent] | None = None):
         """update child components locally, without sending event to frontend.
-        
+
         Args:
             layout: new layout
-            update_child_complex: whether to update child complex structure. only 
+            update_child_complex: whether to update child complex structure. only
                 for advanced usage.
             additional_ev: additional event to send
         """
@@ -3440,8 +3420,8 @@ class ContainerBase(Component[T_container_props, T_child]):
             self,
             layout: dict[str, Component],
             update_child_complex: bool = True,
-            post_ev_creator: Optional[Callable[[], AppEvent]] = None,
-            comp_dont_need_cancel: Optional[UniqueTreeIdForComp] = None):
+            post_ev_creator: Callable[[], AppEvent] | None = None,
+            comp_dont_need_cancel: UniqueTreeIdForComp | None = None):
         new_ev, attached, removed_dict = await self.update_childs_locally(
             layout, update_child_complex)
         for deleted_uid, deleted in removed_dict.items():
@@ -3493,8 +3473,8 @@ class ContainerBase(Component[T_container_props, T_child]):
 class RemoteComponentBase(ContainerBase[T_container_props, T_child], abc.ABC):
 
     def __init__(self, url: str, port: int, key: str, base_type: UIType,
-                 prop_cls: Type[T_container_props],
-                 fail_callback: Optional[Callable[[], Coroutine[None, None, Any]]] = None,
+                 prop_cls: type[T_container_props],
+                 fail_callback: Callable[[], Coroutine[None, None, Any]] | None = None,
                  enable_fallback_layout: bool = True,
                  fastrpc_timeout: int = 5) -> None:
         super().__init__(base_type, prop_cls)
@@ -3511,7 +3491,7 @@ class RemoteComponentBase(ContainerBase[T_container_props, T_child], abc.ABC):
         self._fail_callback = fail_callback
 
         self._shutdown_ev: asyncio.Event = asyncio.Event()
-        self._remote_task: Optional[asyncio.Task] = None
+        self._remote_task: asyncio.Task | None = None
 
         self._cur_ts = 0
 
@@ -3521,7 +3501,7 @@ class RemoteComponentBase(ContainerBase[T_container_props, T_child], abc.ABC):
     def is_remote_mounted(self):
         return self._is_remote_mounted
 
-    def set_fall_callback(self, fail_callback: Optional[Callable[[], Coroutine[None, None, Any]]]):
+    def set_fall_callback(self, fail_callback: Callable[[], Coroutine[None, None, Any]] | None):
         self._fail_callback = fail_callback
 
     def set_enable_fallback_layout(self, enable_fallback_layout: bool):
@@ -3542,19 +3522,19 @@ class RemoteComponentBase(ContainerBase[T_container_props, T_child], abc.ABC):
 
 
     @abc.abstractmethod
-    async def health_check(self, timeout: Optional[int] = None) -> Any:
+    async def health_check(self, timeout: int | None = None) -> Any:
         ...
 
     @abc.abstractmethod
-    async def remote_call(self, service_key: str, timeout: Optional[int], /, *args, **kwargs) -> Any:
+    async def remote_call(self, service_key: str, timeout: int | None, /, *args, **kwargs) -> Any:
         ...
 
     @abc.abstractmethod
-    async def remote_generator(self, service_key: str, timeout: Optional[int], /, *args, **kwargs) -> AsyncGenerator[Any, None]:
+    async def remote_generator(self, service_key: str, timeout: int | None, /, *args, **kwargs) -> AsyncGenerator[Any, None]:
         yield
 
     @abc.abstractmethod
-    def remote_call_sync(self, service_key: str, timeout: Optional[int], /, *args, **kwargs) -> Any:
+    def remote_call_sync(self, service_key: str, timeout: int | None, /, *args, **kwargs) -> Any:
         ...
 
     @abc.abstractmethod
@@ -3583,7 +3563,7 @@ class RemoteComponentBase(ContainerBase[T_container_props, T_child], abc.ABC):
     async def _remote_msg_handle_loop(self, prefixes: list[str], url: str = "", port: int = -1):
         try:
             async with self.enter_remote_object_ctx():
-                aiter_remote = self.remote_generator(serv_names.REMOTE_COMP_MOUNT_APP_GENERATOR, None, 
+                aiter_remote = self.remote_generator(serv_names.REMOTE_COMP_MOUNT_APP_GENERATOR, None,
                             self._key, prefixes, url, port)
                 try:
                     res = await anext(aiter_remote)
@@ -3655,7 +3635,7 @@ class RemoteComponentBase(ContainerBase[T_container_props, T_child], abc.ABC):
 
         except:
             traceback.print_exc()
-            raise 
+            raise
         finally:
             # await self.remote_call(serv_names.REMOTE_COMP_UNMOUNT_APP,
             #                         2, self._key)
@@ -3697,7 +3677,7 @@ class RemoteComponentBase(ContainerBase[T_container_props, T_child], abc.ABC):
         if close_remote_loop:
             await self._close_remote_loop()
         # await self.shutdown_remote_object()
-        self._is_remote_mounted = False 
+        self._is_remote_mounted = False
         if self._fail_callback is not None:
             await self._fail_callback()
         if self._enable_fallback_layout:
@@ -3785,11 +3765,11 @@ class RemoteComponentBase(ContainerBase[T_container_props, T_child], abc.ABC):
             await self.send_exception(e)
         return None
 
-    async def get_file(self, file_key: str, offset: int, count: Optional[int] = None, chunk_size=2**16):
+    async def get_file(self, file_key: str, offset: int, count: int | None = None, chunk_size=2**16):
         async for x in self.remote_generator(serv_names.REMOTE_COMP_GET_FILE, 10, self._key, file_key, offset, count, chunk_size):
             yield x
- 
-    async def get_file_metadata(self, file_key: str, comp_uid: Optional[str] = None):
+
+    async def get_file_metadata(self, file_key: str, comp_uid: str | None = None):
         assert self._flow_uid is not None, "shouldn't happen"
         prefixes = self._flow_uid.parts
         if comp_uid is not None:
@@ -3801,13 +3781,13 @@ class RemoteComponentBase(ContainerBase[T_container_props, T_child], abc.ABC):
 
 @dataclasses_strict.dataclass
 class FragmentProps(ContainerBaseProps):
-    disabled: Union[Undefined, bool] = undefined
+    disabled: Undefined | bool = undefined
 
 
 class Fragment(ContainerBase[FragmentProps, Component]):
 
     def __init__(self,
-                 children: Union[Sequence[Component], Mapping[str, Component]],
+                 children: Sequence[Component] | Mapping[str, Component],
                  inited: bool = False) -> None:
         if isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
@@ -3829,15 +3809,15 @@ class Fragment(ContainerBase[FragmentProps, Component]):
 
 @dataclasses.dataclass
 class MatchCaseProps(ContainerBaseProps):
-    condition: Union[Undefined, ValueType] = undefined
+    condition: Undefined | ValueType = undefined
 
 
 @dataclasses.dataclass
 class MatchCaseItem:
     # if value is undefined, it is default case
-    value: Union[ValueType, bool, Undefined]
+    value: ValueType | bool | Undefined
     child: Component
-    isExpr: Union[bool, Undefined] = undefined
+    isExpr: bool | Undefined = undefined
 
 
 @dataclasses.dataclass
@@ -3849,12 +3829,12 @@ class ExprCaseItem:
 
 @dataclasses.dataclass
 class MatchCaseChildDef:
-    items: list["Union[MatchCaseItem, ExprCaseItem]"]
+    items: list["MatchCaseItem | ExprCaseItem"]
 
 
 class MatchCase(ContainerBase[MatchCaseProps, Component]):
     """special container for extended switch case. (implemented by if/else)
-    It is not a real container, but a component with children. 
+    It is not a real container, but a component with children.
     It is used to implement switch case in frontend.
     this can be used to implement tab.
 
@@ -3890,8 +3870,8 @@ class MatchCase(ContainerBase[MatchCaseProps, Component]):
     ChildDef = MatchCaseChildDef
 
     def __init__(self,
-                 children: Sequence[Union[MatchCaseItem, ExprCaseItem]],
-                 init_value: Union[ValueType, Undefined] = undefined) -> None:
+                 children: Sequence[MatchCaseItem | ExprCaseItem],
+                 init_value: ValueType | Undefined = undefined) -> None:
         super().__init__(UIType.MatchCase, MatchCaseProps,
                          MatchCaseChildDef(items=[*children]))
         self.props.condition = init_value
@@ -3911,19 +3891,19 @@ class MatchCase(ContainerBase[MatchCaseProps, Component]):
         assert isinstance(self._child_structure, MatchCaseChildDef)
         return self._child_structure
 
-    @staticmethod 
-    def binary_selection(success_val: Union[ValueType, bool], success: Component, fail: Optional[Component] = None):
-        """Create a simple `MatchCase` that show `success` component when condition is strictly equal to `success_val`, 
+    @staticmethod
+    def binary_selection(success_val: ValueType | bool, success: Component, fail: Component | None = None):
+        """Create a simple `MatchCase` that show `success` component when condition is strictly equal to `success_val`,
         otherwise show `fail`.
 
-        strictly equal in javascript means `===`, so keep in mind that `1` is not equal to `True`. 
+        strictly equal in javascript means `===`, so keep in mind that `1` is not equal to `True`.
         """
         cases: list[MatchCase.Case] = [MatchCase.Case(success_val, success)]
         if fail is not None:
             cases.append(MatchCase.Case(undefined, fail))
         return MatchCase(cases)
 
-    async def set_condition(self, condition: Union[ValueType, Undefined]):
+    async def set_condition(self, condition: ValueType | Undefined):
         assert isinstance(self._child_structure, MatchCaseChildDef)
         if isinstance(condition, Undefined):
             return await self.send_and_wait(

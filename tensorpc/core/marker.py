@@ -4,8 +4,8 @@ from tensorpc.core.serviceunit import FunctionUserMeta, ServiceEventType, Servic
 
 
 def meta_decorator(func=None,
-                   meta: Optional[FunctionUserMeta] = None,
-                   name: Optional[str] = None):
+                   meta: FunctionUserMeta | None = None,
+                   name: str | None = None):
     if meta is None:
         raise ValueError("this shouldn't happen")
 
@@ -52,12 +52,12 @@ def mark_websocket_peer(func=None):
     return meta_decorator(func, meta)
 
 
-def mark_websocket_event(func=None, name: Optional[str] = None):
+def mark_websocket_event(func=None, name: str | None = None):
     meta = FunctionUserMeta(ServiceType.WebSocketEventProvider)
     return meta_decorator(func, meta, name)
 
 
-def mark_websocket_dynamic_event(func=None, name: Optional[str] = None):
+def mark_websocket_dynamic_event(func=None, name: str | None = None):
     meta = FunctionUserMeta(ServiceType.WebSocketEventProvider,
                             is_dynamic=True)
     return meta_decorator(func, meta, name)

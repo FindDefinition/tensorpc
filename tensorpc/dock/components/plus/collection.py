@@ -80,7 +80,7 @@ class ScriptExecutor(mui.FlexBox):
             ])
         ])
         self.prop(flexDirection="column")
-        self._external_argv_task: Optional[asyncio.Future] = None
+        self._external_argv_task: asyncio.Future | None = None
 
     async def _run(self):
         if self._external_argv_task is not None:
@@ -97,7 +97,7 @@ class ScriptExecutor(mui.FlexBox):
             raise RuntimeError("not running")
         self._external_argv_task.cancel()
 
-    def _run_app_script(self, path: str, argv: List[str]):
+    def _run_app_script(self, path: str, argv: list[str]):
         assert Path(path).exists()
         argv_bkp = sys.argv
         sys.argv = argv

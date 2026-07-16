@@ -1,5 +1,5 @@
 import inspect
-import abc 
+import abc
 import json
 import traceback
 from pathlib import Path
@@ -33,7 +33,7 @@ class JsonInputNode(ComputeNode):
     async def _on_change(self, value: str):
         self._saved_value = value
 
-    def get_node_layout(self) -> Optional[mui.FlexBox]:
+    def get_node_layout(self) -> mui.FlexBox | None:
         return mui.VBox([self._editor.prop(editorPadding=5)
                          ]).prop(width="200px",
                                  maxHeight="300px",
@@ -44,14 +44,14 @@ class JsonInputNode(ComputeNode):
         self._saved_value = self._editor.props.value
         return {'json': data}
 
-    def state_dict(self) -> Dict[str, Any]:
+    def state_dict(self) -> dict[str, Any]:
         res = super().state_dict()
         if self._saved_value is not None:
             res["value"] = self._saved_value
         return res
 
     @classmethod
-    async def from_state_dict(cls, data: Dict[str, Any]):
+    async def from_state_dict(cls, data: dict[str, Any]):
         res = ComputeNode.from_state_dict_default(data, cls)
         if "value" in data:
             res._editor.props.value = data["value"]
@@ -61,7 +61,7 @@ class JsonInputNode(ComputeNode):
 
 class ResizeableNodeBase(ComputeNode):
     @property
-    def init_wrapper_config(self) -> Optional[WrapperConfig]:
+    def init_wrapper_config(self) -> WrapperConfig | None:
         init_cfg = self.init_cfg
         assert init_cfg is not None, (f"you need to set init_cfg and set fixed "
                                        "width/height as init value for resizer.")
@@ -90,13 +90,13 @@ class ObjectTreeViewerNode(ResizeableNodeBase):
         return NodeConfig(250, 200)
 
     @property
-    def init_wrapper_config(self) -> Optional[WrapperConfig]:
+    def init_wrapper_config(self) -> WrapperConfig | None:
         cfg = super().init_wrapper_config
-        assert cfg is not None 
+        assert cfg is not None
         cfg.nodeMiddleLayoutOverflow = "hidden"
         return cfg
 
-    def get_node_layout(self) -> Optional[mui.FlexBox]:
+    def get_node_layout(self) -> mui.FlexBox | None:
         res = mui.VBox(
             [self.item_tree.prop(flex=1, overflow="auto")]
         )  # .prop(flex=1, minWidth="250px", minHeight="300px", maxWidth="500px")
@@ -133,7 +133,7 @@ class TensorViewerNode(ComputeNode):
 
     async def _on_drop(self, data: Any):
         if isinstance(data, TreeDragTarget):
-            obj = data.obj 
+            obj = data.obj
             uid_obj = UniqueTreeIdForTree(data.tree_id)
             if can_cast_to_np_array(obj):
                 arr = try_cast_to_np_array(obj)
@@ -142,10 +142,10 @@ class TensorViewerNode(ComputeNode):
                         f"drop-{uid_obj.parts[-1]}": arr
                     })
 
-    def get_node_layout(self) -> Optional[mui.FlexBox]:
+    def get_node_layout(self) -> mui.FlexBox | None:
         return self._layout_root
 
-    async def compute(self, obj: Union[dict, np.ndarray]) -> None:
+    async def compute(self, obj: dict | np.ndarray) -> None:
         if isinstance(obj, np.ndarray):
             obj = {
                 "array": obj,
@@ -170,7 +170,7 @@ class ExprEvaluatorNode(ComputeNode):
     async def _on_change(self, value: str):
         self._saved_value = value
 
-    def get_node_layout(self) -> Optional[mui.FlexBox]:
+    def get_node_layout(self) -> mui.FlexBox | None:
         return mui.HBox(
             [self._editor.prop(width="100%", height="100%",
                                editorPadding=5)]).prop(flex=1,
@@ -185,14 +185,14 @@ class ExprEvaluatorNode(ComputeNode):
         self._saved_value = self._editor.props.value
         return {'evaled': evaled}
 
-    def state_dict(self) -> Dict[str, Any]:
+    def state_dict(self) -> dict[str, Any]:
         res = super().state_dict()
         if self._saved_value is not None:
             res["value"] = self._saved_value
         return res
 
     @classmethod
-    async def from_state_dict(cls, data: Dict[str, Any]):
+    async def from_state_dict(cls, data: dict[str, Any]):
         res = ComputeNode.from_state_dict_default(data, cls)
         if "value" in data:
             res._editor.props.value = data["value"]
@@ -211,9 +211,9 @@ class ImageViewerNode(ResizeableNodeBase):
             "object-fit": "contain",
         })
     @property
-    def init_wrapper_config(self) -> Optional[WrapperConfig]:
+    def init_wrapper_config(self) -> WrapperConfig | None:
         cfg = super().init_wrapper_config
-        assert cfg is not None 
+        assert cfg is not None
         cfg.nodeMiddleLayoutOverflow = "hidden"
         return cfg
 
@@ -221,9 +221,9 @@ class ImageViewerNode(ResizeableNodeBase):
     def init_cfg(self):
         return NodeConfig(300, 250)
 
-    def get_node_layout(self) -> Optional[mui.FlexBox]:
+    def get_node_layout(self) -> mui.FlexBox | None:
         return mui.VBox([self.img]).prop(width="100%", height="100%", overflow="hidden")
 
     async def compute(self, obj: np.ndarray) -> None:
         await self.img.show(obj)
-        return None 
+        return None

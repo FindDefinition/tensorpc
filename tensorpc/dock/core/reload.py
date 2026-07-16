@@ -20,15 +20,15 @@ T = TypeVar("T")
 
 class FlowSpecialMethods:
 
-    def __init__(self, metas: List[ServFunctionMeta]) -> None:
-        self.create_layout: Optional[ServFunctionMeta] = None
-        self.auto_runs: List[ServFunctionMeta] = []
-        self.effects: List[ServFunctionMeta] = []
+    def __init__(self, metas: list[ServFunctionMeta]) -> None:
+        self.create_layout: ServFunctionMeta | None = None
+        self.auto_runs: list[ServFunctionMeta] = []
+        self.effects: list[ServFunctionMeta] = []
 
-        self.did_mount: Optional[ServFunctionMeta] = None
-        self.will_unmount: Optional[ServFunctionMeta] = None
-        self.create_object: Optional[ServFunctionMeta] = None
-        self.create_preview_layout: Optional[ServFunctionMeta] = None
+        self.did_mount: ServFunctionMeta | None = None
+        self.will_unmount: ServFunctionMeta | None = None
+        self.create_object: ServFunctionMeta | None = None
+        self.create_preview_layout: ServFunctionMeta | None = None
 
         self.metas = metas
         for m in self.metas:
@@ -101,7 +101,7 @@ class FlowSpecialMethods:
         return res
 
     def collect_all_special_meta(self):
-        res: List[ServFunctionMeta] = []
+        res: list[ServFunctionMeta] = []
         if self.create_layout is not None:
             res.append(self.create_layout)
         for r in self.auto_runs:
@@ -141,15 +141,15 @@ class FlowSpecialMethods:
 
 def reload_object_methods(
         obj: Any,
-        previous_metas: Optional[List[ServFunctionMeta]] = None,
-        reload_mgr: Optional[ObjectReloadManager] = None):
+        previous_metas: list[ServFunctionMeta] | None = None,
+        reload_mgr: ObjectReloadManager | None = None):
     """this function only reload leaf type, methods in base type won't be reloaded.
     """
     obj_type = type(obj)
     tmeta = get_obj_type_meta(obj_type)
     if tmeta is None:
         return None, False
-    qualname_to_code: Dict[str, str] = {}
+    qualname_to_code: dict[str, str] = {}
     is_reload = False
     if reload_mgr is not None:
         res = reload_mgr.reload_type(type(obj))
@@ -187,7 +187,7 @@ def reload_object_methods(
     return new_metas, is_reload
 
 
-def bind_and_reset_object_methods(obj: Any, new_metas: List[ServFunctionMeta]):
+def bind_and_reset_object_methods(obj: Any, new_metas: list[ServFunctionMeta]):
     for new_meta in new_metas:
         new_method = new_meta.bind(obj)
         setattr(obj, new_meta.name, new_method)
@@ -206,10 +206,10 @@ class AppReloadManager(ObjectReloadManager):
 
     def __init__(
         self,
-        observed_registry: Optional[ObservedFunctionRegistryProtocol] = None
+        observed_registry: ObservedFunctionRegistryProtocol | None = None
     ) -> None:
         super().__init__(observed_registry)
-        self.obj_layout_meta_cache: Dict[Any, AppObjectMeta] = {}
+        self.obj_layout_meta_cache: dict[Any, AppObjectMeta] = {}
 
     def query_obj_is_anylayout(self, obj):
         obj_type = type(obj)

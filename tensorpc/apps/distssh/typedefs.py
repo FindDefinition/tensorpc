@@ -1,5 +1,5 @@
 import enum
-from typing_extensions import Annotated 
+from typing_extensions import Annotated
 import tensorpc.core.dataclass_dispatch as dataclasses
 from typing import Any, Awaitable, Callable, Optional, Union
 
@@ -10,7 +10,7 @@ class CmdStatus(enum.IntEnum):
     IDLE = 0
     RUNNING = 1
     # when some rank is restarted during cmd running,
-    # master will enter this state and try to restart all workers with 
+    # master will enter this state and try to restart all workers with
     # same cmd.
     DURING_RESTART = 2
 
@@ -34,7 +34,7 @@ class CheckpointMetadata:
     # key to identify the different model
     key: str
     # train step, for fixed checkpoint cache, this is None.
-    step: Optional[int] = None
+    step: int | None = None
     rank: int = 0
 
 @dataclasses.dataclass
@@ -52,11 +52,11 @@ class FTSSHServerArgs:
     # max_retries: int = 1
     # log_path: Optional[str] = None
     # distributed arguments
-    master_discovery_fn: Optional[str] = None
+    master_discovery_fn: str | None = None
     heartbeat_interval: int = 5
     # 5 min
     # when some worker or master disconnected, we assume
-    # your cluster manager will restart it. so we 
+    # your cluster manager will restart it. so we
     # wait for 5 min to check if the worker is really.
     disconnect_total_retry: int = 120
     disconnect_rpc_check_timeout: int = 2
@@ -76,7 +76,7 @@ class FTSSHServerArgs:
 @dataclasses.dataclass
 class FTState(FTStateBase):
     label: str = ""
-    cur_cmd: Annotated[Optional[str], DraftFieldMeta(is_external=True)] = None
+    cur_cmd: Annotated[str | None, DraftFieldMeta(is_external=True)] = None
     ssh_status: SSHStatus = SSHStatus.IDLE
     # when enabled, your distributed problem will enter breakpoint
     is_user_control_enabled: Annotated[bool, DraftFieldMeta(is_external=True)] = False
@@ -99,7 +99,7 @@ class FTState(FTStateBase):
 class MasterUIState:
     cmd_status: CmdStatus
     client_states: Annotated[list[FTState], DraftFieldMeta(is_store_external=True)] = dataclasses.field(default_factory=list)
-    selected_client_state: Optional[dict[str, Any]] = None
+    selected_client_state: dict[str, Any] | None = None
     cmd: str = "echo $HOME"
     cmd_history: list[str] = dataclasses.field(default_factory=list)
     pending_ctrl: list[Any] = dataclasses.field(default_factory=list)
@@ -107,14 +107,14 @@ class MasterUIState:
 @dataclasses.dataclass
 class FTStatusBoxState:
     id: str
-    rank: int 
+    rank: int
     ip: str
     status: FTStatus
     ssh_status: SSHStatus
     color: str
     selected: bool
     num_bkpt_proc: int = 0
-    @staticmethod 
+    @staticmethod
     def from_ft_state(ft_state: FTState, selected: bool):
         if ft_state.status == FTStatus.WORKER_DISCONNECTED:
             color = "orange"

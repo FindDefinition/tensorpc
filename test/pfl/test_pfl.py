@@ -1,16 +1,16 @@
 import asyncio
 import json
 import typing
-import rich 
+import rich
 import dataclasses
 from tensorpc.core import pfl
 from tensorpc.core.moduleid import get_module_id_of_type, get_qualname_of_type
-import tensorpc.core.pfl.backends.js as stl 
+import tensorpc.core.pfl.backends.js as stl
 from tensorpc.core.annolib import Undefined, undefined
-import numpy as np 
+import numpy as np
 @dataclasses.dataclass
 class Model:
-    a: int 
+    a: int
     b: list[int]
 
 def func1(a: int, b: str, m: Model):
@@ -48,7 +48,7 @@ def add(x: int, y: int) -> int:
 def func3(a: float, b: float):
     c = stl.Math.pow(a, y=b)
     if a > 10:
-        d = 5 
+        d = 5
     else:
         d = 3
     for j in range(10):
@@ -62,7 +62,7 @@ class Foo:
     def method(self, a: float, b: float):
         c = stl.Math.pow(a, b)
         if a > 10:
-            d = 5 
+            d = 5
         else:
             d = 3
         for j in range(10):
@@ -76,9 +76,9 @@ class Foo2:
     def method(self, a: float, b: float):
         # c = stl.Math.pow(a, b)
         # x = None
-        e: typing.Union[int, Undefined] = undefined
+        e: int | Undefined = undefined
         if a > 10:
-            d = 5 
+            d = 5
             e = 4
         else:
             d = 3

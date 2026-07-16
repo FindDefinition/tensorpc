@@ -5,25 +5,25 @@ from tensorpc import compat
 from tensorpc.core.dataclass_dispatch import dataclass
 from typing_extensions import TypeAlias, get_type_hints
 from dataclasses import Field, make_dataclass, field
-import enum 
+import enum
 
-ValueType: TypeAlias = Union[int, float, str]
-NumberType: TypeAlias = Union[int, float]
-Vector2Type: TypeAlias = Tuple[float, float]
-Vector3Type: TypeAlias = Tuple[float, float, float]
+ValueType: TypeAlias = int | float | str
+NumberType: TypeAlias = int | float
+Vector2Type: TypeAlias = tuple[float, float]
+Vector3Type: TypeAlias = tuple[float, float, float]
 
 @dataclass
 class BaseObject:
-    alias: Optional[str] = None
-    tooltip: Optional[str] = None
+    alias: str | None = None
+    tooltip: str | None = None
 
 @dataclass
 class CommonObject(BaseObject):
-    default: Optional[Any] = None
+    default: Any | None = None
 
 @dataclass
 class Enum(BaseObject):
-    excludes: Optional[List[Any]] = None
+    excludes: list[Any] | None = None
 
 @dataclass
 class DynamicEnum(BaseObject):
@@ -33,50 +33,50 @@ class DynamicEnum(BaseObject):
 class RangedInt(BaseObject):
     lo: int
     hi: int
-    step: Optional[int] = None
-    default: Optional[int] = None
+    step: int | None = None
+    default: int | None = None
 
 
 @dataclass(kw_only=True)
 class RangedFloat(BaseObject):
     lo: float
     hi: float
-    step: Optional[float] = None
-    default: Optional[float] = None
+    step: float | None = None
+    default: float | None = None
 
 
 @dataclass
 class ColorRGB(BaseObject):
     value_is_string: bool = True
-    default: Optional[Union[int, str]] = None
+    default: int | str | None = None
 
 
 @dataclass
 class ColorRGBA(BaseObject):
     value_is_string: bool = True
-    default: Optional[Union[int, str]] = None
+    default: int | str | None = None
 
 
 @dataclass(kw_only=True)
 class RangedVector3(BaseObject):
     lo: float
     hi: float
-    step: Optional[float] = None
-    default: Optional[Tuple[float, float, float]] = None
+    step: float | None = None
+    default: tuple[float, float, float] | None = None
 
 @dataclass(kw_only=True)
 class RangedVector2(BaseObject):
     lo: float
     hi: float
-    step: Optional[float] = None
-    default: Optional[Tuple[float, float]] = None
+    step: float | None = None
+    default: tuple[float, float] | None = None
 
 @dataclass
 class Vector3(BaseObject):
-    step: Optional[float] = None
-    default: Optional[Tuple[float, float, float]] = None
+    step: float | None = None
+    default: tuple[float, float, float] | None = None
 
 @dataclass
 class Vector2(BaseObject):
-    step: Optional[float] = None
-    default: Optional[Tuple[float, float]] = None
+    step: float | None = None
+    default: tuple[float, float] | None = None

@@ -1,16 +1,10 @@
 import asyncio
-import enum
-from typing import Dict, List, Optional, Set, Tuple
 from tensorpc.autossh.scheduler.core import ALL_CTRL_C_CANCELABLE_STATUS, ALL_KILLABLE_STATUS, ALL_RUNNING_STATUS, Task, TaskOutput, TaskStatus, TaskType, ResourceType
 from tensorpc.autossh.scheduler import tmux
 from tensorpc.core import marker, prim
 import uuid
 import time
 import psutil
-import subprocess
-import dataclasses
-import io
-import csv
 from tensorpc.core.asynctools import cancel_task
 from tensorpc.utils.gpuusage import get_nvidia_gpu_measures
 
@@ -20,9 +14,9 @@ _SUPPORTED_SET_STATUS = set([TaskStatus.NeedToCancel])
 class ResourceManager:
 
     def __init__(self, num_cpu: int, num_gpu: int) -> None:
-        self.idle_resources: Dict[ResourceType, Set[Tuple[ResourceType,
+        self.idle_resources: dict[ResourceType, set[tuple[ResourceType,
                                                           int]]] = {}
-        self.occupied_resources: Dict[ResourceType, Set[Tuple[ResourceType,
+        self.occupied_resources: dict[ResourceType, set[tuple[ResourceType,
                                                               int]]] = {}
         self.num_gpu = num_gpu
         for item in ResourceType:
@@ -39,15 +33,15 @@ class ResourceManager:
         return f"ResourceManager(GPU={num_gpu_idle}/{self.num_gpu})"
 
     def request_idle_cpus(self,
-                          num_cpu: int) -> List[Tuple[ResourceType, int]]:
+                          num_cpu: int) -> list[tuple[ResourceType, int]]:
         return self._request_idle_resources(ResourceType.CPU, num_cpu)
 
     def request_idle_gpus(self,
-                          num_gpu: int) -> List[Tuple[ResourceType, int]]:
+                          num_gpu: int) -> list[tuple[ResourceType, int]]:
         return self._request_idle_resources(ResourceType.GPU, num_gpu)
 
     def _request_idle_resources(self, resource_type: ResourceType,
-                                num: int) -> List[Tuple[ResourceType, int]]:
+                                num: int) -> list[tuple[ResourceType, int]]:
         idle_resources = self.idle_resources[resource_type]
         if len(idle_resources) < num:
             return []
@@ -58,7 +52,7 @@ class ResourceManager:
                 self.occupied_resources[resource_type].add(r)
             return resources
 
-    def release_resources(self, resources: List[Tuple[ResourceType, int]]):
+    def release_resources(self, resources: list[tuple[ResourceType, int]]):
         for r in resources:
             for item in ResourceType:
                 if r in self.occupied_resources[item]:
@@ -69,7 +63,7 @@ class ResourceManager:
 class Scheduler:
 
     def __init__(self, uid: str = "scheduler", max_number_of_task=32) -> None:
-        self.tasks: Dict[str, Task] = {}
+        self.tasks: dict[str, Task] = {}
         self.uid = uid
         self.grpc_port = -1
         self.period_check_duration = 1.0
@@ -145,12 +139,12 @@ class Scheduler:
         return self.resource_manager.idle_resources, self.resource_manager.occupied_resources
 
     def query_task_updates(self,
-                           ts_uids: List[Tuple[int, str]],
+                           ts_uids: list[tuple[int, str]],
                            tmux_pane_lines: int = 0):
         """compare query timestamp, return updated + new and deleted tasks
         """
-        deleted_uids: List[str] = []
-        update_tasks: List[Task] = []
+        deleted_uids: list[str] = []
+        update_tasks: list[Task] = []
         all_query_uids = set(x[1] for x in ts_uids)
         for ts, uid in ts_uids:
             if uid in self.tasks:
@@ -172,9 +166,9 @@ class Scheduler:
         return update_tasks, deleted_uids
 
     def query_task_tmux_lines(self,
-                              task_uids: List[str],
+                              task_uids: list[str],
                               tmux_pane_lines: int = 0):
-        returns: Dict[str, str] = {}
+        returns: dict[str, str] = {}
         for task_id in task_uids:
             res = tmux.capture_pane_last_lines(task_id, tmux_pane_lines)
             if isinstance(res, list):
@@ -276,7 +270,7 @@ class Scheduler:
         task.state.timestamp = time.time_ns()
 
     def _do_schedule(self):
-        pending_tasks: List[Task] = []
+        pending_tasks: list[Task] = []
         for task in self.tasks.values():
             if task.state.status == TaskStatus.Pending:
                 pending_tasks.append(task)
@@ -314,7 +308,7 @@ class Scheduler:
     def update_task(self,
                     task_id: str,
                     progress: float,
-                    output: Optional[TaskOutput] = None):
+                    output: TaskOutput | None = None):
         if task_id in self.tasks:
             task = self.tasks[task_id]
             task.state.progress = max(min(progress, 1.0), 0.0)

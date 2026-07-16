@@ -15,7 +15,7 @@ import traceback
 import numpy.typing as npt
 
 try:
-    import optree 
+    import optree
     HAS_OPTREE = True
 except ImportError:
     HAS_OPTREE = False
@@ -44,7 +44,7 @@ class FrontendMsgDecodeFlag(IntEnum):
 
 class Placeholder(object):
 
-    def __init__(self, index: int, nbytes: int, flag: int = int(JsonNodeSpecialFlags.ARRAY), data: Optional[Any] = None):
+    def __init__(self, index: int, nbytes: int, flag: int = int(JsonNodeSpecialFlags.ARRAY), data: Any | None = None):
         self.index = index
         self.nbytes = nbytes
         self.flag = flag
@@ -65,11 +65,11 @@ KT = TypeVar("KT")
 VT = TypeVar("VT")
 
 
-def _inv_map(dict_map: Dict[KT, VT]) -> Dict[VT, KT]:
+def _inv_map(dict_map: dict[KT, VT]) -> dict[VT, KT]:
     return {v: k for k, v in dict_map.items()}
 
 
-def byte_size(obj: Union[bytes, np.ndarray]) -> int:
+def byte_size(obj: bytes | np.ndarray) -> int:
     if isinstance(obj, np.ndarray):
         return obj.nbytes
     elif isinstance(obj, bytes):
@@ -80,7 +80,7 @@ def byte_size(obj: Union[bytes, np.ndarray]) -> int:
         raise NotImplementedError
 
 
-NPDTYPE_TO_PB_MAP: Dict[np.dtype, "arraybuf_pb2.dtype.DataType"] = {
+NPDTYPE_TO_PB_MAP: dict[np.dtype, "arraybuf_pb2.dtype.DataType"] = {
     np.dtype(np.uint64): arraybuf_pb2.dtype.uint64,
     np.dtype(np.uint32): arraybuf_pb2.dtype.uint32,
     np.dtype(np.uint16): arraybuf_pb2.dtype.uint16,
@@ -94,7 +94,7 @@ NPDTYPE_TO_PB_MAP: Dict[np.dtype, "arraybuf_pb2.dtype.DataType"] = {
     np.dtype(np.float16): arraybuf_pb2.dtype.float16,
 }
 
-NPDTYPE_TO_JSONARRAY_MAP: Dict[np.dtype, int] = {
+NPDTYPE_TO_JSONARRAY_MAP: dict[np.dtype, int] = {
     np.dtype(np.bool_): 5,
     np.dtype(np.float16): 7,
     np.dtype(np.float32): 0,
@@ -116,14 +116,14 @@ BYTES_JSONARRAY_ARRAYBUFFER_CODE = 102
 INV_NPDTYPE_TO_PB_MAP = _inv_map(NPDTYPE_TO_PB_MAP)
 INV_NPDTYPE_TO_JSONARRAY_MAP = _inv_map(NPDTYPE_TO_JSONARRAY_MAP)
 
-NPBYTEORDER_TO_PB_MAP: Dict[Literal["=", "<", ">", "|"],
+NPBYTEORDER_TO_PB_MAP: dict[Literal["=", "<", ">", "|"],
                             "arraybuf_pb2.dtype.ByteOrder"] = {
                                 "=": arraybuf_pb2.dtype.native,
                                 "<": arraybuf_pb2.dtype.littleEndian,
                                 ">": arraybuf_pb2.dtype.bigEndian,
                                 "|": arraybuf_pb2.dtype.na,
                             }
-INV_NPBYTEORDER_TO_PB_MAP: Dict["arraybuf_pb2.dtype.ByteOrder",
+INV_NPBYTEORDER_TO_PB_MAP: dict["arraybuf_pb2.dtype.ByteOrder",
                                 Literal["=", "<", ">",
                                         "|"]] = _inv_map(NPBYTEORDER_TO_PB_MAP)
 
@@ -165,7 +165,7 @@ def array2pb(array: npt.NDArray, send_data=True) -> arraybuf_pb2.ndarray:
     return pb
 
 
-def pb2data(buf: arraybuf_pb2.ndarray) -> Union[np.ndarray, bytes, JSArrayBuffer]:
+def pb2data(buf: arraybuf_pb2.ndarray) -> np.ndarray | bytes | JSArrayBuffer:
     if buf.dtype.type == arraybuf_pb2.dtype.CustomBytes:
         return buf.data
     elif buf.dtype.type == arraybuf_pb2.dtype.Base64: # TODO change name
@@ -176,7 +176,7 @@ def pb2data(buf: arraybuf_pb2.ndarray) -> Union[np.ndarray, bytes, JSArrayBuffer
     return res
 
 
-def pb2meta(buf: arraybuf_pb2.ndarray) -> Tuple[List[int], np.dtype]:
+def pb2meta(buf: arraybuf_pb2.ndarray) -> tuple[list[int], np.dtype]:
     if buf.dtype.type == arraybuf_pb2.dtype.CustomBytes:
         return list(buf.shape), np.dtype(np.uint8)
     byte_order = INV_NPBYTEORDER_TO_PB_MAP[buf.dtype.byte_order]
@@ -185,7 +185,7 @@ def pb2meta(buf: arraybuf_pb2.ndarray) -> Tuple[List[int], np.dtype]:
     return (shape, dtype)
 
 
-def data2pb(array_or_bytes: Union[bytes, np.ndarray, JSArrayBuffer],
+def data2pb(array_or_bytes: bytes | np.ndarray | JSArrayBuffer,
             send_data=True) -> arraybuf_pb2.ndarray:
     if isinstance(array_or_bytes, np.ndarray):
         return array2pb(array_or_bytes, send_data)
@@ -256,10 +256,10 @@ class FromBufferStream(object):
             self.accum_buf_length = 0
         if self.current_is_np_arr:
             if buf.chunk_id == 0:
-                assert self.current_dtype is not None 
+                assert self.current_dtype is not None
                 byte_order = INV_NPBYTEORDER_TO_PB_MAP[self.current_dtype.byte_order]
                 dtype = INV_NPDTYPE_TO_PB_MAP[self.current_dtype.type].newbyteorder(byte_order)
-                assert self.current_buf_shape is not None 
+                assert self.current_buf_shape is not None
                 res = np.empty(self.current_buf_shape, dtype=dtype)
                 self.args.append(res)
             # res_u8_view = memoryview(self.args[-1].view(np.uint8))
@@ -290,7 +290,7 @@ class FromBufferStream(object):
         self.accum_buf_length += len(buf.chunked_data)
         return None
 
-    def _check_remote_exception(self, exception_bytes: Union[bytes, str]):
+    def _check_remote_exception(self, exception_bytes: bytes | str):
         if not exception_bytes:
             return
         exc_dict = json.loads(exception_bytes)
@@ -330,13 +330,13 @@ def _div_up(a, b):
     return (a + b - 1) // b
 
 
-def to_protobuf_stream(data_list: List[Any],
+def to_protobuf_stream(data_list: list[Any],
                        func_key,
                        flags: int,
                        chunk_size=256 * 1024):
     return list(to_protobuf_stream_gen(data_list, func_key, flags, chunk_size))
 
-def to_protobuf_stream_gen(data_list: List[Any],
+def to_protobuf_stream_gen(data_list: list[Any],
                        func_key,
                        flags: int,
                        chunk_size=256 * 1024):
@@ -418,7 +418,7 @@ def is_json_index(data, json_idx_key=JSON_INDEX_KEY):
     return isinstance(data, dict) and json_idx_key in data
 
 class _ExtractContext:
-    def __init__(self, object_classes: Tuple[Any, ...], json_index: str):
+    def __init__(self, object_classes: tuple[Any, ...], json_index: str):
         self.arrays = []
         self.object_classes = object_classes
         self.json_index = json_index
@@ -431,7 +431,7 @@ def _extract_arrays_from_data(data,
     object_classes = ctx.object_classes
     json_index = ctx.json_index
     arrays = ctx.arrays
-    data_skeleton: Optional[Union[List[Any], Dict[str, Any], Placeholder]]
+    data_skeleton: list[Any] | dict[str, Any] | Placeholder | None
     if isinstance(data, (list, tuple)):
         data_skeleton = [None] * len(data)
         for i in range(len(data)):
@@ -490,7 +490,7 @@ def _extract_arrays_from_data_no_unique_id(data, ctx: _ExtractContext):
     object_classes = ctx.object_classes
     json_index = ctx.json_index
     arrays = ctx.arrays
-    data_skeleton: Optional[Union[List[Any], Dict[str, Any], Placeholder]]
+    data_skeleton: list[Any] | dict[str, Any] | Placeholder | None
     if isinstance(data, (list, tuple)):
         data_skeleton = [None] * len(data)
         for i in range(len(data)):
@@ -543,7 +543,7 @@ def _extract_arrays_from_data_no_unique_id(data, ctx: _ExtractContext):
 
 def extract_object_from_data(data,
                              object_classes):
-    arrays: List[Any] = []
+    arrays: list[Any] = []
     ctx = _ExtractContext(object_classes, JSON_INDEX_KEY)
     data_skeleton = _extract_arrays_from_data(data, ctx)
     return arrays, data_skeleton
@@ -553,7 +553,7 @@ def extract_arrays_from_data(data,
                              object_classes=(np.ndarray, bytes, JSArrayBuffer),
                              json_index="",
                              handle_unique_tree_id: bool = False,
-                             external_ctx: Optional[_ExtractContext] = None):
+                             external_ctx: _ExtractContext | None = None):
     if external_ctx is None:
         ctx = _ExtractContext(object_classes, json_index)
     else:
@@ -673,7 +673,7 @@ def _json_dumps_to_binary(obj):
     return json.dumps(obj).encode("ascii")
 
 
-_METHOD_TO_DUMP: Dict[int, Callable] = {
+_METHOD_TO_DUMP: dict[int, Callable] = {
     rpc_message_pb2.Json: _json_dumps_to_binary,
     rpc_message_pb2.JsonArray: _json_dumps_to_binary,
     rpc_message_pb2.MessagePack: msgpack.dumps,
@@ -682,7 +682,7 @@ _METHOD_TO_DUMP: Dict[int, Callable] = {
     rpc_message_pb2.PickleArray: pickle.dumps,
 }
 
-_METHOD_TO_LOAD: Dict[int, Callable] = {
+_METHOD_TO_LOAD: dict[int, Callable] = {
     rpc_message_pb2.Json: json.loads,
     rpc_message_pb2.JsonArray: json.loads,
     rpc_message_pb2.MessagePack: msgpack.loads,
@@ -737,7 +737,7 @@ def data_from_pb(bufs, method: int):
     return results
 
 
-def data_to_json(data, method: int) -> Tuple[List[arraybuf_pb2.ndarray], str]:
+def data_to_json(data, method: int) -> tuple[list[arraybuf_pb2.ndarray], str]:
     method &= _ENCODE_METHOD_MASK
     if method == rpc_message_pb2.JsonArray:
         arrays, decoupled = extract_arrays_from_data(data, json_index=JSON_INDEX_KEY)
@@ -1019,7 +1019,7 @@ class SocketMessageEncoder:
     if not:
 
     1~5: header length
-    5~X: header 
+    5~X: header
     X~Y: array data
 
     """
@@ -1030,11 +1030,11 @@ class SocketMessageEncoder:
         ctx = _ExtractContext(
             (np.ndarray, bytes, JSArrayBuffer), JSON_INDEX_KEY)
         arrays, data_skeleton = extract_arrays_from_data(data, json_index=JSON_INDEX_KEY, handle_unique_tree_id=True, external_ctx=ctx)
-        self.arrays: List[Union[np.ndarray, bytes, JSArrayBuffer]] = arrays
+        self.arrays: list[np.ndarray | bytes | JSArrayBuffer] = arrays
         self.data_skeleton = data_skeleton
         self._flags = ctx.flags
         self._total_size = 0
-        self._arr_metadata: List[Tuple[int, List[int]]] = []
+        self._arr_metadata: list[tuple[int, list[int]]] = []
         for arr in self.arrays:
             if isinstance(arr, np.ndarray):
                 self._total_size += arr.nbytes
@@ -1081,7 +1081,7 @@ class SocketMessageEncoder:
             binary_view[1:5] = cnt_arr.tobytes()
             binary_view[5:req_msg_size + 5] = req.SerializeToString()
             start = req_msg_size + 5
-    
+
             for arr in self.arrays:
                 if isinstance(arr, np.ndarray):
                     buff2 = arr.reshape(-1).view(np.uint8).data
@@ -1190,7 +1190,7 @@ class TensoRPCHeader:
         self.req = req
 
 
-def parse_array_of_chunked_message(req: wsdef_pb2.Header, chunks: List[bytes]):
+def parse_array_of_chunked_message(req: wsdef_pb2.Header, chunks: list[bytes]):
     assert req.chunk_index > 0, "chunked message req must have chunk_index > 0"
     meta, skeleton = json.loads(req.data)
     # chunked
@@ -1203,7 +1203,7 @@ def parse_array_of_chunked_message(req: wsdef_pb2.Header, chunks: List[bytes]):
     chunk_size = len(cur_chunk) - 5 - chunk_header_length
     cur_chunk_start = 5 + chunk_header_length
     # print("START", chunk_header_length)
-    arrs: List[Union[bytes, np.ndarray]] = []
+    arrs: list[bytes | np.ndarray] = []
     for dtype_jarr, shape in meta:
         if dtype_jarr == BYTES_JSONARRAY_CODE or dtype_jarr == BYTES_JSONARRAY_ARRAYBUFFER_CODE:
             data = np.empty(shape, np.uint8)
@@ -1242,14 +1242,14 @@ def parse_array_of_chunked_message(req: wsdef_pb2.Header, chunks: List[bytes]):
     return put_arrays_to_data(arrs, skeleton)
 
 
-def parse_message_chunks(header: TensoRPCHeader, chunks: List[bytes]):
+def parse_message_chunks(header: TensoRPCHeader, chunks: list[bytes]):
     req = header.req
     meta, skeleton = json.loads(req.data)
     if req.chunk_index == 0:
         # not chunked
         data_arr = chunks[0][header.req_length + 5:]
         start = 0
-        arrs: List[Union[npt.NDArray, bytes]] = []
+        arrs: list[npt.NDArray | bytes] = []
         for dtype_jarr, shape in meta:
             if dtype_jarr == BYTES_JSONARRAY_CODE or dtype_jarr == BYTES_JSONARRAY_ARRAYBUFFER_CODE:
                 arrs.append(data_arr[start:start + shape[0]])

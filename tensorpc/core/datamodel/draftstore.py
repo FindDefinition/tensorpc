@@ -1,6 +1,6 @@
 """Draft Store
 
-Format: 
+Format:
 
 dict -> dict -> endpoint
 
@@ -59,7 +59,7 @@ class StoreBackendOp:
 class DraftStoreBackendBase(abc.ABC):
 
     @abc.abstractmethod
-    async def read(self, path: str) -> Optional[Any]:
+    async def read(self, path: str) -> Any | None:
         """Read a data from path. if return None, it means the path is not exist."""
 
     @abc.abstractmethod
@@ -96,7 +96,7 @@ class DraftFileStoreBackendBase(DraftStoreBackendBase):
 
     @abc.abstractmethod
     async def read_all_childs(self, path: str) -> dict[str, Any]:
-        """Read all child data from path (not recursive). usually used when you use real file system 
+        """Read all child data from path (not recursive). usually used when you use real file system
         as backend.
         """
 
@@ -106,7 +106,7 @@ class DraftFileStoreBackendInMemory(DraftFileStoreBackendBase):
     def __init__(self):
         self._data: dict[str, Any] = {}
 
-    async def read(self, path: str) -> Optional[Any]:
+    async def read(self, path: str) -> Any | None:
         return json.loads(json.dumps(self._data.get(path)))
 
     async def write(self, path: str, data: Any) -> None:
@@ -170,7 +170,7 @@ class DraftMongoStoreBackend(DraftFileStoreBackendBase):
         key = path_p.name
         return coll, key
 
-    async def read(self, path: str) -> Optional[Any]:
+    async def read(self, path: str) -> Any | None:
         coll, key = self._get_coll_and_key(path)
         res = coll.find_one({"key": key})
         if res is None:
@@ -223,7 +223,7 @@ class DraftSimpleFileStoreBackend(DraftFileStoreBackendBase):
         self._with_bak = with_bak
         self._verbose_fs = verbose_fs
         self._read_only = read_only
-    
+
     def _get_abs_path(self, path: str, with_bak: bool = False) -> Path:
         if with_bak:
             path_p = self._root / Path(path + ".json.bak")
@@ -231,7 +231,7 @@ class DraftSimpleFileStoreBackend(DraftFileStoreBackendBase):
             path_p = self._root / Path(path + ".json")
         return path_p
 
-    async def read(self, path: str) -> Optional[Any]:
+    async def read(self, path: str) -> Any | None:
         t = time.time()
         path_p = self._get_abs_path(path)
         path_bak_p = self._get_abs_path(path, with_bak=True)
@@ -239,13 +239,13 @@ class DraftSimpleFileStoreBackend(DraftFileStoreBackendBase):
             # try bak
             path_p = path_bak_p
             if not path_p.exists():
-                return None 
+                return None
         try:
             with open(path_p, "r") as f:
                 res = json.load(f)
             if self._verbose_fs:
                 print(f"[DraftStore]Read File {path_p} cost time {time.time() - t}")
-            return res 
+            return res
         except:
             traceback.print_exc()
             # try bak
@@ -253,14 +253,14 @@ class DraftSimpleFileStoreBackend(DraftFileStoreBackendBase):
                 with open(path_bak_p, "r") as f:
                     return json.load(f)
             except:
-                return None 
+                return None
 
     async def write(self, path: str, data: Any) -> None:
         if self._read_only:
-            return 
+            return
         t = time.time()
         path_p = self._get_abs_path(path)
-        path_p_parent = path_p.parent 
+        path_p_parent = path_p.parent
         if not path_p_parent.exists():
             path_p_parent.mkdir(parents=True, exist_ok=True, mode=0o755)
         with open(path_p, "w") as f:
@@ -275,7 +275,7 @@ class DraftSimpleFileStoreBackend(DraftFileStoreBackendBase):
     async def update(self, path: str, ops: list[DraftUpdateOp]) -> None:
         # for in-memory store, avoid store and frontend share same dict.
         if self._read_only:
-            return 
+            return
         ops = [
             dataclasses.replace(o, opData=json.loads(json.dumps(o.opData)))
             for o in ops
@@ -293,7 +293,7 @@ class DraftSimpleFileStoreBackend(DraftFileStoreBackendBase):
 
     async def remove(self, path: str) -> None:
         if self._read_only:
-            return 
+            return
         path_p = self._get_abs_path(path)
         path_p.unlink()
         if self._with_bak:
@@ -313,7 +313,7 @@ class DraftSimpleFileStoreBackend(DraftFileStoreBackendBase):
 
     async def remove_folder(self, path: str) -> Any:
         if self._read_only:
-            return 
+            return
         path_p = Path(path)
         if not path_p.exists():
             return False
@@ -328,7 +328,7 @@ def _is_none_or_undefined(obj: Any):
 @dataclasses.dataclass(kw_only=True)
 class DraftStoreMetaBase(DraftFieldMeta):
     # you can specific multiple store backend by this id.
-    store_id: Optional[str] = None
+    store_id: str | None = None
     attr_key: str = ""
 
 
@@ -339,7 +339,7 @@ class DraftStoreScalarMeta(DraftStoreMetaBase):
 
 @dataclasses.dataclass(kw_only=True)
 class DraftStoreMapMeta(DraftStoreMetaBase):
-    lazy_key_field: Optional[str] = None
+    lazy_key_field: str | None = None
     base64_key: bool = True
 
     def encode_key(self, key: str):
@@ -413,7 +413,7 @@ def _default_asdict_map_trace_factory(obj: list[tuple[str, Any, Any]]):
 def asdict_map_trace(obj,
                      exclude_field_ids: set[int],
                      dict_factory=_default_asdict_map_trace_factory,
-                     cur_field_type: Optional[Any] = None):
+                     cur_field_type: Any | None = None):
     return _asdict_map_trace_inner(obj, [],
                                    exclude_field_ids,
                                    dict_factory,
@@ -440,7 +440,7 @@ def _get_first_store_meta_by_annotype(annotype: AnnotatedType):
 class _StoreAsDict:
 
     def __init__(self):
-        self._store_pairs: list[tuple[list[str], Any, Optional[str]]] = []
+        self._store_pairs: list[tuple[list[str], Any, str | None]] = []
 
     def _get_path_parts(self, types: list[tuple[Any, str, bool]]):
         parts: list[str] = []
@@ -500,7 +500,7 @@ class _StoreAsDict:
 class FieldMeta:
     name: str
     annotype: AnnotatedType
-    draft_store_meta: Optional[DraftStoreMetaBase] = None
+    draft_store_meta: DraftStoreMetaBase | None = None
     contain_nested_map: bool = False
     contain_nested_store: bool = False
 
@@ -509,7 +509,7 @@ def _analysis_model_store_meta(root_annotype: AnnotatedType,
                                 exclude_field_ids: set[int],
                                field_meta_dict: dict[int, FieldMeta],
                                parent_metas: list[FieldMeta],
-                               all_store_ids: Optional[set[str]] = None):
+                               all_store_ids: set[str] | None = None):
     """Check a model have splitted KV store.
     All dict type of a nested path must be splitted, don't support splitted store inside a plain container.
     """
@@ -600,11 +600,11 @@ def _analysis_model_store_meta(root_annotype: AnnotatedType,
 
 def analysis_model_store_meta(model_type: type[T],
                                 exclude_field_ids: set[int],
-                              all_store_ids: Optional[set[str]] = None):
+                              all_store_ids: set[str] | None = None):
     field_meta_dict: dict[int, FieldMeta] = {}
     res = _analysis_model_store_meta(parse_type_may_optional_undefined(model_type), exclude_field_ids, field_meta_dict, [],
                                      all_store_ids)
-    new_field_meta_dict: dict[Optional[int], FieldMeta] = {**field_meta_dict}
+    new_field_meta_dict: dict[int | None, FieldMeta] = {**field_meta_dict}
     return res, new_field_meta_dict
 
 
@@ -617,7 +617,7 @@ class SplitNewDeleteOp:
 
 
 def _get_relative_store_node_and_path(op: DraftUpdateOp,
-                                      field_meta_dict: dict[Optional[int],
+                                      field_meta_dict: dict[int | None,
                                                             FieldMeta]):
     node = op.node
     relative_node: DraftASTNode = node.clone_tree_only()
@@ -628,7 +628,7 @@ def _get_relative_store_node_and_path(op: DraftUpdateOp,
     # determine is map modificatoin, when target is dict, it is always a modify operation (include scalar inplace on dict value)
     field_meta = field_meta_dict.get(node.field_id)
     is_map_mod = False
-    store_id: Optional[str] = None
+    store_id: str | None = None
 
     if field_meta is not None and field_meta.draft_store_meta and isinstance(
             field_meta.draft_store_meta, DraftStoreMapMeta):
@@ -693,12 +693,12 @@ def _get_relative_store_node_and_path(op: DraftUpdateOp,
 
 
 def _get_op_modify_dict_with_store(op: DraftUpdateOp, is_map_mod: bool,
-                                   field_meta_dict: dict[Optional[int],
+                                   field_meta_dict: dict[int | None,
                                                          FieldMeta]):
     update_or_setattr_on_dict = False
     contains_nested_store: bool = False
     res_value = None
-    res_store_meta: Optional[DraftStoreMapMeta] = None
+    res_store_meta: DraftStoreMapMeta | None = None
     if op.op == JMESPathOpType.SetAttr:
         field_id = op.field_id
         if field_id in field_meta_dict:
@@ -724,14 +724,11 @@ def _get_op_modify_dict_with_store(op: DraftUpdateOp, is_map_mod: bool,
 
 def get_splitted_update_model_ops(root_path: str, ops: list[DraftUpdateOp],
                                   main_store_id: str,
-                                  field_meta_dict: dict[Optional[int],
+                                  field_meta_dict: dict[int | None,
                                                         FieldMeta],
-                                  exclude_field_ids: Optional[set[int]] = None):
-    ops_with_paths: dict[str, tuple[str, list[Union[DraftUpdateOp,
-                                                    SplitNewDeleteOp]]]] = {}
-    ops_with_paths_batch: list[Union[dict[str, tuple[str, list[Union[
-        DraftUpdateOp, SplitNewDeleteOp]]]],
-                                     SplitNewDeleteOp]] = [ops_with_paths]
+                                  exclude_field_ids: set[int] | None = None):
+    ops_with_paths: dict[str, tuple[str, list[DraftUpdateOp | SplitNewDeleteOp]]] = {}
+    ops_with_paths_batch: list[dict[str, tuple[str, list[DraftUpdateOp | SplitNewDeleteOp]]] | SplitNewDeleteOp] = [ops_with_paths]
     if exclude_field_ids is None:
         exclude_field_ids = set()
     for op in ops:
@@ -957,8 +954,7 @@ class DraftFileStorage(Generic[T]):
     def __init__(self,
                  root_path: str,
                  model: T,
-                 store: Union[DraftStoreBackendBase,
-                              Mapping[str, DraftStoreBackendBase]],
+                 store: DraftStoreBackendBase | Mapping[str, DraftStoreBackendBase],
                  main_store_id: str = "",
                  batch_write_duration: int = -1,
                  read_only: bool = False):
@@ -971,8 +967,8 @@ class DraftFileStorage(Generic[T]):
         self._read_only = read_only
         assert dataclasses.is_dataclass(model)
         all_store_ids = set(self._store.keys())
-        self._mashumaro_decoder: Optional[BasicDecoder] = None
-        self._mashumaro_encoder: Optional[BasicEncoder] = None
+        self._mashumaro_decoder: BasicDecoder | None = None
+        self._mashumaro_encoder: BasicEncoder | None = None
         self._exclude_field_ids: set[int] = set()
         model_type_real = type(model)
         self._batch_write_duration = batch_write_duration
@@ -1114,9 +1110,9 @@ class DraftFileStorage(Generic[T]):
 
     async def update_model(self, root_draft: Any, ops: list[DraftUpdateOp]):
         if not ops:
-            return 
+            return
         if self._read_only:
-            return 
+            return
         assert isinstance(root_draft, DraftBase)
         # convert dynamic node to static in op
         ops = ops.copy()

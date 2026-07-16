@@ -157,7 +157,7 @@ class SampleApp(App):
         self.code = value
         print("CODE CHANGE")
 
-    async def on_slider_change(self, value: Union[int, float]):
+    async def on_slider_change(self, value: int | float):
         print("SLIDER", value)
 
     async def on_select_change(self, value: Any):
@@ -338,7 +338,7 @@ class SampleEditorAppV2(EditableApp):
         self.set_init_window_size([480, 320])
         # self.init_enable_editor()
 
-    def app_create_layout(self) -> Dict[str, mui.MUIComponentType]:
+    def app_create_layout(self) -> dict[str, mui.MUIComponentType]:
         return {
             "text": self.text,
             "btn": Button("runCB", self.example_cb),
@@ -369,7 +369,7 @@ class SampleThreeApp(EditableApp):
         self.points = three.Points(2000000)
         self.lines = three.Segments(20000)
 
-    def app_create_layout(self) -> Dict[str, MUIComponentType]:
+    def app_create_layout(self) -> dict[str, MUIComponentType]:
         cam = three.PerspectiveCamera(True, fov=75, near=0.1, far=1000)
         cam.prop(position=(0, 0, 20), up=(0, 0, 1))
         # cam = three.OrthographicCamera(True, position=[0, 0, 10], up=[0, 0, 1], near=0.1, far=1000,
@@ -558,7 +558,7 @@ class SampleThreeHudApp(EditableApp):
         self.points = three.Points(2000000)
         self.lines = three.Segments(20000)
 
-    def app_create_layout(self) -> Dict[str, MUIComponentType]:
+    def app_create_layout(self) -> dict[str, MUIComponentType]:
         cam = three.PerspectiveCamera(True, fov=75, near=0.1, far=1000)
         cam.prop(position=(0, 0, 20), up=(0, 0, 1))
         # cam = three.OrthographicCamera(True, near=0.1, far=1000,
@@ -717,7 +717,7 @@ class SampleThree2DApp(EditableApp):
         # store components here if you want to keep
         # data after reload layout.
 
-    def app_create_layout(self) -> Dict[str, MUIComponentType]:
+    def app_create_layout(self) -> dict[str, MUIComponentType]:
         cam = three.OrthographicCamera(True, near=0.1, far=1000, zoom=50.0)
         cam.prop(position=(0, 0, 10), up=(0, 0, 1))
         ctrl = three.MapControl()
@@ -819,10 +819,10 @@ class WTF1:
 @dataclasses.dataclass
 class WTF:
     a: int
-    b: Union[int, float]
+    b: int | float
     g: WTF1
     x: Literal["WTF", "WTF1"]
-    f: List[Tuple[int, Dict[str, int]]]
+    f: list[tuple[int, dict[str, int]]]
     c: bool = False
     e: str = "RTX"
     h: TestEnum = TestEnum.C
@@ -846,7 +846,7 @@ class SampleConfigApp(EditableApp):
         self.root.props.flexFlow = "row nowrap"
         self.cfg = WTF(1, 0.5, WTF1(2), "WTF", [])
 
-    def app_create_layout(self) -> Dict[str, MUIComponentType]:
+    def app_create_layout(self) -> dict[str, MUIComponentType]:
         return {
             "control": plus.ConfigPanel(self.cfg),
             "check": mui.Button("Check Config", lambda: print(self.cfg))
@@ -863,7 +863,7 @@ class SampleDataControlApp(EditableApp):
         # data after reload layout.
         self.root.props.flexFlow = "row nowrap"
 
-    def app_create_layout(self) -> Dict[str, MUIComponentType]:
+    def app_create_layout(self) -> dict[str, MUIComponentType]:
         return {
             "btn1": mui.Button("Add Data To Storage", self.add_data),
             "btn2": mui.Button("Read Data From Storage", self.read_data),
@@ -1374,7 +1374,7 @@ class NumpyDataGridProxy(mui.DataGridProxy):
     async def fetch_data(self, start: int, end: int):
         print("fetch", start, end)
         subarr = self.obj[start:end]
-        data_list: List[Dict[str, Any]] = []
+        data_list: list[dict[str, Any]] = []
         for row in range(subarr.shape[0]):
             col = {f"{c}": subarr[row, c] for c in range(subarr.shape[1])}
             col["id"] = str(start + row)
@@ -1385,7 +1385,7 @@ class NumpyDataGridProxy(mui.DataGridProxy):
         print("fetch", start, end)
 
         subarr = self.obj[start:end]
-        data_list: List[Dict[str, Any]] = []
+        data_list: list[dict[str, Any]] = []
         for row in range(subarr.shape[0]):
             col = {f"{c}": subarr[row, c] for c in range(subarr.shape[1])}
             col["id"] = str(start + row)
@@ -1398,7 +1398,7 @@ class DataGridProxyApp:
     @marker.mark_create_layout
     def my_layout(self):
         arr = np.random.uniform(0, 1, size=[1000, 3])
-        data_list: List[Dict[str, Any]] = []
+        data_list: list[dict[str, Any]] = []
         for row in range(arr.shape[0]):
             col = {f"{c}": arr[row, c] for c in range(arr.shape[1])}
             col["id"] = str(row)

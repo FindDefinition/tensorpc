@@ -119,7 +119,7 @@ class RaftSnapshot:
     last_included_term: int
     state_machine: Any
     peers: list[PeerInfo]
-    joint_new_peers: Optional[list[PeerInfo]] = None
+    joint_new_peers: list[PeerInfo] | None = None
 
 
 @dataclass
@@ -144,17 +144,17 @@ class NotLeaderError(RuntimeError):
 @dataclass
 class LeaderQueryResultBase:
     success: bool
-    leader_info: Optional[PeerInfo]
+    leader_info: PeerInfo | None
 
 @dataclass
 class ProposeResult(LeaderQueryResultBase):
-    index: Optional[int] = None
+    index: int | None = None
 
 
 @dataclass
 class ChangeConfigurationResult(LeaderQueryResultBase):
-    joint_index: Optional[int] = None
-    final_index: Optional[int] = None
+    joint_index: int | None = None
+    final_index: int | None = None
 
 
 class StateMachine(ABC):
@@ -236,21 +236,21 @@ class RaftNode:
     state_machine: StateMachine = field(default_factory=ListStateMachine)
 
     current_term: int = 0
-    voted_for: Optional[str] = None
+    voted_for: str | None = None
     log: list[LogEntry] = field(default_factory=list)
 
     commit_index: int = -1
     last_applied: int = -1
 
     role: RaftRole = RaftRole.FOLLOWER
-    leader_id: Optional[str] = None
+    leader_id: str | None = None
     events: AsyncIOEventEmitter[RaftEventType] = field(default_factory=AsyncIOEventEmitter)
     def __post_init__(self):
         self._state_lock = asyncio.Lock()
         self._new_commit_event = asyncio.Event()
         self._stop_event = asyncio.Event()
-        self._run_task: Optional[asyncio.Task] = None
-        self._apply_task: Optional[asyncio.Task] = None
+        self._run_task: asyncio.Task | None = None
+        self._apply_task: asyncio.Task | None = None
 
         self._last_contact_ts = time.monotonic()
         self._election_deadline = self._next_election_deadline()
@@ -266,7 +266,7 @@ class RaftNode:
         self._next_index: dict[str, int] = {}
         self._match_index: dict[str, int] = {}
         self._voters: set[PeerInfo] = set([self._self_peer, *self.peers])
-        self._joint_new_voters: Optional[set[PeerInfo]] = None
+        self._joint_new_voters: set[PeerInfo] | None = None
         self._log_offset: int = 0
         self._empty_state_machine_snapshot = copy.deepcopy(self.state_machine.serialize())
         self._snapshot = RaftSnapshot(
@@ -328,7 +328,7 @@ class RaftNode:
     def _entry_at(self, index: int) -> LogEntry:
         return self.log[self._local_index(index)]
 
-    def _term_at(self, index: int) -> Optional[int]:
+    def _term_at(self, index: int) -> int | None:
         if index == self._log_offset - 1:
             return self._snapshot.last_included_term
         local_index = self._local_index(index)
@@ -389,9 +389,9 @@ class RaftNode:
     def _build_snapshot_locked(self) -> RaftSnapshot:
         return copy.deepcopy(self._snapshot)
 
-    def _config_state_at_index(self, index: int) -> tuple[set[PeerInfo], Optional[set[PeerInfo]]]:
+    def _config_state_at_index(self, index: int) -> tuple[set[PeerInfo], set[PeerInfo] | None]:
         voters = set(self._voters)
-        joint_new: Optional[set[PeerInfo]] = (
+        joint_new: set[PeerInfo] | None = (
             set(self._snapshot.joint_new_peers)
             if self._snapshot.joint_new_peers is not None
             else None
@@ -454,7 +454,7 @@ class RaftNode:
         self._run_task = None
         self._apply_task = None
 
-    def get_leader_peer_info(self) -> Optional[PeerInfo]:
+    def get_leader_peer_info(self) -> PeerInfo | None:
         if self.leader_id is None:
             return None
         return self._peer_info_from_uid(self.leader_id)
@@ -586,7 +586,7 @@ class RaftNode:
             return RaftStateChangeFlag.ROLE_CHANGED
         return RaftStateChangeFlag(0)
 
-    def _become_follower(self, term: int, leader_id: Optional[str]):
+    def _become_follower(self, term: int, leader_id: str | None):
         prev_role = self.role
         if term > self.current_term:
             self.current_term = term
@@ -599,7 +599,7 @@ class RaftNode:
             return RaftStateChangeFlag.ROLE_CHANGED
         return RaftStateChangeFlag(0)
 
-    def _leader_rpc_preamble_locked(self, term: int, leader_id: str) -> tuple[Optional[AppendEntriesResponse], RaftStateChangeFlag]:
+    def _leader_rpc_preamble_locked(self, term: int, leader_id: str) -> tuple[AppendEntriesResponse | None, RaftStateChangeFlag]:
         change_flag = RaftStateChangeFlag(0)
         if term < self.current_term:
             return AppendEntriesResponse(
@@ -718,7 +718,7 @@ class RaftNode:
         async with self._state_lock:
             if self.role != RaftRole.LEADER:
                 return
-            
+
             for index in range(self.last_log_index, self.commit_index, -1):
                 entry_term = self._term_at(index)
                 if entry_term != self.current_term:

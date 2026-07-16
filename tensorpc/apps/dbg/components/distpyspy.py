@@ -20,13 +20,13 @@ class RootState:
     # tree select fornat
     selected_group: list[PyspyTraceWithLabel]
     # autocomplete select format
-    selected_process: Optional[dict[str, Any]] = None
-    selected_stack: Optional[dict[str, Any]] = None
+    selected_process: dict[str, Any] | None = None
+    selected_stack: dict[str, Any] | None = None
 
 
 class PyspyViewer(mui.FlexBox):
     def __init__(self):
-        
+
         self._tree = mui.TanstackJsonLikeTree()
         self._select = mui.Autocomplete("Processes", []).prop(textFieldProps=mui.TextFieldProps(muiMargin="dense"), size="small")
         self._stack_select = mui.Autocomplete("Stack", []).prop(textFieldProps=mui.TextFieldProps(muiMargin="dense"), size="small")
@@ -40,7 +40,7 @@ class PyspyViewer(mui.FlexBox):
         self._editor.prop(readOnly=True)
         self._tree.event_select.on(self._on_tree_select)
         self._root_data: dict[tuple[str, int], list[PyspyTraceWithLabel]] = {}
-        
+
         self.dm = mui.DataModel(RootState([]), [
             self._tree.prop(flex=1, ignoreRoot=True, padding="10px"),
             mui.Divider(orientation="vertical"),
@@ -57,7 +57,7 @@ class PyspyViewer(mui.FlexBox):
             ]).prop(flex=3)
         ])
         draft = self.dm.get_draft()
-        self.dm.install_draft_change_handler(draft.selected_stack, 
+        self.dm.install_draft_change_handler(draft.selected_stack,
             self._on_selected_proc_change, installed_comp=self._select)
 
         self._select.bind_draft_change(draft.selected_process)
@@ -69,12 +69,12 @@ class PyspyViewer(mui.FlexBox):
 
         super().__init__([
             self.dm
-        ]) 
+        ])
         self.prop(flexFlow="row nowrap")
 
     async def _on_tree_select(self, selected: dict[str, bool]):
         if not selected:
-            return 
+            return
         first_uid_encoded = list(selected.keys())[0]
         first_uid = UniqueTreeIdForTree(first_uid_encoded)
         fname = first_uid.parts[0]
@@ -92,7 +92,7 @@ class PyspyViewer(mui.FlexBox):
                     draft.selected_stack = dataclasses.asdict(groups[0].frames[0])
 
     async def _on_selected_proc_change(self, ev: DraftChangeEvent):
-        new_val = ev.new_value  
+        new_val = ev.new_value
         if new_val is not None:
             proc_obj = PyspyFrame(**new_val)
             fname = proc_obj.filename
@@ -114,7 +114,7 @@ class PyspyViewer(mui.FlexBox):
     async def set_pyspy_raw_data(self, data: dict[str, Any], group_by_full_trace: bool = False):
         all_traces: list[PyspyTraceWithLabel] = []
         for uid, info in data.items():
-            trace = PyspyTraceWithLabel(**info) 
+            trace = PyspyTraceWithLabel(**info)
             trace.label = uid
             for frame in trace.frames:
                 frame.label = f"{frame.name} ({frame.short_filename}:{frame.line})"

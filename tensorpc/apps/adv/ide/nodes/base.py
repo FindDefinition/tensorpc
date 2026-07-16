@@ -11,22 +11,22 @@ class BaseHandle(mui.TooltipFlexBox):
         get_handle_fn = partial(ADVRoot.get_handle, node_gid=node_gid)
         handle = flowui.Handle("target", "left", "")
         handle.prop(className=f"{ComputeFlowClasses.IOHandleBase} {ComputeFlowClasses.InputHandle}")
-        handle.bind_pfl_query(dm, 
+        handle.bind_pfl_query(dm,
             type=(get_handle_fn, "type"),
             handledPosition=(get_handle_fn, "hpos"),
             id=(get_handle_fn, "id"),
             border=(get_handle_fn, "hborder"),
             # className=(get_handle_fn, "className"),
         )
-        handle_left_cond = mui.MatchCase.binary_selection(True, 
+        handle_left_cond = mui.MatchCase.binary_selection(True,
             success=handle
         )
-        handle_right_cond = mui.MatchCase.binary_selection(False, 
+        handle_right_cond = mui.MatchCase.binary_selection(False,
             success=handle
         )
-        handle_left_cond.bind_pfl_query(dm, 
+        handle_left_cond.bind_pfl_query(dm,
             condition=(get_handle_fn, "is_input"))
-        handle_right_cond.bind_pfl_query(dm, 
+        handle_right_cond.bind_pfl_query(dm,
             condition=(get_handle_fn, "is_input"))
         handle_desc = mui.Typography("").prop(
                 variant="caption",
@@ -66,7 +66,7 @@ class BaseNodeWrapper(mui.FlexBox):
     def __init__(self,
                  node_gid: str,
                  node_type: ADVNodeType,
-                 children: Optional[mui.LayoutType] = None):
+                 children: mui.LayoutType | None = None):
         self.node_gid = node_gid
         self.node_type = node_type
         super().__init__(children)
@@ -95,14 +95,14 @@ class IONodeWrapper(BaseNodeWrapper):
                  node_gid: str,
                  dm: mui.DataModel[ADVRoot],
                  node_type: ADVNodeType,
-                 children: Optional[mui.LayoutType] = None,
-                 child_overflow: Optional[mui.OverflowType] = None):
+                 children: mui.LayoutType | None = None,
+                 child_overflow: mui.OverflowType | None = None):
         get_node_fn = partial(ADVRoot.get_node_frontend_props, node_gid=node_gid)
-        header = mui.Typography("").prop(variant="body2", flex=1, 
+        header = mui.Typography("").prop(variant="body2", flex=1,
             enableTooltipWhenOverflow=True, paddingLeft="2px", paddingRight="2px")
         # header.bind_fields(value=node_model_draft.node.name)
 
-        header.bind_pfl_query(dm, 
+        header.bind_pfl_query(dm,
             value=(get_node_fn, "header"),
             color=(get_node_fn, "headerColor"),
         )
@@ -110,11 +110,11 @@ class IONodeWrapper(BaseNodeWrapper):
         icon_container = mui.Fragment([
             icon
         ])
-        icon.bind_pfl_query(dm, 
+        icon.bind_pfl_query(dm,
             icon=(get_node_fn, "iconType"))
         icon_is_shortcut = mui.Icon(mui.IconType.Shortcut).prop(iconSize="small", muiColor="primary")
         icon_is_shortcut.bind_pfl_query(dm, show=(get_node_fn, "isRef"))
-        
+
         icon_is_inline_flow = mui.Icon(mui.IconType.AccountTree).prop(iconSize="small")
         icon_is_inline_flow.bind_pfl_query(dm, show=(get_node_fn, "isMainFlow"), color=(get_node_fn, "ifColor"),)
 
@@ -130,25 +130,25 @@ class IONodeWrapper(BaseNodeWrapper):
         handles = mui.DataFlexBox(BaseHandle(
             node_gid, dm))
         handles.prop(variant="fragment")
-        handles.bind_pfl_query(dm, 
+        handles.bind_pfl_query(dm,
             dataList=(get_node_fn, "handles"))
-        
+
         tags = mui.DataFlexBox(TagWithInfo(
             node_gid, dm
         ))
         tags.prop(flexFlow="row wrap", justifyContent="center",
             className=f"{ComputeFlowClasses.IOHandleContainer} {ComputeFlowClasses.NodeItem}")
-        tags.bind_pfl_query(dm, 
+        tags.bind_pfl_query(dm,
             dataList=(get_node_fn, "tags"))
         tags_cond = mui.MatchCase.binary_selection(True,
             success=tags
         )
-        tags_cond.bind_pfl_query(dm, 
+        tags_cond.bind_pfl_query(dm,
             condition=(get_node_fn, "hasTag"))
         moddle_node_overflow = mui.undefined
         if child_overflow is not None:
             moddle_node_overflow = child_overflow
-        _run_status = mui.Typography().prop(variant="caption").bind_pfl_query(dm, 
+        _run_status = mui.Typography().prop(variant="caption").bind_pfl_query(dm,
             value=(get_node_fn, "bottomMsg"),
             color=(get_node_fn, "ifColor"),
         )
@@ -161,7 +161,7 @@ class IONodeWrapper(BaseNodeWrapper):
         status_box_cond = mui.MatchCase.binary_selection(True,
             success=status_box
         )
-        status_box_cond.bind_pfl_query(dm, 
+        status_box_cond.bind_pfl_query(dm,
             condition=(get_node_fn, "isMainFlow"))
         middle_node_container = mui.Fragment(([
             mui.VBox(children).prop(

@@ -26,23 +26,22 @@ class CallTracerContext(object):
     def __init__(self,
                  trace_call_only: bool = True,
                  max_depth: int = 10000,
-                 traced_folders: Optional[Set[Union[str, Path]]] = None,
-                 frame_isvalid_func: Optional[Callable[[FrameType, int],
-                                                       bool]] = None,
+                 traced_folders: set[str | Path] | None = None,
+                 frame_isvalid_func: Callable[[FrameType, int], bool] | None = None,
                  *,
                  _frame_cnt: int = 1):
-        self.target_frames: Set[FrameType] = set()
+        self.target_frames: set[FrameType] = set()
         self.thread_local = threading.local()
         # code type -> (should trace, filter_res)
         self._frame_cnt = _frame_cnt
-        self._inner_frame_fnames: Set[str] = set(
+        self._inner_frame_fnames: set[str] = set(
             [CallTracerContext.__enter__.__code__.co_filename])
-        self.result_call_stack: List[FrameEventCall] = []
+        self.result_call_stack: list[FrameEventCall] = []
         self._frame_isvalid_func = frame_isvalid_func
         self._trace_call_only = trace_call_only
         self._max_depth = max_depth
 
-        traced_folders_absolute: List[str] = []
+        traced_folders_absolute: list[str] = []
         if traced_folders is not None:
             for folder in traced_folders:
                 if isinstance(folder, str):
@@ -105,7 +104,7 @@ class CallTracerContext(object):
         if self._traced_folders_tuple:
             res |= not frame.f_code.co_filename.startswith(
                 self._traced_folders_tuple)
-        return res 
+        return res
 
     def trace_call_func(self, frame: FrameType, event, arg):
         if not (frame in self.target_frames):
@@ -138,7 +137,7 @@ class CallTracerContext(object):
                 ))
 
     def trace_call_ret_func(self, frame: FrameType, event, arg):
-        caller_lineno = -1 if frame.f_back is None else frame.f_back.f_lineno 
+        caller_lineno = -1 if frame.f_back is None else frame.f_back.f_lineno
         back_frame_id = None if frame.f_back is None else id(frame.f_back)
         if not (frame in self.target_frames):
             if self._is_internal_frame(frame):

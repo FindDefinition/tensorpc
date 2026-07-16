@@ -66,7 +66,7 @@ class ObjectGridItemConfig:
     h: int = 0
 
 
-USER_OBJ_TREE_TYPES: Set[Any] = {UserObjTree}
+USER_OBJ_TREE_TYPES: set[Any] = {UserObjTree}
 
 
 def register_user_obj_tree_type(type):
@@ -76,7 +76,7 @@ def register_user_obj_tree_type(type):
 class ObjectPreviewHandler(mui.FlexBox):
 
     @abc.abstractmethod
-    async def bind(self, obj: Any, uid: Optional[str] = None) -> None: ...
+    async def bind(self, obj: Any, uid: str | None = None) -> None: ...
 
 
 class ObjectLayoutHandler(abc.ABC):
@@ -97,9 +97,9 @@ class ObjectLayoutCreator(abc.ABC):
 
 
 class ObjectLayoutHandlerRegistry(
-        HashableRegistryKeyOnly[Type[ObjectLayoutHandler]]):
+        HashableRegistryKeyOnly[type[ObjectLayoutHandler]]):
 
-    def check_type_exists(self, type: Type) -> bool:
+    def check_type_exists(self, type: type) -> bool:
         qname = get_qualname_of_type(type)
         if type in self:
             return True
@@ -108,28 +108,28 @@ class ObjectLayoutHandlerRegistry(
 
 class ObjectLayoutHandleManager:
     def __init__(self):
-        self._type_to_handler_object: Dict[Type[Any], ObjectLayoutHandler] = {}
+        self._type_to_handler_object: dict[type[Any], ObjectLayoutHandler] = {}
 
     def is_in_cache(self, obj: Any) -> bool:
         obj_type = type(obj)
         is_dcls = dataclasses.is_dataclass(obj)
         if obj_type in self._type_to_handler_object:
-            return True 
+            return True
         elif is_dcls and DataClassesType in self._type_to_handler_object:
-            return True 
-        return False 
+            return True
+        return False
 
-    def query_handler(self, obj: Any) -> Optional[ObjectLayoutHandler]:
+    def query_handler(self, obj: Any) -> ObjectLayoutHandler | None:
         obj_type = type(obj)
         is_dcls = dataclasses.is_dataclass(obj)
-        handler: Optional[ObjectLayoutHandler] = None
+        handler: ObjectLayoutHandler | None = None
         if obj_type in self._type_to_handler_object:
             handler = self._type_to_handler_object[obj_type]
         elif is_dcls and DataClassesType in self._type_to_handler_object:
             handler = self._type_to_handler_object[DataClassesType]
         else:
             obj_qualname = get_qualname_of_type(type(obj))
-            handler_type: Optional[Type[ObjectLayoutHandler]] = None
+            handler_type: type[ObjectLayoutHandler] | None = None
             modified_obj_type = obj_type
 
             if obj is not None:
@@ -146,31 +146,31 @@ class ObjectLayoutHandleManager:
                 handler = handler_type()
                 self._type_to_handler_object[modified_obj_type] = handler
         return handler
-        
+
 class ObjectPreviewLayoutHandleManager:
     def __init__(self):
-        self._type_to_handler_object: Dict[Type[Any], ObjectPreviewHandler] = {}
+        self._type_to_handler_object: dict[type[Any], ObjectPreviewHandler] = {}
 
     def is_in_cache(self, obj: Any) -> bool:
         obj_type = type(obj)
         is_dcls = dataclasses.is_dataclass(obj)
         if obj_type in self._type_to_handler_object:
-            return True 
+            return True
         elif is_dcls and DataClassesType in self._type_to_handler_object:
-            return True 
-        return False 
+            return True
+        return False
 
-    def query_handler(self, obj: Any) -> Optional[ObjectPreviewHandler]:
+    def query_handler(self, obj: Any) -> ObjectPreviewHandler | None:
         obj_type = type(obj)
         is_dcls = dataclasses.is_dataclass(obj)
-        handler: Optional[ObjectPreviewHandler] = None
+        handler: ObjectPreviewHandler | None = None
         if obj_type in self._type_to_handler_object:
             handler = self._type_to_handler_object[obj_type]
         elif is_dcls and DataClassesType in self._type_to_handler_object:
             handler = self._type_to_handler_object[DataClassesType]
         else:
             obj_qualname = get_qualname_of_type(type(obj))
-            handler_type: Optional[Type[ObjectPreviewHandler]] = None
+            handler_type: type[ObjectPreviewHandler] | None = None
             modified_obj_type = obj_type
 
             if obj is not None:
@@ -192,13 +192,13 @@ class ObjectPreviewLayoutHandleManager:
         return handler
 
 ALL_OBJECT_PREVIEW_HANDLERS: HashableRegistryKeyOnly[
-    Type[ObjectPreviewHandler]] = HashableRegistryKeyOnly(allow_duplicate=True)
+    type[ObjectPreviewHandler]] = HashableRegistryKeyOnly(allow_duplicate=True)
 
 ALL_OBJECT_LAYOUT_HANDLERS: ObjectLayoutHandlerRegistry = ObjectLayoutHandlerRegistry(
     allow_duplicate=True)
 
 ALL_OBJECT_LAYOUT_CREATORS: HashableRegistryKeyOnly[
-    Type[ObjectLayoutCreator]] = HashableRegistryKeyOnly()
+    type[ObjectLayoutCreator]] = HashableRegistryKeyOnly()
 
 
 class ContextMenuType(enum.Enum):
@@ -225,7 +225,7 @@ class CustomTreeItemHandler(abc.ABC):
     """
 
     @abc.abstractmethod
-    async def get_childs(self, obj: Any) -> Optional[Dict[str, Any]]:
+    async def get_childs(self, obj: Any) -> dict[str, Any] | None:
         """if return None, we will use default method to extract childs
         of object.
         """
@@ -233,18 +233,18 @@ class CustomTreeItemHandler(abc.ABC):
 
     @abc.abstractmethod
     def patch_node(self, obj: Any,
-                   node: JsonLikeNode) -> Optional[JsonLikeNode]:
+                   node: JsonLikeNode) -> JsonLikeNode | None:
         """modify/patch node created from `parse_obj_to_tree_node`
         """
 
-    async def handle_button(self, obj_trace: List[Any],
-                            node_trace: List[JsonLikeNode],
-                            button_id: str) -> Optional[bool]:
+    async def handle_button(self, obj_trace: list[Any],
+                            node_trace: list[JsonLikeNode],
+                            button_id: str) -> bool | None:
         return None
 
-    async def handle_context_menu(self, obj_trace: List[Any],
-                                  node_trace: List[JsonLikeNode],
-                                  userdata: Dict[str, Any]) -> Optional[bool]:
+    async def handle_context_menu(self, obj_trace: list[Any],
+                                  node_trace: list[JsonLikeNode],
+                                  userdata: dict[str, Any]) -> bool | None:
         return None
 
 

@@ -52,8 +52,8 @@ _NODE_ALLOW_REF = set([ADVNodeType.GLOBAL_SCRIPT, ADVNodeType.SYMBOLS, ADVNodeTy
 
 @dataclasses.dataclass
 class CodeBlock:
-    lineno: int 
-    column_offset: int  
+    lineno: int
+    column_offset: int
 
 T = TypeVar("T")
 
@@ -75,7 +75,7 @@ class ADVNodeChange:
     flags: NodeChangeFlag
     parse_res: BaseParseResult
 
-    @staticmethod 
+    @staticmethod
     def empty(name: str, parse_res: BaseParseResult, is_new: bool, error_status_changed: bool = False):
         flags = NodeChangeFlag(0)
         if is_new:
@@ -90,13 +90,13 @@ class ADVProjectChange:
     new_flow_edges: dict[str, list[ADVEdgeModel]] = dataclasses.field(default_factory=dict)
     flow_code_changes: dict[str, str] = dataclasses.field(default_factory=dict)
     changed_node_ids_in_cur_flow: list[str] = dataclasses.field(default_factory=list)
-    new_node_gid_to_path: Optional[dict[str, list[str]]] = None 
-    new_node_gid_to_frontend_path: Optional[dict[str, list[str]]] = None
+    new_node_gid_to_path: dict[str, list[str]] | None = None
+    new_node_gid_to_frontend_path: dict[str, list[str]] | None = None
 
-    node_gid_to_path_update: Optional[dict[str, list[str]]] = None 
-    node_gid_to_frontend_path_update: Optional[dict[str, list[str]]] = None 
+    node_gid_to_path_update: dict[str, list[str]] | None = None
+    node_gid_to_frontend_path_update: dict[str, list[str]] | None = None
 
-    deleted_node_pairs: Optional[list[tuple[str, str]]] = None
+    deleted_node_pairs: list[tuple[str, str]] | None = None
 
     def is_empty(self):
         return (len(self.node_changes) == 0 and
@@ -128,7 +128,7 @@ class ADVProjectChange:
         }
         if self.deleted_node_pairs is not None:
             res["deleted"] = self.deleted_node_pairs
-        return res 
+        return res
 
 
 @dataclasses.dataclass
@@ -143,7 +143,7 @@ class InlineFlowParseResult:
     node_descs: list[BackendNode]
     input_handles: list[BackendHandle]
     output_handles: list[BackendHandle]
-    desc_node: Optional[BackendNode]
+    desc_node: BackendNode | None
 
 @dataclasses.dataclass
 class FlowConnInternals:
@@ -155,14 +155,14 @@ class FlowConnInternals:
 
 @dataclasses.dataclass
 class FlowCodeFragment:
-    code: str 
-    path: str 
+    code: str
+    path: str
     code_range: tuple[int, int, int, int]
     is_ref_node: bool = False
 
 @dataclasses.dataclass
 class InlineFlowDesc:
-    desc_node: Optional[BackendNode] # None for default inline flow
+    desc_node: BackendNode | None # None for default inline flow
     flow_be_nodes: list[BackendNode]
 
 @dataclasses.dataclass(kw_only=True)
@@ -185,17 +185,17 @@ class FlowParseResult(FragmentParseResult):
     generated_code: str = ""
     has_subflow: bool = False
     # class specific fields
-    auto_field_be_node: Optional[BackendNode] = None
-    base_inherited_be_node: Optional[BackendNode] = None
-    
+    auto_field_be_node: BackendNode | None = None
+    base_inherited_be_node: BackendNode | None = None
+
     def is_class(self):
         if self.node is None:
-            return False 
+            return False
         return self.node.nType == ADVNodeType.CLASS
 
     def _is_folder(self):
         if self.node is None:
-            return True 
+            return True
         return self.has_subflow
 
     def get_code_relative_path(self):
@@ -271,12 +271,12 @@ class FlowParseResult(FragmentParseResult):
 
         return res_lines
 
-    def _create_lines_for_frag_or_sym(self, descs: list[BackendNode], base_lineno: int, defined_in_class: Optional[bool] = None):
+    def _create_lines_for_frag_or_sym(self, descs: list[BackendNode], base_lineno: int, defined_in_class: bool | None = None):
         res_lines: list[str] = []
         for node_desc in descs:
             node = node_desc.node
             if node.ref is not None:
-                continue 
+                continue
             if defined_in_class is not None:
                 if node.is_defined_in_class() == (not defined_in_class):
                     continue
@@ -292,7 +292,7 @@ class FlowParseResult(FragmentParseResult):
         return res_lines
 
     def to_code_lines(self):
-        self_is_class = False 
+        self_is_class = False
         class_name = ""
         if self.node is not None:
             self_is_class = self.node.nType == ADVNodeType.CLASS
@@ -353,7 +353,7 @@ class FlowParseResult(FragmentParseResult):
             [], -1, -1, -1, -1
         )
         if self_is_class:
-            assert self.node is not None 
+            assert self.node is not None
             impl_spec = ImplCodeSpec(
                 [], 0, 1, -1, -1
             )
@@ -434,9 +434,9 @@ class FlowParseResult(FragmentParseResult):
                     body_lines.append(f"_adv_tmp_out{anno} = {func_call_str}")
                     for h in parse_res.output_handles:
                         if isinstance(h.handle.dict_key, Undefined):
-                            dict_key = h.handle.name 
+                            dict_key = h.handle.name
                         else:
-                            dict_key = h.handle.dict_key 
+                            dict_key = h.handle.dict_key
 
                         body_lines.append(f"{h.handle.name} = _adv_tmp_out['{dict_key}']")
             # subflow always return dict
@@ -467,7 +467,7 @@ class FlowParseResult(FragmentParseResult):
         for be_node in self.misc_be_nodes[ADVNodeType.SYMBOLS]:
             node = be_node.node
             if node.ref is not None:
-                continue 
+                continue
             parse_res = be_node.get_parse_res_checked(SymbolParseResult)
             parse_res.lineno = len(lines) + len(symbol_group_lines) + 1
             code_spec = parse_res.to_code_lines()
@@ -491,7 +491,7 @@ class FlowParseResult(FragmentParseResult):
             markdown_lines.append("# ------ ADV Markdown Region ------")
         for be_node in self.misc_be_nodes[ADVNodeType.MARKDOWN]:
             node = be_node.node
-            assert node.impl is not None 
+            assert node.impl is not None
             content = node.impl.code
             assert not isinstance(node.width, Undefined) and not isinstance(node.height, Undefined)
             content_lines = content.splitlines()
@@ -526,7 +526,7 @@ class ModifyParseCache:
 class FlowCache:
     flow: ADVFlowModel
     parser: "FlowParser"
-    parent_node: Optional[ADVNodeModel]
+    parent_node: ADVNodeModel | None
     named_node_name_set: set[str] = dataclasses_plain.field(default_factory=set)
     node_id_pool: UniqueNamePool = dataclasses_plain.field(default_factory=UniqueNamePool)
     edge_id_pool: UniqueNamePool = dataclasses_plain.field(default_factory=UniqueNamePool)
@@ -546,7 +546,7 @@ class FlowCache:
 
 @dataclasses_plain.dataclass
 class NodeConnCache:
-    node: ADVNodeModel 
+    node: ADVNodeModel
     flow_node_gid: str
     ref_gids_external: list[str] = dataclasses_plain.field(default_factory=list)
     ref_node_ids_local: list[str] = dataclasses_plain.field(default_factory=list)
@@ -574,11 +574,11 @@ class ADVProjectFSCache:
         standalone_delete_files: set[Path] = set()
         if deleted_list:
             # now we have /a, /a/b, /a/c, /d
-            cur_root_folder: Optional[Path] = None
+            cur_root_folder: Path | None = None
             for path, is_folder in deleted_list:
                 if is_folder:
                     if cur_root_folder is None:
-                        cur_root_folder = path 
+                        cur_root_folder = path
                     else:
                         if not path.is_relative_to(cur_root_folder):
                             root_delete_folders.add(cur_root_folder)
@@ -682,7 +682,7 @@ class ADVProjectBackendManager:
         cycle_visited: set[str] = set()
         def _dfs_flow(flow_gid: str):
             if flow_gid in visited:
-                return 
+                return
             if flow_gid in cycle_visited:
                 raise RuntimeError(f"Cycle detected in flow dependencies at flow {flow_gid}|{cycle_visited}.")
             cycle_visited.add(flow_gid)
@@ -746,8 +746,8 @@ class ADVProjectBackendManager:
         # self._node_gid_to_flow_node_gid.clear()
         root_flow = self._root_flow_getter().flow
         root_fcache = FlowCache(
-            root_flow, 
-            FlowParser(), 
+            root_flow,
+            FlowParser(),
             None
         )
         self._flow_node_gid_to_cache[TENSORPC_ADV_ROOT_FLOW_ID] = root_fcache
@@ -757,7 +757,7 @@ class ADVProjectBackendManager:
             if node.flow is not None:
                 fcache = FlowCache(node.flow, FlowParser(), node)
                 self._flow_node_gid_to_cache[node.get_global_uid()] = fcache
-                # TODO check: name of symbol group/fragment/class must be unique in flow  
+                # TODO check: name of symbol group/fragment/class must be unique in flow
                 for child_node in node.flow.nodes.values():
                     self._node_gid_to_cache[child_node.get_global_uid()] = NodeConnCache(child_node, node_gid)
                     # self._node_gid_to_flow_node_gid[child_node.get_global_uid()] = node_gid
@@ -766,7 +766,7 @@ class ADVProjectBackendManager:
                         fcache.named_node_name_set.add(child_node.name)
                     fcache.node_id_pool(child_node.id)
                     _traverse_node(child_node)
-        
+
         for node in root_flow.nodes.values():
             self._node_gid_to_cache[node.get_global_uid()] = NodeConnCache(node, TENSORPC_ADV_ROOT_FLOW_ID)
             # self._node_gid_to_flow_node_gid[node.get_global_uid()] = TENSORPC_ADV_ROOT_FLOW_ID
@@ -800,22 +800,22 @@ class ADVProjectBackendManager:
             flow_parser = fcache.parser
             res = flow_parser._parse_flow_recursive(fcache.parent_node, flow_gid, fcache.flow, self, visited)
 
-    def _get_flow_code_lineno_by_node_gid(self, node_gid: str) -> Optional[FlowCodeFragment]:
+    def _get_flow_code_lineno_by_node_gid(self, node_gid: str) -> FlowCodeFragment | None:
         node_cache_origin = self._node_gid_to_cache[node_gid]
         node_cache = node_cache_origin
         is_ref_node = False
-        
+
         if node_cache.node.ref is not None:
             ref_node_gid = node_cache.node.get_ref_global_uid()
-            node_cache = self._node_gid_to_cache[ref_node_gid] 
+            node_cache = self._node_gid_to_cache[ref_node_gid]
             node_gid = ref_node_gid
             is_ref_node = True
         if node_cache.node.flow is not None and node_cache.node.nType != ADVNodeType.CLASS:
             # currently we don't support show code of subflow.
-            return None 
+            return None
         if node_cache.node.is_inline_flow_desc():
             # currently we don't support show code of inline flow.
-            return None 
+            return None
 
         flow_gid = self._get_flow_gid_from_node_gid(node_gid)
         fcache = self._flow_node_gid_to_cache[flow_gid]
@@ -827,16 +827,16 @@ class ADVProjectBackendManager:
             flow_code = node_cache.node.impl.code
             node_gid = node_cache.node.get_global_uid()
             path = f"{node_gid}.md"
-            return FlowCodeFragment(flow_code, str(path), code_range, is_ref_node) 
+            return FlowCodeFragment(flow_code, str(path), code_range, is_ref_node)
 
         parse_res = parser._be_nodes_map[self._node_gid_to_cache[node_gid].node.id].parse_res
-        assert parse_res is not None 
+        assert parse_res is not None
         flow_code = "\n".join(flow_parse_res.to_code_lines().lines)
         loc = parse_res.get_global_loc()
         code_range = (loc.lineno_offset, loc.column, loc.end_lineno_offset, loc.end_column)
         return FlowCodeFragment(flow_code, str(flow_parse_res.get_code_relative_path()), code_range, is_ref_node)
 
-    def _get_handles_from_parse_res(self, parse_res: BaseParseResult) -> Optional[list[ADVNodeHandle]]:
+    def _get_handles_from_parse_res(self, parse_res: BaseParseResult) -> list[ADVNodeHandle] | None:
         if isinstance(parse_res, SymbolParseResult):
             return [bh.handle for bh in parse_res.symbols]
         elif isinstance(parse_res, FragmentParseResult):
@@ -858,7 +858,7 @@ class ADVProjectBackendManager:
                     if fe_handles is not None:
                         node.handles = fe_handles
                 else:
-                    # TODO 
+                    # TODO
                     ADV_LOGGER.warning(f"Node {node_id} in flow {flow_gid} has no parse result.")
             fcache.flow.edges = {e.id: e for e in parser._flow_parse_result.edges}
 
@@ -874,7 +874,7 @@ class ADVProjectBackendManager:
 
     def _reparse_changed_node(self, node_gid: str):
         # pair = ADVProject.get_flow_node_by_fe_path(root_flow, node.ref_fe_path)
-        # assert pair is not None 
+        # assert pair is not None
         flow_node_gid = self._node_gid_to_cache[node_gid].flow_node_gid
         return self._reparse_changed_node_internal(flow_node_gid, [node_gid])
 
@@ -882,7 +882,7 @@ class ADVProjectBackendManager:
         return self._reparse_changed_node_internal(flow_gid, [])
 
     def _reparse_changed_node_internal(self, flow_gid: str, node_gids: list[str]) -> ADVProjectChange:
-        return self._reparse_changed_nodes_internal([(flow_gid, node_gids)], {}) 
+        return self._reparse_changed_nodes_internal([(flow_gid, node_gids)], {})
 
     def _is_edges_equal(self, edges1: list[ADVEdgeModel], edges2: list[ADVEdgeModel]) -> bool:
         id_to_edges1 = {e.id: e for e in edges1}
@@ -893,13 +893,13 @@ class ADVProjectBackendManager:
             if eid not in id_to_edges2:
                 return False
             edge2 = id_to_edges2[eid]
-            if (edge1.source != edge2.source or 
-                edge1.sourceHandle != edge2.sourceHandle or 
-                edge1.target != edge2.target or 
-                edge1.targetHandle != edge2.targetHandle or 
+            if (edge1.source != edge2.source or
+                edge1.sourceHandle != edge2.sourceHandle or
+                edge1.target != edge2.target or
+                edge1.targetHandle != edge2.targetHandle or
                 edge1.isAutoEdge != edge2.isAutoEdge):
                 return False
-        return True 
+        return True
 
     def _reparse_changed_nodes_internal(self, pairs: list[tuple[str, list[str]]], deleted_node_gid_map: dict[str, ADVNodeModel]) -> ADVProjectChange:
         # all modify operations should only change handles and edges
@@ -917,7 +917,7 @@ class ADVProjectBackendManager:
 
             next_layer_nodes: set[str] = set()
             # clear all flow parse results in current layer
-            # keep old parse 
+            # keep old parse
             cur_flow_gids: list[str] = []
             for flow_gid, _ in cur_layer:
                 # assert flow_gid not in layered_parse_visited
@@ -936,14 +936,14 @@ class ADVProjectBackendManager:
 
                 # TODO validate changed_node_gids
                 fcache = self._flow_node_gid_to_cache[flow_gid]
-                flow = fcache.flow 
+                flow = fcache.flow
                 flow_parser = fcache.parser
                 prev_flow_parse_res = None
                 prev_be_node_map: dict[str, BackendNode] = {}
-                prev_edges: Optional[dict[str, ADVEdgeModel]] = None
+                prev_edges: dict[str, ADVEdgeModel] | None = None
                 if flow_gid in gcache.old_parse_res:
                     prev_flow_parse_res, prev_be_node_map, prev_edges = gcache.old_parse_res[flow_gid]
-                flow_parse_res = flow_parser._parse_flow_recursive(fcache.parent_node, flow_gid, flow, self, gcache.visited) 
+                flow_parse_res = flow_parser._parse_flow_recursive(fcache.parent_node, flow_gid, flow, self, gcache.visited)
                 flow_code_changed: bool = True
                 if prev_flow_parse_res is not None:
                     flow_code_changed = prev_flow_parse_res.generated_code != flow_parse_res.generated_code
@@ -982,7 +982,7 @@ class ADVProjectBackendManager:
 
                     if node.nType == ADVNodeType.GLOBAL_SCRIPT:
                         is_new_node = node.id not in prev_be_node_map
-                        is_error_change = True 
+                        is_error_change = True
                         if node.id in prev_be_node_map:
                             prev_node_parse_res = prev_be_node_map[node.id].get_parse_res_raw_checked()
                             is_error_change = prev_node_parse_res.succeed != node_parse_res.succeed
@@ -998,7 +998,7 @@ class ADVProjectBackendManager:
                                 is_name_changed = True
                                 is_content_changed = True
                         else:
-                            is_name_changed = False 
+                            is_name_changed = False
                             if node_gid in node_changes:
                                 ext_change = node_changes[node_gid]
                                 is_content_changed = bool(ext_change.flags & NodeChangeFlag.GLOBAL_SCRIPT)
@@ -1046,7 +1046,7 @@ class ADVProjectBackendManager:
                     node_cache = self._node_gid_to_cache[sym_node_gid]
                     node_parse_res = be_node_map[sym_node_id].get_parse_res_raw_checked()
                     is_new_node = sym_node.id not in prev_be_node_map
-                    is_error_change = True 
+                    is_error_change = True
                     if sym_node.id in prev_be_node_map:
                         prev_node_parse_res = prev_be_node_map[sym_node.id].get_parse_res_raw_checked()
                         is_error_change = prev_node_parse_res.succeed != node_parse_res.succeed
@@ -1099,7 +1099,7 @@ class ADVProjectBackendManager:
                     node_gid = cur_node.get_global_uid()
                     node_cache = self._node_gid_to_cache[node_gid]
                     is_new_node = node_id not in prev_be_node_map
-                    is_error_change = True 
+                    is_error_change = True
                     if node_id in prev_be_node_map:
                         prev_node_parse_res = prev_be_node_map[node_id].get_parse_res_raw_checked()
                         is_error_change = prev_node_parse_res.succeed != node_parse_res.succeed
@@ -1141,7 +1141,7 @@ class ADVProjectBackendManager:
                         change.flags |= NodeChangeFlag.REF
                     if is_flag_changed:
                         change.flags |= NodeChangeFlag.FLAGS
-                    # 1. IO change (except nested flow), 2. name change 
+                    # 1. IO change (except nested flow), 2. name change
                     # will trigger external ref update.
                     # nested flow IO change is triggered when we handle that flow.
                     if not is_ref_node and cur_node.flow is None and is_node_io_changed:
@@ -1182,7 +1182,7 @@ class ADVProjectBackendManager:
 
                 # if flow main inline flow io is changed by any reparse, reparse all ref fragment+inline nodes
                 # TODO currently we don't support change base class node
-                is_inlineflow_changed = True 
+                is_inlineflow_changed = True
                 if prev_flow_parse_res is not None:
                     assert isinstance(prev_flow_parse_res, FlowParseResult)
                     is_inlineflow_changed = prev_flow_parse_res.is_io_handle_changed(flow_parse_res)
@@ -1199,7 +1199,7 @@ class ADVProjectBackendManager:
                 node_cache = self._node_gid_to_cache[node_gid]
                 next_flow_node_gid = node_cache.flow_node_gid
                 if next_flow_node_gid in layered_parse_visited:
-                    continue 
+                    continue
                 if next_flow_node_gid not in next_layer:
                     next_layer[next_flow_node_gid] = []
                 next_layer[next_flow_node_gid].append(node_gid)
@@ -1214,7 +1214,7 @@ class ADVProjectBackendManager:
 
     def modify_code_impl(self, node_gid: str, new_code: str) -> ADVProjectChange:
         node = self._node_gid_to_cache[node_gid].node
-        assert node.impl is not None 
+        assert node.impl is not None
         if node.nType == ADVNodeType.MARKDOWN:
             prev_code = node.impl.code
             if prev_code == new_code:
@@ -1243,7 +1243,7 @@ class ADVProjectBackendManager:
         old_name = node.name
         old_inline_flow_name = node.inlinesf_name
         old_alias_map = node.alias_map
-        old_flags = node.flags 
+        old_flags = node.flags
         old_func_type = "Global"
         if node.flags & int(ADVNodeFlags.IS_CLASSMETHOD):
             old_func_type = "Class Method"
@@ -1293,7 +1293,7 @@ class ADVProjectBackendManager:
         if old_name != cfg.name:
             fcache = self._flow_node_gid_to_cache[flow_gid]
             assert not node.is_local_ref_node(), "you can't change name of local ref node."
-            # we use node id instead of name, 
+            # we use node id instead of name,
             # name is only used in code generation and user code.
             # flow itself (include scheduler) don't use name.
             if old_name in fcache.named_node_name_set:
@@ -1323,7 +1323,7 @@ class ADVProjectBackendManager:
             new_node.path = new_path
             new_node.frontend_path = new_frontend_path
         else:
-            # flow contains nested node. we just reflesh all path dict and 
+            # flow contains nested node. we just reflesh all path dict and
             # send to frontend.
             ngid_to_path, ngid_to_fpath = adv_proj.assign_path_to_all_node()
             adv_proj.update_ref_path(ngid_to_fpath)
@@ -1333,7 +1333,7 @@ class ADVProjectBackendManager:
         # update cache in mgr
         if new_node.flow is not None:
             self._flow_node_gid_to_cache[new_node.get_global_uid()] = FlowCache(
-                new_node.flow, 
+                new_node.flow,
                 FlowParser(),
                 new_node
             )
@@ -1440,7 +1440,7 @@ class ADVProjectBackendManager:
 
     def create_draft_updates_from_change(self, draft: ADVProject, change: ADVProjectChange):
         if change.is_empty():
-            return 
+            return
         for node_gid, node_change in change.node_changes.items():
             node_cache = self._node_gid_to_cache[node_gid]
             node = node_cache.node
@@ -1453,7 +1453,7 @@ class ADVProjectBackendManager:
                     assert node.nType == ADVNodeType.MARKDOWN
                 if len(node_id_path) == 1:
                     # root flow
-                    draft.flow.nodes[node.id] = node 
+                    draft.flow.nodes[node.id] = node
                 else:
                     node_draft = draft.draft_get_node_by_id_path(node_id_path[:-1])
                     node_draft.flow.nodes[node.id] = node
@@ -1462,7 +1462,7 @@ class ADVProjectBackendManager:
                 if node_change.flags & NodeChangeFlag.HANDLES:
                     assert isinstance(node_change.parse_res, (SymbolParseResult, FragmentParseResult, OutIndicatorParseResult))
                     handles = self._get_handles_from_parse_res(node_change.parse_res)
-                    assert handles is not None 
+                    assert handles is not None
                     node_draft.handles = handles
                 if node_change.flags & NodeChangeFlag.NAME:
                     node_draft.name = node.name
@@ -1472,7 +1472,7 @@ class ADVProjectBackendManager:
                     node_draft.inlinesf_name = node.inlinesf_name
                 if node_change.flags & NodeChangeFlag.IMPL_CODE:
                     assert node.nType == ADVNodeType.MARKDOWN
-                    assert node.impl is not None 
+                    assert node.impl is not None
                     node_draft.impl.code = node.impl.code
                 if node_change.flags & NodeChangeFlag.REF:
                     node_draft.ref = node.ref
@@ -1500,7 +1500,7 @@ class ADVProjectBackendManager:
         if change.deleted_node_pairs is not None:
             for node_id, flow_node_gid in change.deleted_node_pairs:
                 if flow_node_gid == TENSORPC_ADV_ROOT_FLOW_ID:
-                    flow_draft = draft.flow 
+                    flow_draft = draft.flow
                 else:
                     flow_node_cache = self._node_gid_to_cache[flow_node_gid]
                     node_id_path = ADVProject.get_node_id_path_from_fe_path(flow_node_cache.node.frontend_path)
@@ -1529,9 +1529,9 @@ class ADVProjectBackendManager:
                         fcache_cur_node = self._flow_node_gid_to_cache[node.get_global_uid()]
                         parse_res = fcache_cur_node.parser.get_flow_parse_result_checked()
                         if not parse_res.can_node_be_ref:
-                            continue 
+                            continue
                     res.append(node)
-        return res 
+        return res
 
     def collect_all_inline_flow_names(self, flow_node_gid: str) -> list[str]:
         fcache_cur_flow = self._flow_node_gid_to_cache[flow_node_gid]
@@ -1545,10 +1545,10 @@ class ADVProjectBackendManager:
         for node_id, node in fcache_cur_flow.flow.nodes.items():
             if node.is_inline_flow_desc_def():
                 res.append(node.name)
-        return list(set(res)) 
+        return list(set(res))
 
     def flow_nodes_position_change(self, flow_node_gid: str):
-        # change position may change auto-generated edge, and fragment siguature, 
+        # change position may change auto-generated edge, and fragment siguature,
         # so we reparse all symbol group and fragment nodes.
         # WARNING: position is already changed outside.
         fcache = self._flow_node_gid_to_cache[flow_node_gid]
@@ -1574,7 +1574,7 @@ class ADVProjectBackendManager:
 
         return self._reparse_changed_node_internal(flow_node_gid, changed_node_gids)
 
-    def fragment_node_ref_change(self, node_gid: str, new_ref: Optional[ADVNodeRefInfo] = None):
+    def fragment_node_ref_change(self, node_gid: str, new_ref: ADVNodeRefInfo | None = None):
         # only allow ref node to change ref
         # WARNING: edge change is already changed outside.
         cache = self._node_gid_to_cache[node_gid]
@@ -1608,7 +1608,7 @@ class ADVProjectBackendManager:
             fcache = self._flow_node_gid_to_cache[flow_gid]
             path = fcache.get_code_relative_path_checked()
             if path in parsed_flows:
-                continue 
+                continue
             if fcache.parent_node is None:
                 path_with_name: list[str] = []
             else:
@@ -1655,7 +1655,7 @@ class ADVProjectBackendManager:
                 else:
                     # root flow
                     adv_proj = self._root_flow_getter()
-                    adv_proj.flow = parsed_flow 
+                    adv_proj.flow = parsed_flow
                 fcache.flow = parsed_flow
                 changed_flow_and_node_ids.append((flow_gid, changed_node_gids))
         change = self._reparse_changed_nodes_internal(changed_flow_and_node_ids, {})
@@ -1681,7 +1681,7 @@ class FlowParser:
         self._global_scope_parser = GlobalScriptParser()
         self._be_nodes_map: dict[str, BackendNode] = {}
         self._node_id_to_parser: dict[str, BaseParser] = {}
-        self._flow_parse_result: Optional[FlowParseResult] = None
+        self._flow_parse_result: FlowParseResult | None = None
         self._edge_uid_pool = UniqueNamePool()
 
     def clear_parse_cache(self):
@@ -1703,7 +1703,7 @@ class FlowParser:
         assert self._flow_parse_result is not None
         return self._flow_parse_result.to_code_lines()
 
-    def _node_to_be_node(self, node: ADVNodeModel, cur_flow_node: Optional[ADVNodeModel], flow_gid: str, 
+    def _node_to_be_node(self, node: ADVNodeModel, cur_flow_node: ADVNodeModel | None, flow_gid: str,
             cur_flow_is_folder: bool, mgr: ADVProjectBackendManager, visited: set[str], is_inherit_ref: bool = False):
         node_type = ADVNodeType(node.nType)
 
@@ -1713,25 +1713,25 @@ class FlowParser:
         is_node_def_folder = False
         if is_inherit_ref:
             ref = node.cls_inherit_ref
-            assert ref is not None 
+            assert ref is not None
         else:
             ref = node.ref
         if ref is not None:
             assert node.flow is None, "Ref node cannot have nested flow."
             assert node_type in _NODE_ALLOW_REF, f"Only nodes of type {_NODE_ALLOW_REF} can be ref node, but got {node_type.name}."
 
-            assert ref.fe_path is not None 
+            assert ref.fe_path is not None
             root_flow = mgr._root_flow_getter().flow
             node_id_path = ADVProject.get_node_id_path_from_fe_path(ref.fe_path)
             pair = ADVProject.get_flow_node_by_fe_path(root_flow, ref.fe_path)
-            assert pair is not None 
+            assert pair is not None
             node_parent, node_def = pair
             # if node_type == ADVNodeType.CLASS:
-            #     pass 
+            #     pass
             # node = mgr._node_id_to_node[node.ref_node_id]
             # node_parent = None
             if len(node_id_path) > 1:
-                assert node_parent is not None 
+                assert node_parent is not None
                 # node_parent = mgr._node_id_to_node[node_id_path[-2]]
                 parent_flow = node_parent.flow
                 assert parent_flow is not None
@@ -1743,16 +1743,16 @@ class FlowParser:
                 parent_flow = fcache.flow
                 flow_node_gid = TENSORPC_ADV_ROOT_FLOW_ID
             if flow_gid == flow_node_gid:
-                is_local_ref = True 
+                is_local_ref = True
                 parse_res = None
             else:
                 if flow_parser._flow_parse_result is None:
                     flow_parser._parse_flow_recursive(node_parent, flow_node_gid, parent_flow, mgr, visited)
                 parse_res = flow_parser._be_nodes_map[node_def.id].parse_res
-                assert parse_res is not None 
+                assert parse_res is not None
                 if isinstance(parse_res, FlowParseResult):
                     is_node_def_folder = parse_res._is_folder()
-                assert flow_parser._flow_parse_result is not None 
+                assert flow_parser._flow_parse_result is not None
                 parent_is_folder = flow_parser._flow_parse_result._is_folder()
                 parse_res = dataclasses.replace(parse_res, node=dataclasses.replace(node))
             assert node_def.ref is None
@@ -1769,7 +1769,7 @@ class FlowParser:
                     parse_res = flow_parser._parse_flow_recursive(node, node.get_global_uid(), node.flow, mgr, visited)
                 else:
                     parse_res = flow_parser._flow_parse_result
-                is_subflow_def = True 
+                is_subflow_def = True
                 is_node_def_folder = parse_res._is_folder()
             else:
                 parse_res = None
@@ -1788,9 +1788,9 @@ class FlowParser:
         return be_node
 
 
-    def _preprocess_nodes(self, cur_flow_node: Optional[ADVNodeModel], flow_gid: str, nodes: list[ADVNodeModel], 
+    def _preprocess_nodes(self, cur_flow_node: ADVNodeModel | None, flow_gid: str, nodes: list[ADVNodeModel],
             cur_flow_is_folder: bool,
-            mgr: ADVProjectBackendManager, visited: set[str]) -> tuple[dict[ADVNodeType, list[BackendNode]], Optional[BackendNode], dict[str, ADVNodeModel]]:
+            mgr: ADVProjectBackendManager, visited: set[str]) -> tuple[dict[ADVNodeType, list[BackendNode]], BackendNode | None, dict[str, ADVNodeModel]]:
         # currently class node can't have nested class/fragment flow node.
         res: dict[ADVNodeType, list[BackendNode]] = {
             ADVNodeType.GLOBAL_SCRIPT: [],
@@ -1811,19 +1811,19 @@ class FlowParser:
                 class_name_to_be_node[be_node.node_def.name] = be_node.node_def
             elif node.nType == ADVNodeType.FRAGMENT and be_node.node_def.is_defined_in_class():
                 # class dep
-                assert be_node.node_def_parent is not None 
+                assert be_node.node_def_parent is not None
                 class_name_to_be_node[be_node.node_def_parent.name] = be_node.node_def_parent
-        base_inherited_be_node: Optional[BackendNode] = None
+        base_inherited_be_node: BackendNode | None = None
         if cur_flow_node is not None and cur_flow_node.nType == ADVNodeType.CLASS:
             if cur_flow_node.cls_inherit_ref is not None:
                 base_inherited_be_node = self._node_to_be_node(
-                    cur_flow_node, cur_flow_node=cur_flow_node, flow_gid=flow_gid, 
+                    cur_flow_node, cur_flow_node=cur_flow_node, flow_gid=flow_gid,
                     cur_flow_is_folder=cur_flow_is_folder, mgr=mgr, visited=visited,
                     is_inherit_ref=True)
                 assert base_inherited_be_node.node.ref is None
         return res, base_inherited_be_node, class_name_to_be_node
 
-    def _sort_flow_nodes_topological(self, 
+    def _sort_flow_nodes_topological(self,
              nodes_dict: dict[str, ADVNodeModel]) -> list[ADVNodeModel]:
         child_nodes = list(nodes_dict.values())
         # 1. sort by pos x
@@ -1842,11 +1842,11 @@ class FlowParser:
                 if n.inlinesf_name is not None and n.inlinesf_name in if_name_to_desc_node:
                     inline_desc_node = if_name_to_desc_node[n.inlinesf_name]
                     # inline desc node depends on this node
-                    node_dep_ids[inline_desc_node.id].add(n.id) 
+                    node_dep_ids[inline_desc_node.id].add(n.id)
             if n.is_local_ref_node():
-                assert n.ref is not None 
-                node_dep_ids[n.id].add(n.ref.node_id) 
-        # 3. do heap-based topological sort. 
+                assert n.ref is not None
+                node_dep_ids[n.id].add(n.ref.node_id)
+        # 3. do heap-based topological sort.
         sorted_child_nodes: list[ADVNodeModel] = []
 
         min_heap: list[tuple[float, str, str]] = []
@@ -1866,7 +1866,7 @@ class FlowParser:
                         heapq.heappush(min_heap, (other_node.position.x, other_node.name, other_node.id))
         assert len(sorted_child_nodes) == len(child_nodes), "Cycle detected in node references."
         return sorted_child_nodes
-        
+
     def _parse_global_scripts(self, be_nodes: list[BackendNode]):
         global_scripts: dict[str, str] = {}
         for be_node in be_nodes:
@@ -1893,7 +1893,7 @@ class FlowParser:
         })
         return global_scripts, global_scope
 
-    def _parse_symbol_groups(self, flow_node: Optional[ADVNodeModel], be_nodes: list[BackendNode], global_scripts: dict[str, str], global_scope: dict[str, Any],
+    def _parse_symbol_groups(self, flow_node: ADVNodeModel | None, be_nodes: list[BackendNode], global_scripts: dict[str, str], global_scope: dict[str, Any],
             cls_node_map: dict[str, ADVNodeModel]):
         symbols: list[BackendHandle] = []
         sym_group_dep_qnames: list[str] = []
@@ -1901,7 +1901,7 @@ class FlowParser:
         # use ordered symbol indexes to make sure arguments of fragment are stable
         cnt_base = 0
         for be_node in be_nodes:
-            node = be_node.node 
+            node = be_node.node
             n_def = be_node.node_def
             cached_parse_res = be_node.parse_res
             if cached_parse_res is not None:
@@ -1924,8 +1924,8 @@ class FlowParser:
             cnt_base += parse_res.num_symbols
         return symbols, sym_group_dep_qnames, list(symbol_dep_classes.values())
 
-    def _parse_inline_flow_descs(self, flow_node: Optional[ADVNodeModel], be_nodes: list[BackendNode]) -> dict[str, Optional[BackendNode]]:
-        res: dict[str, Optional[BackendNode]] = {}
+    def _parse_inline_flow_descs(self, flow_node: ADVNodeModel | None, be_nodes: list[BackendNode]) -> dict[str, BackendNode | None]:
+        res: dict[str, BackendNode | None] = {}
         for be_node in be_nodes:
             if be_node.node.is_inline_flow_desc_def():
                 res[be_node.node.name] = be_node
@@ -1937,8 +1937,8 @@ class FlowParser:
                 res[flow_node.name] = None
         return res
 
-    def _parse_fragments_or_classes(self, be_nodes: list[BackendNode], root_symbol_scope: dict[str, BackendHandle], 
-            global_scope: dict[str, Any], parent_node: Optional[ADVNodeModel], inline_flow_desc_map: dict[str, Optional[BackendNode]]):
+    def _parse_fragments_or_classes(self, be_nodes: list[BackendNode], root_symbol_scope: dict[str, BackendHandle],
+            global_scope: dict[str, Any], parent_node: ADVNodeModel | None, inline_flow_desc_map: dict[str, BackendNode | None]):
         # parse fragments, auto-generated edges will also be handled.
         inlineflow_descs: dict[str, InlineFlowDesc] = {}
         for k, v in inline_flow_desc_map.items():
@@ -1951,7 +1951,7 @@ class FlowParser:
             n = be_node.node
             if n.is_inline_flow_desc_def():
                 # inline flow desc node (def) don't have code, no need to parse here.
-                continue 
+                continue
             n_def = be_node.node_def
             ext_parse_res = be_node.parse_res
             if n.ref is None and n.flow is None:
@@ -2013,7 +2013,7 @@ class FlowParser:
             if subf_name is not None:
                 # inline flow node will contribute outputs to symbol scope
                 for handle in parse_res.output_handles:
-                    symbol_scope[handle.name] = handle 
+                    symbol_scope[handle.name] = handle
             # TODO check valid nodes in inline flow, e.g. non-method inline flow can't have method fragment.
             if subf_name is not None:
                 # NOTE inline flow desc def node can't be inline flow node (ignored above), you need to create ref node.
@@ -2045,7 +2045,7 @@ class FlowParser:
                 for handle in parse_res.input_handles:
                     if n.ref is None and handle.is_method_self:
                         # self of method def can be ignored for auto edge generation
-                        continue 
+                        continue
                     inp_node_handle_to_node[(n.id, handle.id)] = (n, handle)
                     node_id_to_inp_handles[n.id].append(handle)
                     # inline flow desc (fragment) don't support auto edge.
@@ -2112,7 +2112,7 @@ class FlowParser:
             be_node.parse_res = md_parse_res
         return
 
-    def _parse_user_edges(self, user_edges: list[ADVEdgeModel], flow_conn: FlowConnInternals, inline_flow_descs: dict[str, Optional[BackendNode]]):
+    def _parse_user_edges(self, user_edges: list[ADVEdgeModel], flow_conn: FlowConnInternals, inline_flow_descs: dict[str, BackendNode | None]):
         inlineflow_out_handles: list[tuple[str, BackendHandle]] = []
         valid_edges: list[ADVEdgeModel] = []
 
@@ -2158,10 +2158,10 @@ class FlowParser:
                     if target_node.get_out_indicator_alias() == "":
                         target_handle.handle.name = source_handle.handle.name
                     target_handle.handle.symbol_name = source_handle.handle.symbol_name
-                    target_handle.handle.out_var_name = source_handle.handle.name 
+                    target_handle.handle.out_var_name = source_handle.handle.name
                     source_handle = source_handle.copy()
                     # tell code generator the original var name to access it in current scope.
-                    source_handle.handle.out_var_name = source_handle.handle.name 
+                    source_handle.handle.out_var_name = source_handle.handle.name
                     if target_node.get_out_indicator_alias() != "":
                         source_handle.handle.name = target_node.name
                     inlineflow_out_handles.append((edge.source, source_handle))
@@ -2172,8 +2172,8 @@ class FlowParser:
                                    "and will be removed.")
         return valid_edges, inlineflow_out_handles
 
-    def _parse_inlineflow(self, inlineflow_descs: dict[str, InlineFlowDesc], root_symbol_scope: dict[str, BackendHandle], 
-            inlineflow_out_handles: list[tuple[str, BackendHandle]], 
+    def _parse_inlineflow(self, inlineflow_descs: dict[str, InlineFlowDesc], root_symbol_scope: dict[str, BackendHandle],
+            inlineflow_out_handles: list[tuple[str, BackendHandle]],
             flow_conn: FlowConnInternals, nodes_dict: dict[str, ADVNodeModel]):
         sorted_subflow_descs: dict[str, list[BackendNode]] = {k: [] for k in inlineflow_descs.keys()}
         subflow_node_ids: set[str] = set()
@@ -2187,7 +2187,7 @@ class FlowParser:
                 out_handles = flow_conn.node_id_to_out_handles[node.id]
                 is_root_node = False
                 if not out_handles:
-                    is_root_node = True 
+                    is_root_node = True
                 else:
                     has_output_edges = False
                     for handle in out_handles:
@@ -2232,7 +2232,7 @@ class FlowParser:
                         # input handle connects to outside node
                         handle = handle.copy(prefix=ADVHandlePrefix.Input)
                         handle.handle.flags |= int(ADVHandleFlags.IS_INPUT)
-                        handle.handle.source_info = None 
+                        handle.handle.source_info = None
                         subf_input_handles.append(handle)
                         break
             for source_node_id, source_handle in out_handles_per_flow[flow_name]:
@@ -2270,7 +2270,7 @@ class FlowParser:
                 v.parse_res = parse_res
         return inlineflow_res
 
-    def _parse_flow_recursive(self, flow_node: Optional[ADVNodeModel], flow_id: str, flow: ADVFlowModel, mgr: ADVProjectBackendManager, visited: set[str]):
+    def _parse_flow_recursive(self, flow_node: ADVNodeModel | None, flow_id: str, flow: ADVFlowModel, mgr: ADVProjectBackendManager, visited: set[str]):
         if self._flow_parse_result is not None:
             return self._flow_parse_result
         if flow_id in visited:
@@ -2280,7 +2280,7 @@ class FlowParser:
         has_subflow = False
         for node in child_nodes:
             if (node.nType == ADVNodeType.FRAGMENT or node.nType == ADVNodeType.CLASS) and node.flow is not None:
-                has_subflow = True 
+                has_subflow = True
                 break
         if flow_node is not None and has_subflow:
             assert flow_node.nType != ADVNodeType.CLASS, "class node can't have subflow or subclass."
@@ -2290,7 +2290,7 @@ class FlowParser:
         be_nodes_map, base_inherited_be_node, cls_node_map = self._preprocess_nodes(flow_node, flow_id, child_nodes, has_subflow, mgr, visited)
         inline_flow_descs = self._parse_inline_flow_descs(flow_node, be_nodes_map[ADVNodeType.FRAGMENT])
         # store ref nodes and subflow nodes
-        nodes_canbe_ref = (be_nodes_map[ADVNodeType.GLOBAL_SCRIPT] + be_nodes_map[ADVNodeType.SYMBOLS] + 
+        nodes_canbe_ref = (be_nodes_map[ADVNodeType.GLOBAL_SCRIPT] + be_nodes_map[ADVNodeType.SYMBOLS] +
             be_nodes_map[ADVNodeType.FRAGMENT] + be_nodes_map[ADVNodeType.CLASS])
         ext_be_nodes: list[BackendNode] = []
         for be_node in nodes_canbe_ref:
@@ -2303,7 +2303,7 @@ class FlowParser:
         root_symbol_scope: dict[str, BackendHandle] = {s.handle.symbol_name: s for s in symbols}
         # 3. parse fragments, auto-generated edges will also be handled.
         inlineflow_descs, isolated_be_nodes = self._parse_fragments_or_classes(
-            be_nodes_map[ADVNodeType.FRAGMENT] + be_nodes_map[ADVNodeType.CLASS], 
+            be_nodes_map[ADVNodeType.FRAGMENT] + be_nodes_map[ADVNodeType.CLASS],
             root_symbol_scope, global_scope, flow_node, inline_flow_descs)
         # now all nodes with output handle are parsed. we can build node-handle map.
         self._parse_out_indicators(be_nodes_map[ADVNodeType.OUT_INDICATOR])
@@ -2312,22 +2312,22 @@ class FlowParser:
         edges = list(filter(lambda e: not e.isAutoEdge, edges))
         flow_conn = self._build_flow_connection(be_nodes_map)
         valid_edges, inlineflow_out_handles = self._parse_user_edges(edges, flow_conn, inline_flow_descs)
-        inlineflow_res = self._parse_inlineflow(inlineflow_descs, root_symbol_scope, 
+        inlineflow_res = self._parse_inlineflow(inlineflow_descs, root_symbol_scope,
             inlineflow_out_handles, flow_conn, flow.nodes)
         all_input_handles: list[BackendHandle] = []
         all_output_handles: list[BackendHandle] = []
         can_flow_node_be_ref = False
-        auto_field_be_node: Optional[BackendNode] = None
+        auto_field_be_node: BackendNode | None = None
         if flow_node_is_class:
             # TODO currently user must defined a init function for class node.
-            assert flow_node is not None 
+            assert flow_node is not None
             out_type = "single"
             out_type_anno = flow_node.name # TODO better name here.
             if flow_node is not None:
-                init_fn_node_res: Optional[BackendNode] = None
+                init_fn_node_res: BackendNode | None = None
                 for be_node in be_nodes_map[ADVNodeType.FRAGMENT]:
                     if be_node.node_def.is_init_fn():
-                        init_fn_node_res = be_node 
+                        init_fn_node_res = be_node
                     if be_node.node_def.is_auto_field_fn():
                         auto_field_be_node = be_node
                 if init_fn_node_res is not None:
@@ -2343,7 +2343,7 @@ class FlowParser:
                     all_output_handles = [
                         FragmentParseResult.create_self_handle(camel_to_snake(flow_node.name), auto_field_be_node.node.id, is_input=False)
                     ]
-                    can_flow_node_be_ref = True 
+                    can_flow_node_be_ref = True
         else:
             out_type = "dict"
             out_type_anno = "dict[str, Any]"
@@ -2390,7 +2390,7 @@ class FlowParser:
         flow_parse_res.loc = code_spec
         return flow_parse_res
 
-    def _post_order_access_nodes(self, accessor: Callable[[ADVNodeModel], None], node: ADVNodeModel, 
+    def _post_order_access_nodes(self, accessor: Callable[[ADVNodeModel], None], node: ADVNodeModel,
             visited: set[str], node_id_to_inp_handles: dict[str, list[BackendHandle]],
             node_id_to_node: dict[str, ADVNodeModel]) -> None:
         if node.id in visited:

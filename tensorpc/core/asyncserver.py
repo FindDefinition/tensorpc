@@ -102,7 +102,7 @@ class AsyncRemoteObjectService(remote_object_pb2_grpc.RemoteObjectServicer):
                 yield res
         except:
             traceback.print_exc()
-            raise 
+            raise
 
     async def RemoteStreamCall(self, request_iterator, context):
         async for res in self.server_core.remote_stream_call_async(
@@ -114,7 +114,7 @@ class AsyncRemoteObjectService(remote_object_pb2_grpc.RemoteObjectServicer):
             return await self.server_core.client_stream_async(request_iterator)
         except:
             traceback.print_exc()
-            raise 
+            raise
 
     async def BiStreamRemoteCall(self, request_iterator, context):
         try:
@@ -179,8 +179,8 @@ async def serve_service(
         process_id=-1,
         ssl_key_path: str = "",
         ssl_crt_path: str = "",
-        grpc_options: Optional[List[Tuple[str, Union[str, int]]]] = None,
-        start_thread_ev: Optional[threading.Event] = None,
+        grpc_options: list[tuple[str, str | int]] | None = None,
+        start_thread_ev: threading.Event | None = None,
         max_port_retry: int = TENSORPC_PORT_MAX_TRY):
     assert isinstance(service, AsyncRemoteObjectService)
     if is_local and process_id >= 0:
@@ -314,7 +314,7 @@ async def serve_async(sc: ProtobufServiceCore,
                       process_id=-1,
                       ssl_key_path: str = "",
                       ssl_crt_path: str = "",
-                      start_thread_ev: Optional[threading.Event] = None,
+                      start_thread_ev: threading.Event | None = None,
                       max_port_retry: int = TENSORPC_PORT_MAX_TRY):
     server_core = sc
     with server_core.enter_global_context():
@@ -341,7 +341,7 @@ def serve(service_def: ServiceDef,
           ssl_crt_path: str = "",
           create_loop: bool = False,
           max_port_retry: int = TENSORPC_PORT_MAX_TRY,
-          dist_meta: Optional[ServerDistributedMeta] = None):
+          dist_meta: ServerDistributedMeta | None = None):
     url = '[::]:{}'.format(port)
     smeta = ServerMeta(port=port, http_port=-1)
     server_core = ProtobufServiceCore(url, service_def, False, smeta, dist_meta)
@@ -359,9 +359,9 @@ def serve_service_core(service_core: ProtobufServiceCore,
           ssl_key_path: str = "",
           ssl_crt_path: str = "",
           create_loop: bool = False,
-          start_thread_ev: Optional[threading.Event] = None,
+          start_thread_ev: threading.Event | None = None,
           max_port_retry: int = TENSORPC_PORT_MAX_TRY,
-          dist_meta: Optional[ServerDistributedMeta] = None):
+          dist_meta: ServerDistributedMeta | None = None):
     # url = '[::]:{}'.format(port)
     # smeta = ServerMeta(port=port, http_port=-1)
     # server_core = ProtobufServiceCore(url, service_def, False, smeta)
@@ -408,7 +408,7 @@ def serve_with_http(service_def: ServiceDef,
                     ssl_key_path: str = "",
                     ssl_crt_path: str = "",
                     max_port_retry: int = TENSORPC_PORT_MAX_TRY,
-                    dist_meta: Optional[ServerDistributedMeta] = None):
+                    dist_meta: ServerDistributedMeta | None = None):
     url = '[::]:{}'.format(port)
     smeta = ServerMeta(port=port, http_port=http_port)
     server_core = ProtobufServiceCore(url, service_def, False, smeta, dist_meta)
@@ -436,6 +436,6 @@ def serve_with_http(service_def: ServiceDef,
     finally:
         if _cleanup_coroutines:
             loop.run_until_complete(*_cleanup_coroutines)
-        server_core._loop = None 
+        server_core._loop = None
         if dist_meta is not None:
             dist_meta.cleanup()

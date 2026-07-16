@@ -11,10 +11,10 @@ class RTTraceStorageService:
     def store_trace(self, key: str, storage: ChromeTraceStorage):
         self._storage_dict[key] = storage
 
-    def get_trace_result(self, key: str) -> Optional[bytes]:
+    def get_trace_result(self, key: str) -> bytes | None:
         storage = self._storage_dict.get(key)
         if storage is None:
-            return None 
+            return None
         # compress trace result
         res = json_dump_to_bytes(storage.get_trace_result())
         gzip_res = gzip.compress(res)

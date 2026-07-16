@@ -22,17 +22,17 @@ class SingleADVMarker:
     marker_node: ast.Call
     kwargs: dict[str, Any]
     node_between: list[ast.stmt] = dataclasses_plain.field(default_factory=list)
-    parent: Optional["BlockedADVMarker"] = None
+    parent: "BlockedADVMarker | None" = None
 
 @dataclasses_plain.dataclass
 class BlockedADVMarker:
-    block_node: Union[ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef]
+    block_node: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
     marker_name: str
     kwargs: dict[str, Any]
     marker_node: ast.Call
     lineno: int
     child_marker_range: tuple[int, int] = (-1, -1)
-    parent: Optional["BlockedADVMarker"] = None
+    parent: "BlockedADVMarker | None" = None
 
 
 @dataclasses_plain.dataclass
@@ -42,10 +42,10 @@ class GlobalScriptCodeDesc:
 
 @dataclasses_plain.dataclass
 class RefImportDesc:
-    module: str 
+    module: str
     level: int
     name: str
-    asname: Optional[str]
+    asname: str | None
 
 @dataclasses_plain.dataclass
 class RefNodeDesc:
@@ -136,7 +136,7 @@ class ADVProjectParser:
         class_node_descs: list[ClassNodeDesc] = []
         class_def_descs: list[ClassDefDesc] = []
         markdown_descs: list[MarkdownDesc] = []
-        # import rich 
+        # import rich
         # rich.print(markers)
         while marker_idx < len(markers):
             marker = markers[marker_idx]
@@ -169,13 +169,13 @@ class ADVProjectParser:
                                 asname=alias.asname,
                             )
                             ref_import_descs.append(ref_desc)
-                    end_found = False 
+                    end_found = False
                     marker_idx += 1
                     while marker_idx < len(markers):
                         next_marker = markers[marker_idx]
                         if isinstance(next_marker, SingleADVMarker):
                             if next_marker.marker_name == adv_markers.mark_ref_node_dep_end.__name__:
-                                end_found = True 
+                                end_found = True
                                 marker_idx += 1
                                 break
                             else:
@@ -196,11 +196,11 @@ class ADVProjectParser:
                 elif marker.marker_name == adv_markers.mark_symbol_dep.__name__:
                     # we don't care mark_symbol_dep here.
                     marker_idx += 1
-                    continue 
+                    continue
                 elif marker.marker_name == adv_markers.mark_symbol_dep_end.__name__:
                     # we don't care mark_symbol_dep here.
                     marker_idx += 1
-                    continue 
+                    continue
                 elif marker.marker_name == adv_markers.mark_user_edge.__name__:
                     user_edge_nodes.append(marker)
                     marker_idx += 1
@@ -213,7 +213,7 @@ class ADVProjectParser:
                 if marker.marker_name == adv_markers.mark_symbol_group.__name__:
                     lineno = marker.marker_node.lineno
                     end_lineno = marker.block_node.end_lineno
-                    assert end_lineno is not None 
+                    assert end_lineno is not None
                     code_lines = lines[lineno: end_lineno + 1]
                     symbol_group_descs.append(SymbolGroupDesc(
                         name=marker.block_node.name,
@@ -221,17 +221,17 @@ class ADVProjectParser:
                         code_lines=code_lines,
                     ))
                 elif marker.marker_name == adv_markers.mark_class_def.__name__:
-                    class_def_descs.append(ClassDefDesc(marker)) 
+                    class_def_descs.append(ClassDefDesc(marker))
 
-                elif (marker.marker_name == adv_markers.mark_fragment_def.__name__ 
+                elif (marker.marker_name == adv_markers.mark_fragment_def.__name__
                         or marker.marker_name == adv_markers.mark_inlineflow.__name__
                         or marker.marker_name == adv_markers.mark_inlineflow_with_desc.__name__):
                     assert isinstance(marker.block_node, (ast.FunctionDef, ast.AsyncFunctionDef))
                     return_anno = marker.block_node.returns
-                    assert return_anno is not None 
+                    assert return_anno is not None
                     start_lineno = return_anno.lineno
                     end_lineno = marker.block_node.end_lineno
-                    assert end_lineno is not None 
+                    assert end_lineno is not None
                     code_lines = lines[start_lineno: end_lineno + 1]
                     if marker.marker_name == adv_markers.mark_fragment_def.__name__:
                         fragment_def_desc = FragmentDefDesc(
@@ -274,13 +274,13 @@ class ADVProjectParser:
             if isinstance(node.func, ast.Attribute):
                 if isinstance(node.func.value, ast.Name) and node.func.value.id == "ADV":
                     if node.func.attr in adv_markers.MARKERS_REGISTRY:
-                        return True 
+                        return True
         return False
 
-    def _parse_markers(self, body: list[ast.stmt], parent: Optional[BlockedADVMarker] = None) -> list[Union[SingleADVMarker, BlockedADVMarker]]:
-        res: list[Union[SingleADVMarker, BlockedADVMarker]] = []
+    def _parse_markers(self, body: list[ast.stmt], parent: BlockedADVMarker | None = None) -> list[SingleADVMarker | BlockedADVMarker]:
+        res: list[SingleADVMarker | BlockedADVMarker] = []
         ast_stmt_between_single_markers: list[ast.stmt] = []
-        prev_single_marker: Optional[SingleADVMarker] = None
+        prev_single_marker: SingleADVMarker | None = None
         for node in body:
             if isinstance(node, ast.Expr) and self._is_adv_single_mark_call(node.value):
                 node = node.value
@@ -294,7 +294,7 @@ class ADVProjectParser:
                 prev_single_marker = single_marker
                 res.append(single_marker)
             elif isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-                decorators = node.decorator_list 
+                decorators = node.decorator_list
                 if len(decorators) > 0:
                     may_adv_decorator = decorators[0]
                     if self._is_adv_single_mark_call(may_adv_decorator):
@@ -305,14 +305,14 @@ class ADVProjectParser:
                             lineno = decorators[1].lineno
                         marker_kwargs = self._parse_marker_kwargs(may_adv_decorator)
                         block_marker = BlockedADVMarker(
-                            block_node=node, 
-                            marker_node=may_adv_decorator, 
+                            block_node=node,
+                            marker_node=may_adv_decorator,
                             marker_name=marker_name,
                             kwargs=marker_kwargs,
                             lineno=lineno,
                             parent=parent,
                         )
-                        child_markers: list[Union[SingleADVMarker, BlockedADVMarker]] = []
+                        child_markers: list[SingleADVMarker | BlockedADVMarker] = []
                         if isinstance(node, ast.ClassDef):
                             child_markers = self._parse_markers(node.body, parent=block_marker)
                             block_marker.child_marker_range = (len(res), len(res) + len(child_markers))
@@ -321,29 +321,29 @@ class ADVProjectParser:
                 ast_stmt_between_single_markers.append(node)
             else:
                 ast_stmt_between_single_markers.append(node)
-                
+
         return res
 
     def _parse_marker_kwargs(self, marker_node: ast.Call) -> dict[str, Any]:
         kwargs = marker_node.keywords
         res: dict[str, Any] = {}
         for kw in kwargs:
-            assert kw.arg is not None 
+            assert kw.arg is not None
             key = kw.arg
             value = ast_constant_expr_to_value(kw.value)
             res[key] = value
-        return res  
+        return res
 
-    def _parse_desc_to_flow_model(self, path_with_node_name: list[str], fspath: Path, visited: set[Path], 
+    def _parse_desc_to_flow_model(self, path_with_node_name: list[str], fspath: Path, visited: set[Path],
             parsed_flows: dict[Path, ADVFlowModel],
-            ext_flow_nodes: Optional[dict[Path, tuple[Optional[ADVNodeModel], ADVFlowModel]]] = None,
-            is_class_flow: bool = False) -> tuple[ADVFlowModel, Optional[ADVNodeRefInfo]]:
+            ext_flow_nodes: dict[Path, tuple[ADVNodeModel | None, ADVFlowModel]] | None = None,
+            is_class_flow: bool = False) -> tuple[ADVFlowModel, ADVNodeRefInfo | None]:
         if fspath in visited:
             raise ValueError(f"Cyclic flow import detected for flow at path {fspath}.")
         if ext_flow_nodes is not None and fspath in ext_flow_nodes:
             res_flow_node = ext_flow_nodes[fspath][0]
             res_flow = ext_flow_nodes[fspath][1]
-            assert res_flow is not None 
+            assert res_flow is not None
             if res_flow_node is None:
                 return res_flow, None
             else:
@@ -351,7 +351,7 @@ class ADVProjectParser:
         visited.add(fspath)
         code = self._path_code_accessor(path_with_node_name, fspath)
         flow_desc = self._parse_flow_code_to_desc(code)
-        main_cls_def: Optional[ClassDefDesc] = None
+        main_cls_def: ClassDefDesc | None = None
         if is_class_flow:
             node_name = path_with_node_name[-1]
             cls_defs = flow_desc.class_def_descs
@@ -368,14 +368,14 @@ class ADVProjectParser:
             node_id = desc.marker.kwargs["node_id"]
             ref_node_id = desc.marker.kwargs.get("ref_node_id", None)
             ref_import_path = desc.marker.kwargs.get("ref_import_path", None)
-            ref: Optional[ADVNodeRefInfo] = None
+            ref: ADVNodeRefInfo | None = None
             if ref_node_id is not None:
                 if ref_import_path is None:
                     raise ValueError("ref_import_path must be provided when ref_node_id is provided.")
                 ref = ADVNodeRefInfo(ref_node_id, ref_import_path)
             # TODO parse flow node from import path?
             adv_node = ADVNodeModel(
-                id=node_id, 
+                id=node_id,
                 position=XYPosition(x=position[0], y=position[1]),
                 nType=ADVNodeType.GLOBAL_SCRIPT.value,
                 name=desc.marker.kwargs["name"],
@@ -388,7 +388,7 @@ class ADVProjectParser:
             position = desc.marker.kwargs["position"]
             alias = desc.marker.kwargs.get("alias", "")
             adv_node = ADVNodeModel(
-                id=node_id, 
+                id=node_id,
                 position=XYPosition(x=position[0], y=position[1]),
                 nType=ADVNodeType.OUT_INDICATOR.value,
                 name=alias,
@@ -401,7 +401,7 @@ class ADVProjectParser:
             code = "\n".join([line[indent_num:] for line in desc.code_lines])
 
             adv_node = ADVNodeModel(
-                id=node_id, 
+                id=node_id,
                 position=XYPosition(x=position[0], y=position[1]),
                 nType=ADVNodeType.SYMBOLS.value,
                 name=desc.name,
@@ -447,7 +447,7 @@ class ADVProjectParser:
         for desc in flow_desc.fragment_def_descs:
             node_id = desc.marker.kwargs["node_id"]
             position = desc.marker.kwargs["position"]
-            
+
             alias_map = desc.marker.kwargs.get("alias_map", "")
             inlineflow_name = desc.marker.kwargs.get("inlineflow_name", None)
             flags = desc.marker.kwargs.get("flags", 0)
@@ -457,7 +457,7 @@ class ADVProjectParser:
                 indent_num = 8
             code = "\n".join([line[indent_num:] for line in desc.code_lines])
             adv_node = ADVNodeModel(
-                id=node_id, 
+                id=node_id,
                 position=XYPosition(x=position[0], y=position[1]),
                 nType=ADVNodeType.FRAGMENT.value,
                 name=desc.name,
@@ -475,7 +475,7 @@ class ADVProjectParser:
         import_name_to_desc: dict[str, RefImportDesc] = {}
         for import_desc in flow_desc.ref_import_descs:
             import_name_to_desc[import_desc.name if import_desc.asname is None else import_desc.asname] = import_desc
-        cls_inherit_ref: Optional[ADVNodeRefInfo] = None
+        cls_inherit_ref: ADVNodeRefInfo | None = None
         if is_class_flow and main_cls_def is not None:
             inherit_node_id = main_cls_def.marker.kwargs.get("inherit_node_id", None)
             if inherit_node_id is not None:
@@ -487,7 +487,7 @@ class ADVProjectParser:
                 import_desc = import_name_to_desc[import_name]
                 ref_import_path, _ = self._preprocess_import_desc(import_desc)
                 cls_inherit_ref = ADVNodeRefInfo(inherit_node_id, ref_import_path)
-        # handle ref nodes after fragment parse 
+        # handle ref nodes after fragment parse
         # to handle local ref.
         for desc in (flow_desc.subflow_descs + flow_desc.class_node_descs):
             name = desc.marker.kwargs["name"]
@@ -503,10 +503,10 @@ class ADVProjectParser:
             is_class_subflow = isinstance(desc, ClassNodeDesc)
             subflow, cls_inherit_ref_cur = self._parse_desc_to_flow_model(new_import_path, relative_path, visited, parsed_flows, ext_flow_nodes,
                 is_class_flow=is_class_subflow)
-            
+
             adv_node = ADVNodeModel(
                 flow=subflow,
-                id=node_id, 
+                id=node_id,
                 name=name,
                 position=XYPosition(x=position[0], y=position[1]),
                 nType=ADVNodeType.CLASS.value if is_class_subflow else ADVNodeType.FRAGMENT.value,
@@ -542,7 +542,7 @@ class ADVProjectParser:
             ref = ADVNodeRefInfo(ref_node_id, ref_import_path)
             # TODO parse flow node from import path?
             adv_node = ADVNodeModel(
-                id=node_id, 
+                id=node_id,
                 position=XYPosition(x=position[0], y=position[1]),
                 nType=ref_node_ntype,
                 ref=ref,
@@ -559,7 +559,7 @@ class ADVProjectParser:
                 flags = inline_flow_desc.marker.kwargs.get("flags", 0)
                 name = inline_flow_desc.name
                 adv_node = ADVNodeModel(
-                    id=node_id, 
+                    id=node_id,
                     position=XYPosition(x=position[0], y=position[1]),
                     nType=ADVNodeType.FRAGMENT.value,
                     name=name,
@@ -584,7 +584,7 @@ class ADVProjectParser:
                         # local ref.
                         ref = ADVNodeRefInfo(real_meta.ref_node_id, path_with_node_name)
                         adv_node = ADVNodeModel(
-                            id=real_meta.id, 
+                            id=real_meta.id,
                             position=XYPosition(x=real_meta.position[0], y=real_meta.position[1]),
                             nType=ADVNodeType.FRAGMENT.value,
                             ref=ref,
@@ -592,9 +592,9 @@ class ADVProjectParser:
                             alias_map=real_meta.alias_map,
                         )
                         ref_node_desc_dict[real_meta.id] = adv_node
-        
+
         node_id_to_node.update(ref_node_desc_dict)
-        # import rich 
+        # import rich
         # rich.print(node_id_to_node)
         # rich.print(edge_id_to_edge)
         flow_model = ADVFlowModel(
@@ -608,7 +608,7 @@ class ADVProjectParser:
         ref_import_path = import_desc.module.split(".")
         is_folder = False
         if ref_import_path[-1] == TENSORPC_ADV_FOLDER_FLOW_NAME:
-            is_folder = True  
+            is_folder = True
             ref_import_path = ref_import_path[:-1]
         is_flow_level_node = ref_import_path[-1] == import_desc.name
         if is_flow_level_node:
@@ -627,7 +627,7 @@ def parse_adv_project_root_flow(root_folder: Path) -> ADVFlowModel:
     root_flow, _ = proj_parser._parse_desc_to_flow_model(
         [], Path(f"{TENSORPC_ADV_FOLDER_FLOW_NAME}.py"), set(), {}
     )
-    return root_flow 
+    return root_flow
 
 def create_adv_model(path_to_key_prefix: dict[Path, tuple[str, str]]) -> ADVRoot:
     proj_dict: dict[str, ADVProject] = {}
@@ -647,7 +647,7 @@ def create_adv_model(path_to_key_prefix: dict[Path, tuple[str, str]]) -> ADVRoot
 
 def _main():
     test_folder = PACKAGE_ROOT / "apps" / "adv" / "managed"
-    root_flow = parse_adv_project_root_flow(test_folder) 
+    root_flow = parse_adv_project_root_flow(test_folder)
 
 
 if __name__ == "__main__":

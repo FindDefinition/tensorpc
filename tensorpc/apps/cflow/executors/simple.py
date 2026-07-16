@@ -32,7 +32,7 @@ from typing_extensions import override
 
 async def run_node_with_robj(
         robj: AsyncRemoteManager, node: ComputeNodeModel,
-        inputs: dict[str, DataHandle]) -> Optional[dict[str, DataHandle]]:
+        inputs: dict[str, DataHandle]) -> dict[str, DataHandle] | None:
     run_ctx = get_compute_flow_node_context()
     assert run_ctx is not None
     state = run_ctx.state
@@ -46,7 +46,7 @@ async def run_node_with_robj(
         RemoteExecutorServiceKeys.RUN_NODE.value, node_no_runtime,
         node_impl_code, state_dict, state_draft_ast, inputs)
     if res is None:
-        return None 
+        return None
     assert isinstance(res, dict)
     for k, handle in res.items():
         assert isinstance(handle, DataHandle)
@@ -60,12 +60,12 @@ class FixedNodeExecutor(NodeExecutorBase):
 
     def __init__(self, robj: AsyncRemoteManager):
         self.robj = robj
-        self._desp: Optional[ExecutorRemoteDesc] = None
+        self._desp: ExecutorRemoteDesc | None = None
 
     @override
     async def run_node(
             self, node: ComputeNodeModel,
-            inputs: dict[str, DataHandle]) -> Optional[dict[str, DataHandle]]:
+            inputs: dict[str, DataHandle]) -> dict[str, DataHandle] | None:
         if self._desp is None:
             self._desp = await self.robj.remote_call(
                 RemoteExecutorServiceKeys.GET_DESP.value)
@@ -90,7 +90,7 @@ class _SSHManagedRemoteObject:
         self._terminal: AsyncSSHTerminal = terminal
         self._relay_terminal = relay_terminal
 
-        self._state: Optional[_SSHManagedRemoteObjectState] = None
+        self._state: _SSHManagedRemoteObjectState | None = None
 
         self._wait_timeout = 20
 
@@ -122,7 +122,7 @@ class _SSHManagedRemoteObject:
         await self._terminal.disconnect()
         await self._relay_terminal.disconnect()
 
-    async def _exec_rpc_waiter(self, shutdown_ev: asyncio.Event, term: AsyncSSHTerminal, relay_term: AsyncSSHTerminal, cmd: str, relay_cmd: str, relay_end_callback: Optional[Callable[[], Awaitable[None]]] = None):
+    async def _exec_rpc_waiter(self, shutdown_ev: asyncio.Event, term: AsyncSSHTerminal, relay_term: AsyncSSHTerminal, cmd: str, relay_cmd: str, relay_end_callback: Callable[[], Awaitable[None]] | None = None):
         shutdown_task = asyncio.create_task(shutdown_ev.wait())
         term_cmd_task = asyncio.create_task(term.ssh_command_rpc(cmd))
         relay_cmd_task = asyncio.create_task(relay_term.ssh_command_rpc(relay_cmd))
@@ -147,7 +147,7 @@ class _SSHManagedRemoteObject:
             if relay_cmd_task in done:
                 if relay_cmd_task.exception() is not None:
                     traceback.print_exception(relay_cmd_task.exception())
-            break 
+            break
         if relay_end_callback is not None:
             await relay_end_callback()
         await self.close_rpc_tasks()
@@ -176,7 +176,7 @@ class _SSHManagedRemoteObject:
         return cfg_encoded
 
     async def _setup_ssh_terminal_port(self, ssh_desc: SSHConnDesc, term: AsyncSSHTerminal):
-        assert self._state is None 
+        assert self._state is None
         # other cluster-based executors can override this method to request resource first.
         port = -1
         for j in range(3):
@@ -217,7 +217,7 @@ class _SSHManagedRemoteObject:
 
     @contextlib.asynccontextmanager
     async def _run_relay_with_ssh_directly(self, ssh_desc: SSHConnDesc,
-            init_cmds: Optional[list[str]] = None):
+            init_cmds: list[str] | None = None):
         assert self._state is None
         assert not self._relay_terminal.is_connected()
         assert not self._terminal.is_connected()
@@ -255,9 +255,9 @@ class _SSHManagedRemoteObject:
     async def get_or_create_remote_object_and_desp(
             self,
             ssh_desc: SSHConnDesc,
-            init_cmds: Optional[list[str]] = None,
-            relay_start_callback: Optional[Callable[[AsyncRemoteManager], Awaitable[None]]] = None,
-            relay_end_callback: Optional[Callable[[], Awaitable[None]]] = None):
+            init_cmds: list[str] | None = None,
+            relay_start_callback: Callable[[AsyncRemoteManager], Awaitable[None]] | None = None,
+            relay_end_callback: Callable[[], Awaitable[None]] | None = None):
         if init_cmds is None and ssh_desc.init_cmd != "":
             init_cmds = [ssh_desc.init_cmd]
         if self._state is None:
@@ -308,7 +308,7 @@ class SSHCreationNodeExecutor(NodeExecutorBase):
                  id: str,
                  resource: ResourceDesc,
                  ssh_desc: SSHConnDesc,
-                 init_cmds: Optional[list[str]] = None,
+                 init_cmds: list[str] | None = None,
                  enable_ssh_stdin: bool = False):
         """
         Args:
@@ -339,7 +339,7 @@ class SSHCreationNodeExecutor(NodeExecutorBase):
                                                        resource)
         self._init_cmds = init_cmds
         self._debug_panel_box = mui.HBox([])
-        self._debug_panel: Optional[MasterDebugPanel] = None
+        self._debug_panel: MasterDebugPanel | None = None
         self._debug_panel_box.event_after_mount.on(self._exec_layout_mount)
         # self._debug_panel_box.event_before_mount.on(self._exec_layout_unmount)
 
@@ -389,7 +389,7 @@ class SSHCreationNodeExecutor(NodeExecutorBase):
         await self._serv_rpc_state.close()
         return None
 
-    def get_bottom_layout(self) -> Optional[mui.FlexBox]:
+    def get_bottom_layout(self) -> mui.FlexBox | None:
         return self._ui_container_box
 
     async def _relay_service_start(self, robj: AsyncRemoteManager):
@@ -409,7 +409,7 @@ class SSHCreationNodeExecutor(NodeExecutorBase):
     @override
     async def run_node(
             self, node: ComputeNodeModel,
-            inputs: dict[str, DataHandle]) -> Optional[dict[str, DataHandle]]:
+            inputs: dict[str, DataHandle]) -> dict[str, DataHandle] | None:
         robj, _, desc = await self._serv_rpc_state.get_or_create_remote_object_and_desp(
             self._ssh_desc, self._init_cmds, self._relay_service_start,
             self._relay_service_end)
@@ -429,13 +429,13 @@ class SSHCreationNodeExecutor(NodeExecutorBase):
                 node_impl_code)
 
 
-    def is_local(self) -> bool: 
+    def is_local(self) -> bool:
         return False
 
 class SSHTempExecutorBase(SSHCreationNodeExecutor):
     def __init__(self,
                  id: str,
-                 init_cmds: Optional[list[str]] = None):
+                 init_cmds: list[str] | None = None):
         super().__init__(id, ResourceDesc(), SSHConnDesc("", "", ""),
                          init_cmds=init_cmds, enable_ssh_stdin=True)
 
@@ -446,7 +446,7 @@ class SSHTempExecutorBase(SSHCreationNodeExecutor):
     @override
     async def run_node(
             self, node: ComputeNodeModel,
-            inputs: dict[str, DataHandle]) -> Optional[dict[str, DataHandle]]:
+            inputs: dict[str, DataHandle]) -> dict[str, DataHandle] | None:
         run_ctx = get_compute_flow_node_context()
         assert run_ctx is not None
         state = run_ctx.state
@@ -462,7 +462,7 @@ class SSHTempExecutorBase(SSHCreationNodeExecutor):
         try:
             await relay_task
         except SSHCloseError:
-            pass 
+            pass
         return None
 
     # async def close(self):

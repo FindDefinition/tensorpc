@@ -11,5 +11,5 @@ class Debugger:
         self._proc_name = proc_name
         self._port = port
 
-    def breakpoint(self, name: Optional[str] = None, timeout: Optional[float] = None):
+    def breakpoint(self, name: str | None = None, timeout: float | None = None):
         return bkpt.breakpoint(name, timeout, self._port, self._proc_name)

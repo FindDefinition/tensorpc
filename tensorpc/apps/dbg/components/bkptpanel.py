@@ -203,7 +203,7 @@ class BreakpointDebugPanel(mui.FlexBox):
         self.header.bind_fields(value=D.not_null(D.literal_val("%s(%s)") % (draft.bkpt.selected_frame_item["qualname"], draft.bkpt.selected_frame_item["lineno"]), ""))
         self._all_frame_select.bind_fields(options=D.not_null(draft.bkpt.frame_select_items, []))
         self._all_frame_select.bind_draft_change(draft.bkpt.selected_frame_item)
-        self.dm.install_draft_change_handler(draft.bkpt.selected_frame_item, 
+        self.dm.install_draft_change_handler(draft.bkpt.selected_frame_item,
             self._handle_selected_frame_change, installed_comp=self.header_actions, user_eval_vars={
                 "frame": draft.bkpt.frame
             })
@@ -217,16 +217,14 @@ class BreakpointDebugPanel(mui.FlexBox):
             self.dm,
         ])
         self.prop(flexDirection="column")
-        self._cur_leave_bkpt_cb: Optional[Callable[[Optional[TracerConfig]],
-                                                   Coroutine[None, None,
-                                                             Any]]] = None
+        self._cur_leave_bkpt_cb: Callable[[TracerConfig | None], Coroutine[None, None, Any]] | None = None
 
-        self._cur_frame_meta: Optional[DebugFrameInfo] = None
+        self._cur_frame_meta: DebugFrameInfo | None = None
         self._cur_frame_state: DebugFrameState = DebugFrameState(None)
 
-        self._bkgd_debug_tool_cfg: Optional[BackgroundDebugToolsConfig] = None
-    
-        self._cur_frame_script: Optional[ScriptManagerV2] = None
+        self._bkgd_debug_tool_cfg: BackgroundDebugToolsConfig | None = None
+
+        self._cur_frame_script: ScriptManagerV2 | None = None
 
         self._is_remote_mounted = False
 
@@ -235,7 +233,7 @@ class BreakpointDebugPanel(mui.FlexBox):
         appctx.use_app_special_event_handler(self, AppSpecialEventType.RemoteCompMount, self._frame_script_remote_comp_mount)
         appctx.use_app_special_event_handler(self, AppSpecialEventType.RemoteCompUnmount, self._frame_script_remote_comp_unmount)
 
-    
+
     async def _frame_script_remote_comp_unmount(self, ev):
         self._is_remote_mounted = False
         await self.frame_script_container.set_new_layout([])
@@ -251,7 +249,7 @@ class BreakpointDebugPanel(mui.FlexBox):
                     code))
 
     def _get_frame_script_from_frame(self, frame: FrameType, offset: int):
-        cur_frame: Optional[FrameType] = frame
+        cur_frame: FrameType | None = frame
         count = offset
         while count > 0:
             assert cur_frame is not None
@@ -291,7 +289,7 @@ class BreakpointDebugPanel(mui.FlexBox):
         self._is_remote_mounted = True
         if self.dm.model.bkpt is not None:
             frame = self.dm.model.bkpt.frame
-            assert frame is not None 
+            assert frame is not None
             selected = self.dm.model.bkpt.selected_frame_item
             offset = 0
             if selected is not None:
@@ -301,11 +299,11 @@ class BreakpointDebugPanel(mui.FlexBox):
             ])
 
     async def _handle_selected_frame_change(self, ev: DraftChangeEvent):
-        assert ev.user_eval_vars is not None 
+        assert ev.user_eval_vars is not None
         if ev.new_value is not None and ev.user_eval_vars["frame"] is not None:
             frame = ev.user_eval_vars["frame"]
-            option = ev.new_value 
-            cur_frame: Optional[FrameType] = frame
+            option = ev.new_value
+            cur_frame: FrameType | None = frame
             count = option["offset"]
             while count > 0:
                 assert cur_frame is not None
@@ -321,7 +319,7 @@ class BreakpointDebugPanel(mui.FlexBox):
                     self._get_frame_script_from_frame(cur_frame, 0),
                 ])
         else:
-            # await self._frame_obj_preview.clear() 
+            # await self._frame_obj_preview.clear()
             await self._frame_obj_preview.clear_frame_variable()
             await self._frame_obj_preview.clear_preview_layouts()
             await self.tree_viewer.tree.set_root_object_dict({})
@@ -334,7 +332,7 @@ class BreakpointDebugPanel(mui.FlexBox):
                 path_lineno = f"{info['path']}:{info['lineno']}"
                 await appctx.copy_text_to_clipboard(path_lineno)
 
-    async def _skip_further_bkpt(self, skip: Optional[bool] = None):
+    async def _skip_further_bkpt(self, skip: bool | None = None):
         await self._continue_bkpt()
         if self._bkgd_debug_tool_cfg is not None:
             prev_skip = self._bkgd_debug_tool_cfg.skip_breakpoint
@@ -447,9 +445,8 @@ class BreakpointDebugPanel(mui.FlexBox):
             self,
             obj: Any,
             expr: str,
-            func_node: Optional[Union[ast.FunctionDef,
-                                      ast.AsyncFunctionDef]] = None,
-            cur_frame: Optional[FrameType] = None):
+            func_node: ast.FunctionDef | ast.AsyncFunctionDef | None = None,
+            cur_frame: FrameType | None = None):
         if expr.isidentifier() and func_node is not None:
             await self._frame_obj_preview.set_folding_code(
                 expr, func_node, cur_frame)

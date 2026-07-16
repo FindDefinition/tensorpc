@@ -6,7 +6,7 @@ from tensorpc.core import dataclass_dispatch as dataclasses
 import enum
 
 from tensorpc.core.distributed.comm.grpcimpl import AsyncGRPCCommConfig
-from tensorpc.utils import rich_logging 
+from tensorpc.utils import rich_logging
 from tensorpc.core.distributed.raft import LeaderQueryResultBase, PeerInfo, RaftConfig
 from tensorpc.dock.components import mui
 
@@ -29,18 +29,18 @@ class RuntimeCmdType(enum.IntEnum):
 
 @dataclasses.dataclass
 class ResourceInfo:
-    num_cpu: int 
+    num_cpu: int
     num_mem_gb: int
     num_gpu: int
-    gpu_type: Optional[str] = None
+    gpu_type: str | None = None
 
     def is_sufficient_for(self, other: "ResourceInfo") -> bool:
         if self.num_cpu < other.num_cpu:
-            return False 
+            return False
         if self.num_mem_gb < other.num_mem_gb:
-            return False 
+            return False
         if self.num_gpu < other.num_gpu:
-            return False 
+            return False
         # we don't compare gpu type for now.
         return True
 
@@ -49,9 +49,9 @@ class ResourceInfo:
 class WorkerInfo:
     peer_info: PeerInfo
     rank: int
-    resource: Optional[ResourceInfo] = None
+    resource: ResourceInfo | None = None
 
-    @property 
+    @property
     def uid(self) -> str:
         return self.peer_info.uid
 
@@ -63,12 +63,12 @@ class UserCmd:
     type: UserCmdType
     content: str = ""
     # for register/unregister worker cmd
-    worker_info: Optional[WorkerInfo] = None
+    worker_info: WorkerInfo | None = None
 
 @dataclasses.dataclass
 class UserCmdQueryResult:
-    cmd: Optional[UserCmd]
-    leader_id: Optional[str]
+    cmd: UserCmd | None
+    leader_id: str | None
 
 @dataclasses.dataclass
 class SSHWorkerConfig:
@@ -76,13 +76,13 @@ class SSHWorkerConfig:
     comm_cfg: AsyncGRPCCommConfig
     raft_cfg: RaftConfig
     # we will look for last user raft log to determine what should we do
-    # next.  
+    # next.
     leader_check_interval: float = 5
     worker_check_interval: float = 5
 
     worker_disconnect_timeout: int = 30
     worker_update_debounce: float = 0.5
-    log_to_stdout: bool = False 
+    log_to_stdout: bool = False
     env_fwd_re: str = ""
     workdir: str = ""
     enable_debug_panel: bool = True
@@ -138,8 +138,8 @@ class CMNodeManagerArgs:
 
 @dataclasses.dataclass
 class ClusterBaseInfo:
-    id: str 
-    name: str 
+    id: str
+    name: str
     provider: str
 
 class NodeFlags(enum.IntFlag):
@@ -149,24 +149,24 @@ class NodeFlags(enum.IntFlag):
 
 @dataclasses.dataclass
 class GroupNodeSpec:
-    peer_info: PeerInfo 
+    peer_info: PeerInfo
     flags: NodeFlags
-    resource: Optional[ResourceInfo] = None
+    resource: ResourceInfo | None = None
     # store url from provider in cluster panel.
     # cluster panel can use this to build a map
     # between node id in server and node id from provider.
-    url_from_provider: Optional[str] = None
+    url_from_provider: str | None = None
 
 @dataclasses.dataclass
 class TaskGroupInfo:
     id: str
-    cluster_id: str 
-    cluster_name: str 
+    cluster_id: str
+    cluster_name: str
 
     group_name: str
-    num_nodes: int 
-    num_cpu: int 
-    num_gpu: int 
+    num_nodes: int
+    num_cpu: int
+    num_gpu: int
 
     # plain shell based group, or compute flow managed group
     # type: str
@@ -210,15 +210,15 @@ class GroupSSHStatus(enum.IntEnum):
 @dataclasses.dataclass
 class WorkerSSHStatus:
     status: Literal["running", "idle", "error", "disconnected"]
-    last_ts: int 
-    exit_code: Optional[int] = None
+    last_ts: int
+    exit_code: int | None = None
     is_paused: bool = False
     last_ssh_out_ts: int = -1
 
 @dataclasses.dataclass
 class WorkerSelectItem:
     id: str
-    label: str 
+    label: str
     # disconnected, error, running, idle
     ssh_status: str
     url: str
@@ -230,11 +230,11 @@ class WorkerUISSHState:
     ssh_status: WorkerSSHStatus
     world_size: int
     num_connected: int
-    cur_worker: Optional[WorkerSelectItem] = None
+    cur_worker: WorkerSelectItem | None = None
     can_workers_run_cmd: bool = False
     workers: list[WorkerSelectItem] = dataclasses.field(default_factory=list)
-    cur_leader_id: Optional[str] = None
-    cur_leader_url: Optional[str] = None
+    cur_leader_id: str | None = None
+    cur_leader_url: str | None = None
 
     group_ssh_status: int = int(GroupSSHStatus.HAS_DISCONNECTED)
 
@@ -265,12 +265,12 @@ class WorkerUISSHState:
         is_stop_btn_disabled = False
         if self.can_workers_run_cmd:
             start_or_cancel_btn_icon = mui.IconType.PlayArrow
-            is_stop_btn_disabled = True 
+            is_stop_btn_disabled = True
         terminal_is_local = True
         cur_worker = self.cur_worker
         if cur_worker is not None:
             if cur_worker.id != self.id:
-                terminal_is_local = False 
+                terminal_is_local = False
         worker_select_label = "Workers"
         if self.num_paused > 0:
             worker_select_label += f" ({self.num_paused} paused) "
@@ -297,7 +297,7 @@ class WorkerUISSHState:
             "stop_btn_disabled": is_stop_btn_disabled or not is_leader,
             "terminal_is_local": terminal_is_local,
             "worker_select_label": worker_select_label
-        } 
+        }
 
 @dataclasses.dataclass
 class GroupCoarseStatus:
@@ -306,8 +306,8 @@ class GroupCoarseStatus:
     # tell client whether this node is raft node.
     is_raft_node: bool
     group_ssh_status: int = int(GroupSSHStatus.HAS_DISCONNECTED)
-    last_cmd: Optional[UserCmd] = None
-    leader_info: Optional[PeerInfo] = None
+    last_cmd: UserCmd | None = None
+    leader_info: PeerInfo | None = None
     worker_last_activity: str = ""
 
 @dataclasses.dataclass

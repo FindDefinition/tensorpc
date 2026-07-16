@@ -5,7 +5,7 @@ import dataclasses
 import numpy as np
 from tensorpc.dock import mui, three, plus, appctx, mark_create_layout
 import dataclasses
-from typing import Any, Optional 
+from typing import Any, Optional
 import numpy as np
 from tensorpc.dock.components.three.event import KeyboardHoldEvent, PointerEvent
 from tensorpc.core.pfl.backends.js import Math, MathUtil
@@ -14,9 +14,9 @@ from tensorpc.core.pfl.backends.js import Math, MathUtil
 class Model:
     image: np.ndarray
     minimap: plus.hud.MinimapModel
-    linePosX: Optional[float]
-    linePosY: Optional[float]
-    hover: Optional[PointerEvent] = None
+    linePosX: float | None
+    linePosY: float | None
+    hover: PointerEvent | None = None
 
     @pfl.mark_pfl_compilable
     def _img_move_pfl(self, data: PointerEvent):
@@ -56,7 +56,7 @@ class TensorPanel(mui.FlexBox):
             minimap,
         ]).prop(position=(0, 0, 10))
         # cam = three.PerspectiveCamera(fov=75, near=0.1, far=1000, children=[
-        #     # viewport_group,  
+        #     # viewport_group,
         #     # # boxmeshX,
         #     # scrollbar_group,
         #     # scrollbar_bottom_group,
@@ -92,7 +92,7 @@ class TensorPanel(mui.FlexBox):
                 width="100%",
                 height="100%",
                 overflow="hidden")
- 
+
     def _create_empty_vis_model(self) -> Model:
         return Model(
             (np.random.rand(320, 320, 4) * 255).astype(np.uint8),
@@ -134,7 +134,7 @@ class App:
 
             # ]).prop(display="flex",
             #     flexDirection="column", width="100%", height="100%", overflow="hidden"),
-            
+
         ]).prop(minHeight=0,
                 minWidth=0,
                 width="100%",

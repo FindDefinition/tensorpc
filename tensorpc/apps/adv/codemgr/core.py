@@ -3,18 +3,18 @@ import tensorpc.core.dataclass_dispatch as dataclasses
 from tensorpc.dock.components.mui.editor import MonacoRange
 from tensorpc.apps.adv.model import ADVHandleFlags, ADVNodeFlags, ADVNodeHandle, ADVNodeModel, ADVNodeRefInfo, ADVNodeType
 from typing import Any, Optional, Self, TypeVar, Union
-import abc 
+import abc
 
 
 @dataclasses.dataclass
 class ImplCodeSpec:
     lines: list[str]
-    lineno_offset: int 
-    column: int 
+    lineno_offset: int
+    column: int
     num_lines: int
     end_column: int
 
-    @property 
+    @property
     def end_lineno_offset(self):
         if not (self.lineno_offset > 0 and self.num_lines > 0):
             return -1
@@ -24,12 +24,12 @@ class ImplCodeSpec:
 @dataclasses.dataclass(kw_only=True)
 class BaseParseResult:
     # root flow don't have parent node, so this can be None.
-    node: Optional[ADVNodeModel]
+    node: ADVNodeModel | None
     succeed: bool = True
     error_msg: str = ""
     inline_error_msgs: list[tuple[MonacoRange, str]] = dataclasses.field(default_factory=list)
     lineno: int = -1
-    loc: Optional[ImplCodeSpec] = None
+    loc: ImplCodeSpec | None = None
 
     def get_node_checked(self) -> ADVNodeModel:
         assert self.node is not None, "node is None in parse result."
@@ -40,9 +40,9 @@ class BaseParseResult:
         # most of nodes in a flow needs to serialize their position and id.
         # e.g. `@ADV.mark_symbol_def(node_id=..., position=[100, 200], ref_node_id=...)`
         # this function is used to generate kwarg strings.
-        assert node is not None 
+        assert node is not None
         position_tuple = (node.position.x, node.position.y)
-        id_str = node.id 
+        id_str = node.id
 
         res = [
             f'node_id="{id_str}"',
@@ -67,7 +67,7 @@ class BaseParseResult:
 class BackendHandle:
     handle: ADVNodeHandle
     # we want to keep the order of handles
-    index: int 
+    index: int
      # list of (node_id, handle_id) except edges that connect to output indicators
     target_node_handle_id: set[tuple[str, str]] = dataclasses.field(default_factory=set)
     is_inlineflow_out: bool = False
@@ -75,19 +75,19 @@ class BackendHandle:
     # e.g. list[torch.Tensor] will have ["torch.Tensor"]
     type_dep_qnames: list[str] = dataclasses.field(default_factory=list)
 
-    @property 
+    @property
     def name(self) -> str:
         return self.handle.name
 
-    @property 
+    @property
     def symbol_name(self) -> str:
         return self.handle.symbol_name
 
-    @property 
+    @property
     def id(self) -> str:
         return self.handle.id
 
-    def copy(self, node_id: Optional[str] = None, offset: Optional[int] = None, is_sym_handle: bool = False, prefix: Optional[str] = None) -> Self:
+    def copy(self, node_id: str | None = None, offset: int | None = None, is_sym_handle: bool = False, prefix: str | None = None) -> Self:
         source_info = self.handle.source_info
         if node_id is not None:
             assert source_info is not None
@@ -127,28 +127,28 @@ class BackendHandle:
             handle=new_handle,
         )
 
-    @property 
+    @property
     def is_method_self(self) -> bool:
         return self.handle.flags & ADVHandleFlags.IS_METHOD_SELF != 0
 
-@dataclasses.dataclass 
+@dataclasses.dataclass
 class BaseNodeCodeMeta:
-    id: str 
+    id: str
     position: tuple[float, float]
-    ref_node_id: Optional[str] = None
+    ref_node_id: str | None = None
 
-@dataclasses.dataclass 
+@dataclasses.dataclass
 class RefNodeMeta:
-    id: str 
+    id: str
     ref_node_id: str
     flags: int
-    position: tuple[Union[int, float], Union[int, float]]
+    position: tuple[int | float, int | float]
     alias_map: str = ""
     is_local_ref: bool = False
 
 
 class BaseParser:
-    pass 
+    pass
 
 _T = TypeVar("_T", bound=BaseParseResult)
 
@@ -156,9 +156,9 @@ _T = TypeVar("_T", bound=BaseParseResult)
 class BackendNode:
     node: ADVNodeModel
     node_def: ADVNodeModel
-    node_def_parent: Optional[ADVNodeModel]
+    node_def_parent: ADVNodeModel | None
 
-    parse_res: Optional[BaseParseResult] = None
+    parse_res: BaseParseResult | None = None
     is_local_ref: bool = False
     is_subflow_def: bool = False
     # whether node def parent is folder
@@ -166,22 +166,22 @@ class BackendNode:
     is_ext_node: bool = False
     is_node_def_folder: bool = False
 
-    # @property 
+    # @property
     # def is_ext_node(self):
     #     return self.ext_parse_res is not None
 
-    # @property 
+    # @property
     # def is_node_def_folder(self):
     #     return isinstance(self.parse_res, FlowParseResult) and self.parse_res.has_subflow
-    @property 
+    @property
     def id(self):
         return self.node.id
 
-    @property 
+    @property
     def is_class_node(self):
         return self.node.nType == ADVNodeType.CLASS
 
-    @property 
+    @property
     def is_method_def(self):
         return self.node.is_method() and self.node.ref is None
 
@@ -189,7 +189,7 @@ class BackendNode:
         node_def = self.node_def
         node_def_parent = self.node_def_parent
         if node_def_parent is None:
-            return node_def.name 
+            return node_def.name
         else:
             if (node_def.flags & ADVNodeFlags.IS_METHOD) or (node_def.flags & ADVNodeFlags.IS_CLASSMETHOD):
                 return f"{node_def_parent.name}.{node_def.name}"
@@ -237,18 +237,18 @@ class BackendNode:
     @staticmethod
     def get_class_import_stmt(node: ADVNodeModel, dot_prefix: str) -> str:
         assert node.nType == ADVNodeType.CLASS
-        ref_import_path = node.path 
+        ref_import_path = node.path
         ref_import_path = ref_import_path + [node.name]
         import_stmt = f"from {dot_prefix}{'.'.join(ref_import_path)} import {node.name}"
         return import_stmt
 
-    def get_import_stmt(self, dot_prefix: str) -> Optional[str]:
+    def get_import_stmt(self, dot_prefix: str) -> str | None:
         node_desc = self
         node = node_desc.node
         ref = node.ref
         if ref is not None:
             ref_import_path = ref.import_path
-            assert ref_import_path is not None 
+            assert ref_import_path is not None
             if node_desc.is_node_def_folder:
                 ref_import_path = ref_import_path + [TENSORPC_ADV_FOLDER_FLOW_NAME]
             elif node_desc.node_def.flow is not None:
@@ -256,7 +256,7 @@ class BackendNode:
                 flow_node_name = node_desc.node_def.name
                 ref_import_path = ref_import_path + [flow_node_name]
             if node_desc.node_def.is_defined_in_class():
-                assert node_desc.node_def_parent is not None 
+                assert node_desc.node_def_parent is not None
                 cls_name = node_desc.node_def_parent.name
                 import_stmt = f"from {dot_prefix}{'.'.join(ref_import_path)} import {cls_name}"
             else:
@@ -275,7 +275,7 @@ class BackendNode:
                     return f"from .{node.name}.{TENSORPC_ADV_FOLDER_FLOW_NAME} import {node.name}"
                 else:
                     return f"from .{node.name} import {node.name}"
-        return None 
+        return None
 
     def get_func_call_expr(self, input_handles: list[BackendHandle],
             out_node_handle_to_node: dict[tuple[str, str], tuple[ADVNodeModel, BackendHandle]]) -> str:
@@ -283,7 +283,7 @@ class BackendNode:
         func_name = self.get_name_may_alias()
         node_desc = self
         # TODO handle default value
-        self_handle: Optional[BackendHandle] = None
+        self_handle: BackendHandle | None = None
         if node_desc.node_def.flags & ADVNodeFlags.IS_METHOD:
             if self.is_method_def:
                 # method def node don't have self handle.
@@ -298,7 +298,7 @@ class BackendNode:
                 if node_desc.node_def.is_init_fn():
                     assert node_desc.node_def_parent is not None # class node
                     func_call_str = node_desc.node_def_parent.name
-                else:    
+                else:
                     if self_handle.handle.source_info is None:
                         func_call_str = f"(ADV.MISSING).{func_name}"
                     else:
@@ -312,7 +312,7 @@ class BackendNode:
         use_kwarg = False
         # always use kwarg for init fn and class node (init or dataclass)
         if node_desc.node_def.is_init_fn():
-            use_kwarg = True 
+            use_kwarg = True
         if node_desc.node_def.nType == ADVNodeType.CLASS:
             use_kwarg = True
         for h in input_handles:
@@ -330,7 +330,7 @@ class BackendNode:
             arg_names = ", ".join(x[1] for x in arg_name_parts)
         return f"{func_call_str}({arg_names})"
 
-    def get_ref_node_meta_anno_str(self, type_str: Optional[str] = None):
+    def get_ref_node_meta_anno_str(self, type_str: str | None = None):
         node = self.node
         if type_str is None:
             type_str = "Any"
@@ -346,6 +346,6 @@ class BackendNode:
             if node_desc.is_local_ref:
                 arg_parts.append(f"True")
             arg_str = ", ".join(arg_parts)
-            anno = f": Annotated[{type_str}, ADV.RefNodeMeta({arg_str})]" 
+            anno = f": Annotated[{type_str}, ADV.RefNodeMeta({arg_str})]"
         return anno
 

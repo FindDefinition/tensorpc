@@ -4,10 +4,10 @@
 import io
 from typing import Any, List, Optional
 import zipfile
-import json 
+import json
 
 
-def zip_trace_result(all_data: List[bytes], all_extra_events: List[Optional[Any]]):
+def zip_trace_result(all_data: list[bytes], all_extra_events: list[Any | None]):
     _use_perfetto_undoc_zip_of_gzip = True
     zip_ss = io.BytesIO()
     zip_mode = zipfile.ZIP_DEFLATED if not _use_perfetto_undoc_zip_of_gzip else zipfile.ZIP_STORED
@@ -21,4 +21,4 @@ def zip_trace_result(all_data: List[bytes], all_extra_events: List[Optional[Any]
                     "traceEvents": data
                 }))
     res = zip_ss.getvalue()
-    return res 
+    return res

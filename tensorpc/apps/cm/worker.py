@@ -126,17 +126,17 @@ class A2AWorkerState(TypedDict):
 
 
 class A2AStateMachinBaseState(TypedDict):
-    last_cmd: Optional[UserCmd]
+    last_cmd: UserCmd | None
     cmd_version: int
     # used for runtime cmds, e.g. when subprocesses
     # enter pause state controlled by tensorpc,
     # we use this to tell worker release breakpoints.
-    runtime_cmd: Optional[Any]
-    runtime_cmd_uid: Union[int, str]
+    runtime_cmd: Any | None
+    runtime_cmd_uid: int | str
 
 
 class A2AWorkerQueryResult(A2AStateMachinBaseState):
-    leader_info: Optional[PeerInfo]
+    leader_info: PeerInfo | None
     is_leader: bool
 
 
@@ -219,9 +219,9 @@ class SSHA2AWorkerState:
     cur_leader_info: WorkerInfo = dataclasses.field(
         default_factory=lambda: WorkerInfo(peer_info=PeerInfo(uid="", url=""), rank=-1)
     )
-    cur_cmd: Optional[UserCmd] = None
+    cur_cmd: UserCmd | None = None
     cmd_version: int = -1
-    finished_rt_cmd_uids: LRUCache[Union[int, str], Any] = dataclasses.field(
+    finished_rt_cmd_uids: LRUCache[int | str, Any] = dataclasses.field(
         default_factory=lambda: LRUCache(100)
     )
 
@@ -229,7 +229,7 @@ class SSHA2AWorkerState:
 class AsyncDebouncer:
     def __init__(self, wait_time: float):
         self._wait_time = wait_time
-        self._task: Optional[asyncio.Task] = None
+        self._task: asyncio.Task | None = None
         self._is_running_user_func: bool = False
         self._done_event = asyncio.Event()
         self._lock = asyncio.Lock()
@@ -272,7 +272,7 @@ class AsyncDebouncer:
             )
 
     async def cancel(self):
-        if self._task is not None and not self._task.done():  
+        if self._task is not None and not self._task.done():
             await cancel_task(self._task)
 
 
@@ -296,10 +296,10 @@ class SSHA2AWorker:
         init_raft_infos: list[PeerInfo],
         cfg: SSHWorkerConfig,
         comm: AsyncGRPCComm,
-        propose_fn: Callable[[UserCmd, bool, Optional[int]], Coroutine[None, None, ProposeResult]],
+        propose_fn: Callable[[UserCmd, bool, int | None], Coroutine[None, None, ProposeResult]],
         debug_panel_fn: Callable[..., Awaitable[None]],
         fetch_pyspy_info_fn: Callable[[PyspyTraceMode, bool], Awaitable[Any]],
-        resource_info: Optional[ResourceInfo] = None,
+        resource_info: ResourceInfo | None = None,
     ):
         # super().__init__(group_id, peer_info.uid, cfg.log_to_stdout)
         self._peer_info = peer_info
@@ -316,9 +316,9 @@ class SSHA2AWorker:
         self._comm = comm
         self._resource_info = resource_info
 
-        self._raft_node: Optional[ExtendedRaftNode] = None
-        self._workers_observe_task: Optional[asyncio.Task] = None
-        self._leader_observe_task: Optional[asyncio.Task] = None
+        self._raft_node: ExtendedRaftNode | None = None
+        self._workers_observe_task: asyncio.Task | None = None
+        self._leader_observe_task: asyncio.Task | None = None
 
         self._worker_state = SSHA2AWorkerState()
 
@@ -330,12 +330,12 @@ class SSHA2AWorker:
         # for single-node case, it's safe to allow stdin for debugging.
         self._terminal.prop(disableStdin=world_size > 1)
         self._propose_fn = propose_fn
-        self._cmd_task: Optional[CmdTaskState] = None
+        self._cmd_task: CmdTaskState | None = None
 
         self._sync_lock = asyncio.Lock()
         self._debug_panel_fn = debug_panel_fn
         self._fetch_pyspy_info_fn = fetch_pyspy_info_fn
-        self._local_shutdown_event: Optional[asyncio.Event] = None
+        self._local_shutdown_event: asyncio.Event | None = None
 
         self.setup_ui()
 
@@ -344,7 +344,7 @@ class SSHA2AWorker:
 
     def setup_ui(self):
         ui_state = WorkerUISSHState(
-            id=self._peer_info.uid, 
+            id=self._peer_info.uid,
             world_size=self._world_size,
             num_connected=0,
             ssh_status=WorkerSSHStatus(status="idle", last_ts=0),
@@ -378,18 +378,18 @@ class SSHA2AWorker:
             flexDirection="column", flex=1, overflow="hidden", border="1px solid gray"
         )
 
-        self._ssh_ui = layout_res 
+        self._ssh_ui = layout_res
 
     async def _on_term_menu(self, item_id: str):
         if item_id == "Clear":
             await self._terminal.clear()
         else:
             raise ValueError(f"Unknown menu item {item_id}")
-    
+
     async def _on_has_bkpt_change(self, num_bkpt_proc):
         prev_is_paused = self.ssh_dm.model.ssh_status.is_paused
         if num_bkpt_proc > 0:
-            cur_is_paused = True 
+            cur_is_paused = True
         else:
             cur_is_paused = False
         if prev_is_paused != cur_is_paused:
@@ -427,7 +427,7 @@ class SSHA2AWorker:
             if self._cfg.workdir.strip() != "":
                 if len(self._cur_raft_infos) == 1:
                     # only support workdir on one raft node (trivial mode)
-                    workdir = Path(self._cfg.workdir) 
+                    workdir = Path(self._cfg.workdir)
                     fs_backend = DraftSimpleFileStoreBackend(workdir, verbose_fs=False, with_bak=True)
                     self.ssh_dm.connect_draft_store(f"_cm_raft_group_store_{self._group_id}", fs_backend)
                 else:
@@ -443,7 +443,7 @@ class SSHA2AWorker:
 
     async def stop(self):
         if self._local_shutdown_event is None:
-            return 
+            return
         self._local_shutdown_event.set()
         await self._debouncer.cancel()
         if self._is_compute_worker:
@@ -466,7 +466,7 @@ class SSHA2AWorker:
 
     async def _raft_manager_act(self, act: RaftMgrActions):
         assert self._raft_node is not None
-        cmd: Optional[UserCmd] = None
+        cmd: UserCmd | None = None
         if act == RaftMgrActions.START_OR_CANCEL:
             is_start = self.ssh_dm.model.can_workers_run_cmd
             if is_start:
@@ -474,7 +474,7 @@ class SSHA2AWorker:
                 cmd = UserCmd(
                     type=UserCmdType.SHELL_CMD,
                     content=cmd_str,
-                ) 
+                )
             else:
                 cmd = UserCmd(
                     type=UserCmdType.TRY_CTRL_C,
@@ -497,12 +497,12 @@ class SSHA2AWorker:
             )
         if cmd is None:
             CM_LOGGER.error(f"Unimplemented raft manager action {act}")
-            return 
+            return
         CM_LOGGER.warning(f"Propose cmd {cmd} to raft group.")
         sync_all_workers = self._world_size <= 8 # TODO avoid hardcode
         run_iff_num_worker = None
-        final_query_res: Optional[ProposeResult] = None
-        leader_info: Optional[PeerInfo] = None
+        final_query_res: ProposeResult | None = None
+        leader_info: PeerInfo | None = None
 
         for raft_info in self._cur_raft_infos:
             if raft_info.uid == self._peer_info.uid:
@@ -516,7 +516,7 @@ class SSHA2AWorker:
                         master_serv_names.GROUP_PROPOSE_CMD,
                         self._group_id,
                         cmd,
-                        sync_all_workers=sync_all_workers, 
+                        sync_all_workers=sync_all_workers,
                     )
                 except Exception as e:
                     CM_LOGGER.exception(
@@ -539,7 +539,7 @@ class SSHA2AWorker:
                             master_serv_names.GROUP_PROPOSE_CMD,
                             self._group_id,
                             cmd,
-                            sync_all_workers=sync_all_workers, 
+                            sync_all_workers=sync_all_workers,
                         )
                     break
                 except Exception as e:
@@ -558,9 +558,9 @@ class SSHA2AWorker:
             self._cur_raft_infos.insert(0, leader_info)
         if final_query_res is None:
             CM_LOGGER.error("Failed to propose cmd. usually due to raft group not ready.")
-            return 
+            return
 
-    @property 
+    @property
     def comm(self):
         return self._comm
 
@@ -587,7 +587,7 @@ class SSHA2AWorker:
     def is_raft_leader(self) -> bool:
         return self._is_raft_worker and self._raft_node is not None and self._raft_node.role == RaftRole.LEADER
 
-    def get_leader_info(self) -> Optional[PeerInfo]:
+    def get_leader_info(self) -> PeerInfo | None:
         if self._raft_node is not None:
             return self._raft_node.get_leader_peer_info()
         else:
@@ -709,7 +709,7 @@ class SSHA2AWorker:
                     cur_ts = time.time_ns()
                     duration_ns = cur_ts - last_ssh_ts_max
                     draft.worker_last_activity = f"{humanize.naturaldelta(duration_ns / 1e9)} ago"
-                    
+
     async def _ssh_event_cb(self, event: SSHEvent):
         if event.ev_type == SSHEventType.Command:
             assert isinstance(event, CommandEvent)
@@ -759,7 +759,7 @@ class SSHA2AWorker:
             event_callback=self._ssh_event_cb,
         )
         term_state = self._terminal.get_current_state()
-        assert term_state is not None 
+        assert term_state is not None
         if self._raft_mgr_panel.debug_panel is not None:
             self._raft_mgr_panel.debug_panel.set_parent_pid(term_state.pid)
 
@@ -864,8 +864,8 @@ class SSHA2AWorker:
                 "rank": self._rank,
                 "ssh_status": my_ssh_status,
             }
-            query_res: Optional[A2AWorkerQueryResult] = None
-            leader_info: Optional[PeerInfo] = None
+            query_res: A2AWorkerQueryResult | None = None
+            leader_info: PeerInfo | None = None
             for raft_info in self._cur_raft_infos:
                 if raft_info.uid == self._peer_info.uid:
                     query_res = await self.handle_worker_heartbeat(
@@ -1022,9 +1022,9 @@ class SSHA2AWorker:
         CM_LOGGER.warning("Launch command:")
         rich.print(cmd)
         ssh_state = self._terminal.get_current_state()
-        assert ssh_state is not None 
+        assert ssh_state is not None
         shell_info = ssh_state.shell_info
-        assert shell_info is not None 
+        assert shell_info is not None
         if shell_info.type == "zsh":
             suffix = "zsh"
             shell_cmd_prefix = "zsh -i"
@@ -1066,7 +1066,7 @@ class SSHA2AWorker:
                     # TODO use ctrl-c->terminal->kill sequence
                     if global_shutdown_ev_task in done:
                         await self._terminal.disconnect()
-                    return 
+                    return
                 assert run_cmd_task in done, "run_cmd_task should be done"
                 res = run_cmd_task.result()
             except:

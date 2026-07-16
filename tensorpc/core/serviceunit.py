@@ -113,7 +113,7 @@ class AppFunctionMeta:
     def __init__(self,
                  type: AppFuncType,
                  name: str = "",
-                 data: Optional[Any] = None) -> None:
+                 data: Any | None = None) -> None:
         self.type = type
         self.name = name
         self.data = data
@@ -132,15 +132,15 @@ class ServFunctionMeta:
     type: ServiceType
     event_type: ServiceEventType
 
-    args: List[ParamMeta]
+    args: list[ParamMeta]
     is_gen: bool
     is_async: bool
     is_static: bool
     is_binded: bool
     code: str = ""
     qualname: str = ""
-    user_app_meta: Optional[AppFunctionMeta] = None
-    binded_fn: Optional[Callable] = None
+    user_app_meta: AppFunctionMeta | None = None
+    binded_fn: Callable | None = None
 
     def __init__(self,
                  fn: Callable,
@@ -153,7 +153,7 @@ class ServFunctionMeta:
                  is_static: bool,
                  is_binded: bool,
                  qualname: str = "",
-                 user_app_meta: Optional[AppFunctionMeta] = None) -> None:
+                 user_app_meta: AppFunctionMeta | None = None) -> None:
         self.name = name
         self.type = type
         self.sig = sig
@@ -226,13 +226,13 @@ class ObservedFunctionProtocol(Protocol):
     current_sig: inspect.Signature
     path: str
     enable_args_record: bool = False
-    recorded_data: Optional[Tuple[Tuple[Any, ...], Dict[str, Any]]] = None
+    recorded_data: tuple[tuple[Any, ...], dict[str, Any]] | None = None
     autorun_when_changed: bool = False
     autorun_block_symbol: str = ""
     autorun_locals: dict = {}
-    body_code_blocks: List[str] = []
+    body_code_blocks: list[str] = []
     first_changed_block_idx: int = 0
-    userdata: Optional[Any] = None
+    userdata: Any | None = None
 
     def run_function_with_record(self) -> Any:
         ...
@@ -247,13 +247,13 @@ class ObservedFunction:
     current_sig: inspect.Signature
     path: str
     enable_args_record: bool = False
-    recorded_data: Optional[Tuple[Tuple[Any, ...], Dict[str, Any]]] = None
+    recorded_data: tuple[tuple[Any, ...], dict[str, Any]] | None = None
     autorun_when_changed: bool = False
     autorun_block_symbol: str = ""
     autorun_locals: dict = dataclasses.field(default_factory=dict)
-    body_code_blocks: List[str] = dataclasses.field(default_factory=list)
+    body_code_blocks: list[str] = dataclasses.field(default_factory=list)
     first_changed_block_idx: int = 0
-    userdata: Optional[Any] = None
+    userdata: Any | None = None
 
     def run_function_with_record(self):
         assert self.recorded_data is not None
@@ -267,7 +267,7 @@ class ObservedFunctionRegistryProtocol(Protocol):
         ...
 
     def register(self, func=None,
-                 userdata: Optional[Any] = None) -> Any:
+                 userdata: Any | None = None) -> Any:
         ...
 
     def __contains__(self, key: str) -> bool:
@@ -281,10 +281,10 @@ class ObservedFunctionRegistryProtocol(Protocol):
 
     def items(
             self
-    ) -> Generator[Tuple[str, ObservedFunctionProtocol], None, None]:
+    ) -> Generator[tuple[str, ObservedFunctionProtocol], None, None]:
         ...
 
-    def get_path_to_qname(self) -> Dict[str, List[Tuple[str, str]]]:
+    def get_path_to_qname(self) -> dict[str, list[tuple[str, str]]]:
         ...
 
     def reload_func(self, qualname: str, new_func: Callable) -> None:
@@ -297,15 +297,15 @@ class ObservedFunctionRegistryProtocol(Protocol):
         ...
 
     def observed_func_changed(self, resolved_path: str,
-                              changes: Dict[str, str]) -> List[str]:
+                              changes: dict[str, str]) -> list[str]:
         ...
 
 
 class ObservedFunctionRegistry:
 
     def __init__(self):
-        self.global_dict: Dict[str, ObservedFunctionProtocol] = {}
-        self.path_to_qname: Dict[str, List[Tuple[str, str]]] = {}
+        self.global_dict: dict[str, ObservedFunctionProtocol] = {}
+        self.path_to_qname: dict[str, list[tuple[str, str]]] = {}
 
         self.is_frozen: bool = False
 
@@ -317,7 +317,7 @@ class ObservedFunctionRegistry:
 
     def register(self,
                  func=None,
-                 userdata: Optional[Any] = None,
+                 userdata: Any | None = None,
                  autorun_when_changed: bool = False,
                  autorun_block_symbol: str = ""):
 
@@ -431,11 +431,11 @@ class ObservedFunctionRegistry:
             entry.recorded_data = None
 
     def observed_func_changed(self, resolved_path: str,
-                              changes: Dict[str, str]) -> List[str]:
+                              changes: dict[str, str]) -> list[str]:
         if resolved_path not in self.path_to_qname:
             return []
         qnames = self.path_to_qname[resolved_path]
-        res: List[str] = []
+        res: list[str] = []
         for qname_pair in qnames:
             if qname_pair[1] in changes:
                 res.append(qname_pair[0])
@@ -445,10 +445,10 @@ class ObservedFunctionRegistry:
 @dataclass
 class FileCacheEntry:
     size: int
-    mtime: Optional[float]
+    mtime: float | None
     fullname: str
-    lines: List[str]
-    qualname_to_code: Optional[Dict[str, str]] = None
+    lines: list[str]
+    qualname_to_code: dict[str, str] | None = None
 
     @property
     def invalid(self):
@@ -461,16 +461,16 @@ class FileCacheEntry:
 
 @dataclass
 class TypeCacheEntry:
-    type: Type[Any]
+    type: type[Any]
     module: ModuleType
-    module_dict: Dict[str, Any]
-    method_metas: Optional[List[ServFunctionMeta]] = None
+    module_dict: dict[str, Any]
+    method_metas: list[ServFunctionMeta] | None = None
 
 
 @dataclass
 class ModuleCacheEntry:
     module: ModuleType
-    module_dict: Dict[str, Any]
+    module_dict: dict[str, Any]
 
 
 def _splitlines_no_ff(source):
@@ -550,7 +550,7 @@ class SourceSegmentGetter:
         return ''.join(lines)
 
 
-def get_qualname_to_code(lines_or_source: Union[List[str], str]):
+def get_qualname_to_code(lines_or_source: list[str] | str):
     if isinstance(lines_or_source, list):
         source = "".join(lines_or_source)
     else:
@@ -558,7 +558,7 @@ def get_qualname_to_code(lines_or_source: Union[List[str], str]):
     tree = ast.parse(source)
     nodes = get_toplevel_func_node(tree)
     nodes += get_toplevel_class_node(tree)
-    qualname_to_code: Dict[str, str] = {}
+    qualname_to_code: dict[str, str] = {}
     ssg = SourceSegmentGetter(source)
     for n, nss in nodes:
         ns = ".".join([nx.name for nx in nss])
@@ -590,28 +590,28 @@ class ObjectReloadResultWithType(ObjectReloadResult):
 
 @dataclasses.dataclass
 class MethodMetaItem:
-    type: Optional[Type]
-    metas: List[ServFunctionMeta]
+    type: type | None
+    metas: list[ServFunctionMeta]
     is_leaf: bool
 
 
 class ObjectReloadManager:
-    TypeUID: TypeAlias = Tuple[str, str]
+    TypeUID: TypeAlias = tuple[str, str]
     """to resolve some side effects, users should
     always use reload manager defined in app.
     """
 
     def __init__(
         self,
-        observed_registry: Optional[ObservedFunctionRegistryProtocol] = None
+        observed_registry: ObservedFunctionRegistryProtocol | None = None
     ) -> None:
-        self.file_cache: Dict[str, FileCacheEntry] = {}
+        self.file_cache: dict[str, FileCacheEntry] = {}
         # self.type_cache: Dict[str, TypeCacheEntry] = {}
-        self.type_meta_cache: Dict[ObjectReloadManager.TypeUID, TypeMeta] = {}
-        self.type_method_meta_cache: Dict[Tuple[ObjectReloadManager.TypeUID,
+        self.type_meta_cache: dict[ObjectReloadManager.TypeUID, TypeMeta] = {}
+        self.type_method_meta_cache: dict[tuple[ObjectReloadManager.TypeUID,
                                                 bool, bool],
-                                          List[ServFunctionMeta]] = {}
-        self.module_cache: Dict[str, ModuleCacheEntry] = {}
+                                          list[ServFunctionMeta]] = {}
+        self.module_cache: dict[str, ModuleCacheEntry] = {}
 
         self.observed_registry = observed_registry
 
@@ -641,7 +641,7 @@ class ObjectReloadManager:
         if entry.size != stat.st_size or entry.mtime != stat.st_mtime:
             self.file_cache.pop(path)
 
-    def cached_get_obj_meta(self, type: Type, uid: Tuple[str, str]):
+    def cached_get_obj_meta(self, type: type, uid: tuple[str, str]):
         if uid in self.type_meta_cache:
             meta = self.type_meta_cache[uid]
         else:
@@ -727,8 +727,8 @@ class ObjectReloadManager:
                                               self.file_cache[path], meta)
 
         # invalid type method cache
-        new_type_method_meta_cache: Dict[Tuple[Tuple[str, str], bool, bool],
-                                         List[ServFunctionMeta]] = {}
+        new_type_method_meta_cache: dict[tuple[tuple[str, str], bool, bool],
+                                         list[ServFunctionMeta]] = {}
         for t, vv in self.type_method_meta_cache.items():
             if t[0][0] != path:
                 new_type_method_meta_cache[t] = vv
@@ -757,14 +757,14 @@ class ObjectReloadManager:
         return ObjectReloadResultWithType(self.module_cache[path], True,
                                           self.file_cache[path], meta)
 
-    def get_type_unique_id(self, type: Union[Type, ModuleType]):
+    def get_type_unique_id(self, type: type | ModuleType):
         return (self._inspect_get_file_resolved(type), type.__qualname__)
 
     def query_type_method_meta(
             self,
-            type: Type,
+            type: type,
             no_code: bool = False,
-            include_base: bool = False) -> List[ServFunctionMeta]:
+            include_base: bool = False) -> list[ServFunctionMeta]:
         """we should always use new type (after reload) with this function.
         """
         try:
@@ -812,13 +812,13 @@ class ObjectReloadManager:
 
     def query_type_method_meta_dict(
         self,
-        this_type: Type,
+        this_type: type,
         no_code: bool = False
-    ) -> Dict["ObjectReloadManager.TypeUID", MethodMetaItem]:
+    ) -> dict["ObjectReloadManager.TypeUID", MethodMetaItem]:
         res_list = self.query_type_method_meta(this_type,
                                                no_code,
                                                include_base=True)
-        res: Dict[Tuple[str, str], MethodMetaItem] = {}
+        res: dict[tuple[str, str], MethodMetaItem] = {}
         for meta in res_list:
             fn = meta.fn
             type = inspecttools.get_function_defined_type(fn)
@@ -849,13 +849,13 @@ class ObjectReloadManager:
 @dataclasses.dataclass
 class SimpleCodeEntry:
     code: str
-    qualname_to_code: Dict[str, str]
+    qualname_to_code: dict[str, str]
 
 
 class SimpleCodeManager:
 
-    def __init__(self, paths: List[str]) -> None:
-        self.file_to_entry: Dict[str, SimpleCodeEntry] = {}
+    def __init__(self, paths: list[str]) -> None:
+        self.file_to_entry: dict[str, SimpleCodeEntry] = {}
         for path in paths:
             self._add_new_code(path)
 
@@ -870,7 +870,7 @@ class SimpleCodeManager:
 
     def _add_new_code(self,
                       path: str,
-                      in_memory_fs: Optional[InMemoryFS] = None):
+                      in_memory_fs: InMemoryFS | None = None):
         resolved_path = self._resolve_path(path)
         if in_memory_fs is not None and resolved_path in in_memory_fs:
             code = in_memory_fs[resolved_path].content
@@ -886,11 +886,11 @@ class SimpleCodeManager:
         if resolved_path in self.file_to_entry:
             self.file_to_entry.pop(resolved_path)
 
-    def _compare_qualname_to_code(self, prev_qualname_to_code: Dict[str, str],
-                                  qualname_to_code: Dict[str, str]):
-        new: Dict[str, str] = {}
-        change: Dict[str, str] = {}
-        delete: Dict[str, str] = {}
+    def _compare_qualname_to_code(self, prev_qualname_to_code: dict[str, str],
+                                  qualname_to_code: dict[str, str]):
+        new: dict[str, str] = {}
+        change: dict[str, str] = {}
+        delete: dict[str, str] = {}
         for k, v in qualname_to_code.items():
             if k in prev_qualname_to_code:
                 if prev_qualname_to_code[k] != v:
@@ -903,9 +903,9 @@ class SimpleCodeManager:
         return new, change, delete
 
     def update_code_from_editor(self, path: str, new_data: str):
-        new: Dict[str, str] = {}
-        change: Dict[str, str] = {}
-        delete: Dict[str, str] = {}
+        new: dict[str, str] = {}
+        change: dict[str, str] = {}
+        delete: dict[str, str] = {}
         resolved_path = self._resolve_path(path)
         if new_data == self.file_to_entry[resolved_path].code:
             return new, change, delete
@@ -915,7 +915,7 @@ class SimpleCodeManager:
         self.file_to_entry[resolved_path] = SimpleCodeEntry(new_data, new_meta)
         return changes
 
-    def update_code(self, change_file: str, new_code: Optional[str] = None):
+    def update_code(self, change_file: str, new_code: str | None = None):
         resolved_path = self._resolve_path(change_file)
         # if resolved_path not in self.file_to_code:
         #     return False
@@ -957,7 +957,7 @@ class DynamicClass:
         self.alias = alias
         self.cls_name = cls_name
         self.is_standard_module = False
-        self.standard_module: Optional[types.ModuleType] = None
+        self.standard_module: types.ModuleType | None = None
         self.file_path = ""
         self.is_dynamic_code = False
         try:
@@ -1012,7 +1012,7 @@ class DynamicClass:
         self.obj_type = obj_type
         self.module_key = f"{self.module_path}{TENSORPC_SPLIT}{self.cls_name}"
 
-    @staticmethod 
+    @staticmethod
     def split_module_name(module_name: str):
         module_cls = module_name.split(TENSORPC_SPLIT)
         if len(module_cls) == 3:
@@ -1029,7 +1029,7 @@ class ReloadableDynamicClass(DynamicClass):
 
     def __init__(self,
                  module_name: str,
-                 reload_mgr: Optional[ObjectReloadManager] = None,
+                 reload_mgr: ObjectReloadManager | None = None,
                  code: str = "") -> None:
         super().__init__(module_name, code)
         if reload_mgr is not None:
@@ -1041,9 +1041,9 @@ class ReloadableDynamicClass(DynamicClass):
     def get_metas_of_regular_methods(
             type_obj,
             include_base: bool = False,
-            qualname_to_code: Optional[Dict[str, str]] = None,
+            qualname_to_code: dict[str, str] | None = None,
             no_code: bool = False):
-        serv_metas: List[ServFunctionMeta] = []
+        serv_metas: list[ServFunctionMeta] = []
         members = inspecttools.get_members_by_type(type_obj, not include_base)
         for k, v in members:
             if inspecttools.isclassmethod(v) or inspecttools.isproperty(v):
@@ -1059,7 +1059,7 @@ class ReloadableDynamicClass(DynamicClass):
             if is_async:
                 is_gen = is_async_gen
             v_static = inspect.getattr_static(type_obj, k)
-            app_meta: Optional[AppFunctionMeta] = None
+            app_meta: AppFunctionMeta | None = None
             if hasattr(v_static, TENSORPC_FLOW_FUNC_META_KEY):
                 app_meta = getattr(v_static, TENSORPC_FLOW_FUNC_META_KEY)
             v_sig = inspect.signature(v)
@@ -1099,10 +1099,10 @@ class ReloadableDynamicClass(DynamicClass):
 
     def reload_obj_methods(self,
                            obj,
-                           callback_dict: Optional[Dict[str, Any]] = None,
-                           reload_mgr: Optional[ObjectReloadManager] = None):
+                           callback_dict: dict[str, Any] | None = None,
+                           reload_mgr: ObjectReloadManager | None = None):
         # reload regular methods/static methods
-        new_cb: Dict[str, Any] = {}
+        new_cb: dict[str, Any] = {}
         if callback_dict is None:
             callback_dict = {}
         callback_inv_dict = {v: k for k, v in callback_dict.items()}
@@ -1122,8 +1122,8 @@ class ReloadableDynamicClass(DynamicClass):
             new_metas = self.get_metas_of_regular_methods(new_obj_type)
         # new_name_to_meta = {m.name: m for m in new_metas}
         name_to_meta = {m.name: m for m in self.serv_metas}
-        code_changed_cb: List[str] = []
-        code_changed_metas: List[ServFunctionMeta] = []
+        code_changed_cb: list[str] = []
+        code_changed_metas: list[ServFunctionMeta] = []
         for new_meta in new_metas:
             new_method = new_meta.bind(obj)
             # if not new_meta.is_static:
@@ -1166,7 +1166,7 @@ class FunctionUserMeta:
             event_name: str = "",
             is_dynamic: bool = False,
             event_type: ServiceEventType = ServiceEventType.Normal,
-            serv_key_override: Optional[str] = None) -> None:
+            serv_key_override: str | None = None) -> None:
         self.type = type
         self._event_name = event_name
         self.is_dynamic = is_dynamic
@@ -1210,27 +1210,27 @@ class ServiceUnit(DynamicClass):
     !C:\\path\\to\\module.py::Class::Alias
     """
 
-    def __init__(self, module_name: str, config: Dict[str, Any], code: str = "") -> None:
+    def __init__(self, module_name: str, config: dict[str, Any], code: str = "") -> None:
         super().__init__(module_name, code)
         assert config is not None, "please use {} in yaml if config is empty"
         # self.obj_type, self.alias, self.module_key = get_cls_obj_from_module_name(
         #     module_name)
         self.module_name = module_name
-        self.services: Dict[str, ServFunctionMeta] = {}
-        self._event_to_handlers: Dict[ServiceEventType,
-                                      List[ServFunctionMeta]] = {}
-        self.name_to_events: Dict[str, EventProvider] = {}
+        self.services: dict[str, ServFunctionMeta] = {}
+        self._event_to_handlers: dict[ServiceEventType,
+                                      list[ServFunctionMeta]] = {}
+        self.name_to_events: dict[str, EventProvider] = {}
         self.serv_metas = self._init_all_metas(self.obj_type)
         assert len(
             self.services
         ) > 0, f"your service {module_name} must have at least one valid method"
         # self.obj = self.obj_type(**config)
-        self.obj: Optional[Any] = None
+        self.obj: Any | None = None
         self.config = config
 
-    def reload_metas(self, reload_mgr: Optional[ObjectReloadManager] = None):
+    def reload_metas(self, reload_mgr: ObjectReloadManager | None = None):
         # reload regular methods/static methods
-        new_cb: Dict[str, Any] = {}
+        new_cb: dict[str, Any] = {}
         if reload_mgr is not None:
             res = reload_mgr.reload_type(type(self.obj))
             self.module_dict = res.module_entry.module_dict
@@ -1247,11 +1247,11 @@ class ServiceUnit(DynamicClass):
         self.init_service(rebind=True)
         return new_cb
 
-    def _init_all_metas(self, obj_type) -> List[ServFunctionMeta]:
+    def _init_all_metas(self, obj_type) -> list[ServFunctionMeta]:
         members = inspecttools.get_members_by_type(obj_type, False)
         self.services.clear()
         self.name_to_events.clear()
-        new_metas: List[ServFunctionMeta] = []
+        new_metas: list[ServFunctionMeta] = []
         for k, v in members:
             if inspecttools.isclassmethod(v) or inspecttools.isproperty(v):
                 # ignore property and classmethod
@@ -1272,7 +1272,7 @@ class ServiceUnit(DynamicClass):
             # TODO Why?
             v_static = inspect.getattr_static(obj_type, k)
             v_sig = inspect.signature(v)
-            ev_provider: Optional[EventProvider] = None
+            ev_provider: EventProvider | None = None
             if hasattr(v_static, TENSORPC_FUNC_META_KEY):
                 # for special methods
                 meta: FunctionUserMeta = getattr(v_static,
@@ -1291,7 +1291,7 @@ class ServiceUnit(DynamicClass):
                     # self.events.append(EventProvider(serv_key, meta.event_name, v, is_static))
                     ev_provider = EventProvider(serv_key, meta.event_name, v,
                                                 is_static, meta.is_dynamic)
-            app_meta: Optional[AppFunctionMeta] = None
+            app_meta: AppFunctionMeta | None = None
             if hasattr(v_static, TENSORPC_FLOW_FUNC_META_KEY):
                 app_meta = getattr(v_static, TENSORPC_FLOW_FUNC_META_KEY)
             serv_meta = ServFunctionMeta(v,
@@ -1330,7 +1330,7 @@ class ServiceUnit(DynamicClass):
         return self.obj is not None
 
     def init_service(self,
-                     external_obj: Optional[Any] = None,
+                     external_obj: Any | None = None,
                      rebind: bool = False,
                      init_service_has_websocket_only: bool = False):
         if init_service_has_websocket_only:
@@ -1339,7 +1339,7 @@ class ServiceUnit(DynamicClass):
                 if meta.type == ServiceType.WebSocketEventProvider or meta.type == ServiceType.WebSocketOnConnect or meta.type == ServiceType.WebSocketOnDisConnect:
                     has_ws_handler = True
             if not has_ws_handler:
-                return 
+                return
         # lazy init
         if self.obj is None or rebind:
             if not rebind:
@@ -1363,7 +1363,7 @@ class ServiceUnit(DynamicClass):
         return self.name_to_events
 
     @identity_wrapper
-    def get_service_unit_ids(self) -> List[str]:
+    def get_service_unit_ids(self) -> list[str]:
         if self.alias is not None:
             return [self.module_key, self.alias]
         else:
@@ -1424,12 +1424,12 @@ class ServiceUnit(DynamicClass):
 
 class ServiceUnits:
 
-    def __init__(self, sus: List[ServiceUnit]) -> None:
+    def __init__(self, sus: list[ServiceUnit]) -> None:
         self.sus = sus
-        self.module_name_to_su: Dict[str, ServiceUnit] = {n.module_name: n for n in sus}
-        self.key_to_su: Dict[str, ServiceUnit] = {}
-        self._service_id_to_key: Dict[int, str] = {}
-        unique_module_ids: Set[str] = set()
+        self.module_name_to_su: dict[str, ServiceUnit] = {n.module_name: n for n in sus}
+        self.key_to_su: dict[str, ServiceUnit] = {}
+        self._service_id_to_key: dict[int, str] = {}
+        unique_module_ids: set[str] = set()
         cnt: int = 0
         for su in sus:
             for suid in su.get_service_unit_ids():
@@ -1477,7 +1477,7 @@ class ServiceUnits:
         return {su.module_key: su.get_service_metas_json() for su in self.sus}
 
     def get_all_event_providers(self):
-        res: Dict[str, EventProvider] = {}
+        res: dict[str, EventProvider] = {}
         for su in self.sus:
             res.update(su.get_all_event_providers())
         return res
@@ -1496,7 +1496,7 @@ async def run_callback(callback: Callable[_P, Any], *args: _P.args, **kwargs: _P
         res = res_may_coro
     return res
 
-async def run_callback_noexcept(callback: Callable[_P, Any], *args: _P.args, **kwargs: _P.kwargs) -> tuple[Any, Optional[tuple[Any, str]]]:
+async def run_callback_noexcept(callback: Callable[_P, Any], *args: _P.args, **kwargs: _P.kwargs) -> tuple[Any, tuple[Any, str] | None]:
     try:
         res_may_coro = callback(*args, **kwargs)
         if inspect.iscoroutine(res_may_coro):

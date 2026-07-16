@@ -31,9 +31,9 @@ class CanvasItemProxy:
 
     def __init__(self) -> None:
         super().__init__()
-        self._detail_layout: Optional[mui.FlexBox] = None
+        self._detail_layout: mui.FlexBox | None = None
 
-        self._tdata: Optional[Dict[str, Any]] = None
+        self._tdata: dict[str, Any] | None = None
 
     # def update_event(self, comp: three.Component):
     #     pass
@@ -67,17 +67,17 @@ class CanvasItemProxy:
 class CanvasItemCfg:
     lock: bool = False
     visible: bool = True
-    proxy: Optional[CanvasItemProxy] = None
+    proxy: CanvasItemProxy | None = None
     is_vapi: bool = False
     # if exists, will use it as detail layout
-    detail_layout: Optional[mui.Component] = None
-    type_str_override: Optional[str] = None
-    alias: Optional[str] = None
-    node: Optional[JsonLikeNode] = None
-    tdata: Optional[Dict[str, Any]] = None
+    detail_layout: mui.Component | None = None
+    type_str_override: str | None = None
+    alias: str | None = None
+    node: JsonLikeNode | None = None
+    tdata: dict[str, Any] | None = None
 
 
-def get_canvas_item_cfg(comp: three.Component) -> Optional[CanvasItemCfg]:
+def get_canvas_item_cfg(comp: three.Component) -> CanvasItemCfg | None:
     res = comp.find_user_meta_by_type(CanvasItemCfg)
     if res is not None:
         return res
@@ -85,7 +85,7 @@ def get_canvas_item_cfg(comp: three.Component) -> Optional[CanvasItemCfg]:
 
 
 def get_or_create_canvas_item_cfg(comp: three.Component,
-                                  is_vapi: Optional[bool] = None):
+                                  is_vapi: bool | None = None):
     res = comp.find_user_meta_by_type(CanvasItemCfg)
     if res is None:
         res = CanvasItemCfg()
@@ -99,16 +99,16 @@ class VContext:
 
     def __init__(self,
                  canvas: "ComplexCanvas",
-                 root: Optional[three.ContainerBase] = None):
+                 root: three.ContainerBase | None = None):
         self.stack = []
         self.canvas = canvas
-        self.name_stack: List[str] = []
-        self.exist_name_stack: List[str] = []
+        self.name_stack: list[str] = []
+        self.exist_name_stack: list[str] = []
         if root is None:
             root = canvas._item_root
         self.root = root
-        self._name_to_group: Dict[str, three.ContainerBase] = {"": root}
-        self._group_assigns: Dict[three.ContainerBase, Tuple[three.Component,
+        self._name_to_group: dict[str, three.ContainerBase] = {"": root}
+        self._group_assigns: dict[three.ContainerBase, tuple[three.Component,
                                                              str]] = {}
 
     @property
@@ -155,7 +155,7 @@ class GroupProxy(ContainerProxy):
         super().__init__()
         self.uid = uid
 
-        self.childs: Dict[str, three.Component] = {}
+        self.childs: dict[str, three.Component] = {}
 
         self.namepool = UniqueNamePool()
 
@@ -199,21 +199,21 @@ class UserTreeItemCard(mui.FlexBox):
     def is_selected(self):
         return self._is_selected.checked
 
-    def print_blocks_event(self, data: List[str]):
+    def print_blocks_event(self, data: list[str]):
         data_list = [{"id": i, "data": d} for i, d in enumerate(data)]
         return self._print_blocks.update_event(dataList=data_list)
 
 
 @dataclass
 class CanvasUserTreeItem:
-    key: Tuple[str, ...]
+    key: tuple[str, ...]
     # TODO fix circular dependency between canvas and this
     vctx: VContext
     card: UserTreeItemCard
     # childs will be filled from vctx when top vctx exit
-    childs: Dict[str, three.ThreeComponentBase] = field(default_factory=dict)
+    childs: dict[str, three.ThreeComponentBase] = field(default_factory=dict)
 
-    md_prints: List[str] = field(default_factory=list)
+    md_prints: list[str] = field(default_factory=list)
 
 
 class _VapiObjects:

@@ -36,8 +36,8 @@ from .options import CommonOptions
 
 from tensorpc.autossh.scheduler import SchedulerClient
 
-_TASK_STATUS_TO_UI_TEXT_AND_COLOR: Dict[TaskStatus,
-                                        Tuple[str, mui.StdColorNoDefault]] = {
+_TASK_STATUS_TO_UI_TEXT_AND_COLOR: dict[TaskStatus,
+                                        tuple[str, mui.StdColorNoDefault]] = {
                                             TaskStatus.Pending:
                                             ("Pending", "secondary"),
                                             TaskStatus.Running: ("Running",
@@ -218,12 +218,9 @@ class TmuxScheduler(mui.FlexBox):
 
     def __init__(
         self,
-        ssh_target: Optional[Union[SSHTarget,
-                                   Callable[[], Coroutine[None, None,
-                                                          SSHTarget]]]] = None
+        ssh_target: SSHTarget | Callable[[], Coroutine[None, None, SSHTarget]] | None = None
     ) -> None:
-        ssh_target_creator: Optional[Callable[[], Coroutine[None, None,
-                                                            SSHTarget]]] = None
+        ssh_target_creator: Callable[[], Coroutine[None, None, SSHTarget]] | None = None
         if ssh_target is None:
             ssh_target = SSHTarget.create_fake_target()
         if isinstance(ssh_target, SSHTarget):
@@ -255,7 +252,7 @@ class TmuxScheduler(mui.FlexBox):
                   width="100%",
                   height="100%")
         self.client = SchedulerClient(ssh_target)
-        self.task_cards: Dict[str, TaskCard] = {}
+        self.task_cards: dict[str, TaskCard] = {}
 
     async def _on_tmux_chip(self):
         await appctx.get_app().copy_text_to_clipboard(
@@ -314,7 +311,7 @@ class TmuxScheduler(mui.FlexBox):
                     # await self.task_cards[updated_task.id].update_task_data(updated_task)
                     ev += self.task_cards[
                         updated_task.id].update_task_data_event(updated_task)
-            task_card_detail_expand: List[TaskCard] = []
+            task_card_detail_expand: list[TaskCard] = []
             for task_card in self.task_cards.values():
                 if task_card._expanded:
                     task_card_detail_expand.append(task_card)
@@ -353,7 +350,7 @@ class TmuxScheduler(mui.FlexBox):
     async def submit_func_id_task(self,
                                   func_id: str,
                                   task_id: str = "",
-                                  kwargs: Optional[dict] = None,
+                                  kwargs: dict | None = None,
                                   keep_tmux_session: bool = True,
                                   cwd: str = ""):
         if kwargs is None:

@@ -37,7 +37,7 @@ class PFLMetaInferResult:
 @dataclasses.dataclass
 class PFLVariableMeta:
     data: Any
-    meta_infer: Optional[Callable[..., PFLMetaInferResult]] = None
+    meta_infer: Callable[..., PFLMetaInferResult] | None = None
 
 class PFLExprType(enum.IntEnum):
     UNKNOWN = -1
@@ -125,9 +125,9 @@ BASE_ANNO_TYPE_TO_PFLSTATIC_TYPE = {
 
 @dataclasses.dataclass
 class _DummyPydantic:
-    pass 
+    pass
 
-def is_dcls_init_defined_by_user(dcls: Type[DataclassType]):
+def is_dcls_init_defined_by_user(dcls: type[DataclassType]):
     assert dataclasses.is_dataclass(dcls)
     if dataclasses.is_pydantic_dataclass(dcls):
         return dcls.__init__ is not _DummyPydantic.__init__
@@ -135,22 +135,22 @@ def is_dcls_init_defined_by_user(dcls: Type[DataclassType]):
         file_path = inspect.getsourcefile(dcls.__init__)
         return file_path is not None and file_path != "<string>"
 
-def is_dcls_post_init_defined_by_user(dcls: Type[DataclassType]):
+def is_dcls_post_init_defined_by_user(dcls: type[DataclassType]):
     assert dataclasses.is_dataclass(dcls)
     return hasattr(dcls, "__post_init__")
 
 @dataclasses.dataclass
 class PFLTemplateFnSpecMeta:
-    """used for template function specification based on 
+    """used for template function specification based on
     function call.
 
     WARNING: fn annotated with `PFLTemplateFnSpecMeta` must
     be scalar/list/dict of template functions,
     args annotated with `PFLTemplateFnSpecArgsMeta`
     must be tuple.
-    e.g. 
+    e.g.
     ```Python
-    def fn(fn1: Annotated[Any, PFLTemplateFnSpecMeta("1")], 
+    def fn(fn1: Annotated[Any, PFLTemplateFnSpecMeta("1")],
            args: Annotated[Any, PFLTemplateFnSpecArgsMeta("1")]):
         pass
 
@@ -170,7 +170,7 @@ class PFLTemplateFnSpecArgsMeta:
 class PFLParseConfig:
     # TODO: currently we don't support variable with union type except
     # number type (int | float)
-    allow_var_union: bool = False 
+    allow_var_union: bool = False
     # some language (e.g. js) don't support keyword argument,
     allow_kw: bool = False
     # a[1:2:1, ..., None]
@@ -206,12 +206,12 @@ class PFLParseConfig:
     allow_var_type_override: bool = False
     # if True, parser will try to remove optional from variable type based on condition
     # e.g. xxx is not None, WARNING: only support if block and simple cond for now.
-    allow_remove_optional_based_on_cond: bool = False 
+    allow_remove_optional_based_on_cond: bool = False
 
 @dataclasses.dataclass
 class StaticEvalConfig:
     # meta eval support two feature: custom infer function and partial run.
-    # 1. allow user assign a meta infer function for each 
+    # 1. allow user assign a meta infer function for each
     # overloaded operator, functions and methods.
     # if not set, user should use proxy object instead of meta func
     # for custom object.
@@ -242,7 +242,7 @@ class PFLErrorFormatContext:
                 if hasattr(node, "end_lineno"):
                     end_lineno = node.end_lineno # type: ignore
             else:
-                return 
+                return
         elif isinstance(node, PFLAstNodeBase):
             lineno = node.source_loc[0]
             col_offset = node.source_loc[1]
@@ -269,18 +269,18 @@ class PFLErrorFormatContext:
         return ""
 
 class PFLParseCache:
-    def __init__(self, backend: str, var_preproc: Callable[[Any], "PFLProcessedVarMeta"], 
-            temp_std_items: Optional[dict[Type, StdRegistryItem]] = None):
+    def __init__(self, backend: str, var_preproc: Callable[[Any], "PFLProcessedVarMeta"],
+            temp_std_items: dict[type, StdRegistryItem] | None = None):
         self._func_parse_result_cache: dict[Callable, PFLExprInfo] = {}
-        self._user_dcls_parse_result_cache: dict[Type[DataclassType], PFLExprInfo] = {}
+        self._user_dcls_parse_result_cache: dict[type[DataclassType], PFLExprInfo] = {}
 
         self._annotype_cache: dict[Any, AnnotatedType] = {}
-        self._std_item_cache: dict[Type, Optional[StdRegistryItem]] = {}
+        self._std_item_cache: dict[type, StdRegistryItem | None] = {}
         if temp_std_items is not None:
             self._std_item_cache.update(temp_std_items)
-        self._mapped_proxy_cache: dict[Type, Optional[StdRegistryItem]] = {}
+        self._mapped_proxy_cache: dict[type, StdRegistryItem | None] = {}
 
-        self._mapped_type_cache: dict[Type, StdRegistryItem] = {}
+        self._mapped_type_cache: dict[type, StdRegistryItem] = {}
         self._backend = backend
         self._var_preproc = var_preproc
         self._local_cls_fn_cache: dict[str, dict[int, int]] = {}
@@ -295,8 +295,8 @@ class PFLParseCache:
         return res
 
     def cached_parse_dcls(self,
-                          dcls: Type[DataclassType],
-                          external_local_ids: Optional[list[int]] = None) -> "PFLExprInfo":
+                          dcls: type[DataclassType],
+                          external_local_ids: list[int] | None = None) -> "PFLExprInfo":
         if dcls in self._user_dcls_parse_result_cache:
             return self._user_dcls_parse_result_cache[dcls]
         res = PFLExprInfo.from_dcls_type(dcls,
@@ -316,10 +316,10 @@ class PFLParseCache:
     def cached_parse_func(self,
                           func: Callable,
                           is_bound_method: bool = False,
-                          self_type: Optional[AnnotatedType] = None,
+                          self_type: AnnotatedType | None = None,
                           disable_type_check: bool = False,
-                          ext_preproc_res: Optional["PFLProcessedVarMeta"] = None,
-                          external_local_ids: Optional[list[int]] = None,
+                          ext_preproc_res: "PFLProcessedVarMeta | None" = None,
+                          external_local_ids: list[int] | None = None,
                           is_compiler_fn: bool = False) -> "PFLExprInfo":
         if ext_preproc_res is not None:
             compilable_meta = ext_preproc_res.compilable_meta
@@ -335,8 +335,8 @@ class PFLParseCache:
             sig = inspect.Signature([varparam_fn("x", Any)], return_annotation=Any)
             return PFLExprInfo.from_signature(name, sig, raw_func=func, is_compiler_fn=is_compiler_fn)
         else:
-            meta: Optional[PFLStdlibFuncMeta] = getattr(func, PFL_STDLIB_FUNC_META_ATTR, None)
-            
+            meta: PFLStdlibFuncMeta | None = getattr(func, PFL_STDLIB_FUNC_META_ATTR, None)
+
             if meta is not None and meta.take_overloads_fn is not None:
                 overload_fn = meta.take_overloads_fn
             else:
@@ -348,10 +348,10 @@ class PFLParseCache:
             else:
                 sig = inspect.signature(func, eval_str=True)
                 overload_sigs = None
-            delay_parse_args = False 
+            delay_parse_args = False
             if compilable_meta is not None and compilable_meta.need_delayed_processing():
-                delay_parse_args = True 
-            res = PFLExprInfo.from_signature(name, sig, is_bound_method=is_bound_method, self_type=self_type, 
+                delay_parse_args = True
+            res = PFLExprInfo.from_signature(name, sig, is_bound_method=is_bound_method, self_type=self_type,
                 overload_sigs=overload_sigs, raw_func=func, compilable_meta=compilable_meta,
                 delay_parse_args=delay_parse_args,
                 is_compiler_fn=is_compiler_fn)
@@ -368,7 +368,7 @@ class PFLParseCache:
                     cnt = PFLExprFuncInfo._get_local_defined_cls_fn_cnts(func, func_uid_base)
                     res.func_info._locals_ids = external_local_ids + [cnt]
             res.func_info.func_uid = func_uid_base
-            return res 
+            return res
 
     def cached_parse_std_item(self, item: StdRegistryItem) -> "PFLExprInfo":
         if item.is_func:
@@ -376,15 +376,15 @@ class PFLParseCache:
         elif item.is_builtin:
             assert item.mapped is not None
             res = PFLExprInfo.from_annotype(
-                parse_type_may_optional_undefined(item.dcls), is_type=True, parse_cache=self, proxy_dcls=cast(Type[DataclassType], item.dcls))
+                parse_type_may_optional_undefined(item.dcls), is_type=True, parse_cache=self, proxy_dcls=cast(type[DataclassType], item.dcls))
         else:
             res = PFLExprInfo.from_annotype(
                 parse_type_may_optional_undefined(item.dcls), is_type=True, parse_cache=self)
             res.disable_dcls_ctor = item.disable_dcls_ctor
         res.is_stdlib = True
-        return res 
+        return res
 
-    def cached_get_std_item(self, dcls: Type[T_dataclass]):
+    def cached_get_std_item(self, dcls: type[T_dataclass]):
         if dcls in self._std_item_cache:
             return self._std_item_cache[dcls]
         item = STD_REGISTRY.get_item_by_dcls(dcls, self._backend)
@@ -422,7 +422,7 @@ class PFLParseCache:
         return item
 
     @staticmethod
-    def get_std_item(dcls: Type[T_dataclass], backend: str):
+    def get_std_item(dcls: type[T_dataclass], backend: str):
         item = STD_REGISTRY.get_item_by_dcls(dcls, backend)
         if item is None:
             raise ValueError(
@@ -438,12 +438,12 @@ class PFLParseContext(PFLErrorFormatContext):
                  func_globals: Any,
                  var_preproc: Callable[[Any], "PFLProcessedVarMeta"],
                  backend: str = "js",
-                 temp_std_items: Optional[dict[Type, StdRegistryItem]] = None,
-                 cfg: Optional[PFLParseConfig] = None,
-                 eval_cfg: Optional[StaticEvalConfig] = None,
-                 node_to_constants: Optional[dict[ast.AST, "PFLCompileConstant"]] = None,
-                 compile_req: Optional["PFLCompileReq"] = None,
-                 func_need_to_compile: Optional[list["PFLCompileReq"]] = None,
+                 temp_std_items: dict[type, StdRegistryItem] | None = None,
+                 cfg: PFLParseConfig | None = None,
+                 eval_cfg: StaticEvalConfig | None = None,
+                 node_to_constants: dict[ast.AST, "PFLCompileConstant"] | None = None,
+                 compile_req: "PFLCompileReq | None" = None,
+                 func_need_to_compile: list["PFLCompileReq"] | None = None,
                  allow_inline_expand: bool = False):
         super().__init__(lines)
         # local states
@@ -473,12 +473,12 @@ class PFLParseContext(PFLErrorFormatContext):
             raise ValueError("compile_req is None, please set it before use.")
         return self.compile_req
 
-    @classmethod 
-    def from_outer_ctx(cls, ctx: Self, lines: list[str], func_globals: Any, 
-                 node_to_constants: Optional[dict[ast.AST, "PFLCompileConstant"]] = None,
-                 compile_req: Optional["PFLCompileReq"] = None, allow_inline_expand: bool = False):
+    @classmethod
+    def from_outer_ctx(cls, ctx: Self, lines: list[str], func_globals: Any,
+                 node_to_constants: dict[ast.AST, "PFLCompileConstant"] | None = None,
+                 compile_req: "PFLCompileReq | None" = None, allow_inline_expand: bool = False):
         assert not ctx._disable_type_check, "not supported inside decorator list"
-        new_ctx = cls(lines, func_globals, ctx.cache._var_preproc, ctx._backend, cfg=ctx.cfg, 
+        new_ctx = cls(lines, func_globals, ctx.cache._var_preproc, ctx._backend, cfg=ctx.cfg,
             eval_cfg=ctx.eval_cfg,
             node_to_constants=node_to_constants,
             compile_req=compile_req,
@@ -488,19 +488,19 @@ class PFLParseContext(PFLErrorFormatContext):
         new_ctx._func_need_to_compile = ctx._func_need_to_compile
         return new_ctx
 
-    @classmethod 
-    def create_root_ctx(cls, backend: str, 
+    @classmethod
+    def create_root_ctx(cls, backend: str,
             var_preproc: Callable[[Any], "PFLProcessedVarMeta"],
-            cfg: Optional[PFLParseConfig] = None, 
-            func_need_to_compile: Optional[list["PFLCompileReq"]] = None):
-        return cls([], {}, var_preproc, backend, cfg=cfg, func_need_to_compile=func_need_to_compile) 
+            cfg: PFLParseConfig | None = None,
+            func_need_to_compile: list["PFLCompileReq"] | None = None):
+        return cls([], {}, var_preproc, backend, cfg=cfg, func_need_to_compile=func_need_to_compile)
 
-    def get_compile_req(self, func: Callable, info: Optional["PFLExprFuncInfo"], meta: Optional["PFLCompileFuncMeta"], args_from_call: Optional[tuple[list["PFLExprInfo"], dict[str, "PFLExprInfo"]]] = None,
-                            self_type: Optional["PFLExprInfo"] = None,
+    def get_compile_req(self, func: Callable, info: "PFLExprFuncInfo | None", meta: "PFLCompileFuncMeta | None", args_from_call: tuple[list["PFLExprInfo"], dict[str, "PFLExprInfo"]] | None = None,
+                            self_type: "PFLExprInfo | None" = None,
                             is_prop: bool = False, is_method_def: bool = False,
-                            bound_self: Optional[Any] = None,
+                            bound_self: Any | None = None,
                             is_dcls: bool = False,
-                            local_ids: Optional[list[int]] = None) -> "PFLCompileReq":
+                            local_ids: list[int] | None = None) -> "PFLCompileReq":
         # args_from_call: used for template compile
         preproc_res = self.cache._var_preproc(func)
         func = preproc_res.value
@@ -519,13 +519,13 @@ class PFLParseContext(PFLErrorFormatContext):
         req = PFLCompileReq(func, func_uid, meta, info, args_from_call,
             self_type, is_prop, is_method_def, bound_self=bound_self,
             is_dcls=is_dcls, local_ids=local_ids)
-        return req 
+        return req
 
-    def enqueue_func_compile(self, func: Callable, info: "PFLExprFuncInfo", args_from_call: Optional[tuple[list["PFLExprInfo"], dict[str, "PFLExprInfo"]]] = None,
-                            self_type: Optional["PFLExprInfo"] = None,
+    def enqueue_func_compile(self, func: Callable, info: "PFLExprFuncInfo", args_from_call: tuple[list["PFLExprInfo"], dict[str, "PFLExprInfo"]] | None = None,
+                            self_type: "PFLExprInfo | None" = None,
                             is_prop: bool = False, is_method_def: bool = False,
-                            bound_self: Optional[Any] = None,
-                            local_ids: Optional[list[int]] = None):
+                            bound_self: Any | None = None,
+                            local_ids: list[int] | None = None):
         req = self.get_compile_req(func, info, None, args_from_call,
             self_type=self_type,
             is_prop=is_prop, is_method_def=is_method_def,
@@ -535,14 +535,14 @@ class PFLParseContext(PFLErrorFormatContext):
         self.depend_compilables.append(info.func_uid)
         return req
 
-    def enqueue_dcls_compile(self, func: Callable, info: "PFLExprFuncInfo", args_from_call: Optional[tuple[list["PFLExprInfo"], dict[str, "PFLExprInfo"]]] = None,
-            self_type: Optional["PFLExprInfo"] = None):
+    def enqueue_dcls_compile(self, func: Callable, info: "PFLExprFuncInfo", args_from_call: tuple[list["PFLExprInfo"], dict[str, "PFLExprInfo"]] | None = None,
+            self_type: "PFLExprInfo | None" = None):
         req = self.get_compile_req(func, info, None, args_from_call, is_dcls=True, self_type=self_type)
         self._func_need_to_compile.append(req)
         return req
 
 _PFLPARSE_CONTEXT: contextvars.ContextVar[
-    Optional[PFLParseContext]] = contextvars.ContextVar("PFLParseContext",
+    PFLParseContext | None] = contextvars.ContextVar("PFLParseContext",
                                                         default=None)
 
 
@@ -575,13 +575,13 @@ def get_parse_context():
 def get_parse_cache():
     ctx = _PFLPARSE_CONTEXT.get()
     if ctx is None:
-        return None 
+        return None
     return ctx.cache
 
 def get_eval_cfg_in_parse_ctx():
     ctx = _PFLPARSE_CONTEXT.get()
     if ctx is None:
-        return None 
+        return None
     return ctx.eval_cfg
 
 
@@ -599,17 +599,17 @@ class PFLFuncArgFlag(enum.IntEnum):
 class PFLExprFuncArgInfo:
     name: str
     type: 'PFLExprInfo'
-    default: Union[Undefined, Any] = undefined
-    default_type: Union[Undefined, "PFLExprInfo"] = undefined
+    default: Undefined | Any = undefined
+    default_type: "Undefined | PFLExprInfo" = undefined
     flag: int = int(PFLFuncArgFlag.IS_TYPE_PARSED)
     # is_vaargs: bool = False
     # # for lazy-parsed dcls field.
     # is_type_parsed: bool = True
     # is_kw_vaargs: bool = False
-    # is_template_fn_arg_spec: bool = False 
-    template_fn_arg_spec_idx: Optional[int] = None
+    # is_template_fn_arg_spec: bool = False
+    template_fn_arg_spec_idx: int | None = None
 
-    @property 
+    @property
     def is_vaargs(self) -> bool:
         return (self.flag & PFLFuncArgFlag.IS_VAARGS) != 0
 
@@ -669,15 +669,15 @@ class PFLExprFuncArgInfo:
         }
         if self.flag > 0:
             res["flag"] = self.flag
-        return res 
+        return res
 
 _T = TypeVar("_T")
 
 @dataclasses.dataclass
 class FuncMatchResult(Generic[_T]):
-    args: list[tuple[PFLExprFuncArgInfo, Union[_T, Undefined]]]
-    vararg: Optional[tuple[PFLExprFuncArgInfo, list[_T]]] = None
-    var_kwarg: Optional[tuple[PFLExprFuncArgInfo, dict[str, _T]]] = None
+    args: list[tuple[PFLExprFuncArgInfo, _T | Undefined]]
+    vararg: tuple[PFLExprFuncArgInfo, list[_T]] | None = None
+    var_kwarg: tuple[PFLExprFuncArgInfo, dict[str, _T]] | None = None
 
     def __post_init__(self):
         for a, _ in self.args:
@@ -703,19 +703,19 @@ class PFLExprFuncInfo:
     # is_method: bool = False
     # is_property: bool = False
     flag: int = 0
-    raw_func: Optional[Callable] = None
+    raw_func: Callable | None = None
     # overload: when you define a function with overloads, the signature of origin function
     # will be ignored, and the overloads will be used instead.
     # keep in mind that if your f has three overloads, the first overload will be saved in main PFLExprInfo.
     # other overloads will be saved in `overloads`.
-    overloads: Optional[list["PFLExprFuncInfo"]] = None
+    overloads: list["PFLExprFuncInfo"] | None = None
 
-    compilable_meta: Optional["PFLCompileFuncMeta"] = None
+    compilable_meta: "PFLCompileFuncMeta | None" = None
     func_uid: str = ""
     # is_dcls: bool = False
     # is_user_dcls: bool = False
     # when some function is called as a bound method, this field is set to the type of the 'Self'.
-    bound_self_type: Optional["PFLExprInfo"] = None
+    bound_self_type: "PFLExprInfo | None" = None
     has_template_fn_spec: bool = False
     _arg_name_to_idx: dict[str, int] = dataclasses.field(default_factory=dict)
     _vararg_pos: int = -1
@@ -724,7 +724,7 @@ class PFLExprFuncInfo:
 
     @property
     def is_method(self) -> bool:
-        return (self.flag & PFLFuncInfoFlag.IS_METHOD) != 0    
+        return (self.flag & PFLFuncInfoFlag.IS_METHOD) != 0
 
     @is_method.setter
     def is_method(self, val: bool):
@@ -768,7 +768,7 @@ class PFLExprFuncInfo:
 
     @property
     def is_compiler_fn(self) -> bool:
-        return (self.flag & PFLFuncInfoFlag.IS_COMPILER_FN) != 0    
+        return (self.flag & PFLFuncInfoFlag.IS_COMPILER_FN) != 0
 
     @is_compiler_fn.setter
     def is_compiler_fn(self, val: bool):
@@ -782,7 +782,7 @@ class PFLExprFuncInfo:
             self._arg_name_to_idx[a.name] = i
             if a.is_vaargs:
                 self._vararg_pos = i
-    
+
     def __str__(self) -> str:
         args_str = []
         for arg in self.args:
@@ -825,7 +825,7 @@ class PFLExprFuncInfo:
                 "return_type": self.return_type.to_dict() if self.return_type is not None else None,
             })
         return res
-    
+
     def shallow_copy(self) -> "PFLExprFuncInfo":
         # if is dcls, args contains some mutable data, so we must copy
         # it. other fields are safe (immutable).
@@ -834,12 +834,12 @@ class PFLExprFuncInfo:
 
     def is_template(self):
         if self.compilable_meta is None:
-            return False 
+            return False
         return self.compilable_meta.is_template
 
     def is_always_inline(self):
         if self.compilable_meta is None:
-            return False 
+            return False
         return self.compilable_meta.always_inline
 
     def need_delayed_processing(self):
@@ -847,7 +847,7 @@ class PFLExprFuncInfo:
 
     def typevar_substitution(self, typevar_map: Mapping[TypeVar, "PFLExprInfo"]) -> Self:
         # we assume new type don't contains typevar.
-        ret = self.return_type 
+        ret = self.return_type
         if ret is not None:
             ret = ret.typevar_substitution(typevar_map)
         return dataclasses.replace(self, args=[c.typevar_substitution(typevar_map) for c in self.args], return_type=ret)
@@ -876,7 +876,7 @@ class PFLExprFuncInfo:
         else:
             if self.is_template():
                 raise ValueError(f"field({field_name}) must be set by delayed_init_set_field_type before get attr.")
-            assert self.raw_func is not None 
+            assert self.raw_func is not None
             # type_hints = get_type_hints_with_cache(self.raw_func, include_extras=True)
             type_hints = resolve_type_hints_with_cache(self.raw_func)
             anno = type_hints[field.name]
@@ -885,16 +885,16 @@ class PFLExprFuncInfo:
                                             is_type=False,
                                             allow_union=False,
                                             allow_type_var=False)
-            field.is_type_parsed = True 
+            field.is_type_parsed = True
             field.type = arg_type
             return field
 
     @classmethod
     def from_dcls_type(cls,
-                       dcls: Type[DataclassType],
-                       external_annos: Optional[dict[str, Any]] = None,
+                       dcls: type[DataclassType],
+                       external_annos: dict[str, Any] | None = None,
                        delay_parse_field: bool = False,
-                       external_local_ids: Optional[list[int]] = None) -> Self:
+                       external_local_ids: list[int] | None = None) -> Self:
         # type_hints = get_type_hints_with_cache(dcls, include_extras=True)
         type_hints = resolve_type_hints_with_cache(dcls)
 
@@ -930,7 +930,7 @@ class PFLExprFuncInfo:
             arg.is_type_parsed = annotype is not None
             args.append(arg)
         return_type = PFLExprInfo(
-            PFLExprType.DATACLASS_OBJECT, 
+            PFLExprType.DATACLASS_OBJECT,
             annotype=parse_type_may_optional_undefined(dcls),
         )
         # TODO do we need this?
@@ -955,15 +955,15 @@ class PFLExprFuncInfo:
                 res._locals_ids = external_local_ids + [cnt]
         res.func_uid = func_uid
         return_type.dcls_info = res
-        return res 
+        return res
 
-    @staticmethod 
+    @staticmethod
     def _get_local_defined_cls_fn_uid(obj: Any, func_uid: str):
         cnt = PFLExprFuncInfo._get_local_defined_cls_fn_cnts(obj, func_uid)
-        func_uid = func_uid.replace("<locals>", f"<locals>-{cnt}") 
+        func_uid = func_uid.replace("<locals>", f"<locals>-{cnt}")
         return func_uid
 
-    @staticmethod 
+    @staticmethod
     def _get_local_defined_cls_fn_cnts(obj: Any, func_uid: str):
         locals_cache = get_parse_cache_checked()._local_cls_fn_cache
         if func_uid not in locals_cache:
@@ -981,9 +981,9 @@ class PFLExprFuncInfo:
                        name: str,
                        sig: inspect.Signature,
                        is_bound_method: bool = False,
-                       self_type: Optional[AnnotatedType] = None,
-                       overload_sigs: Optional[list[inspect.Signature]] = None,
-                       raw_func: Optional[Callable] = None,
+                       self_type: AnnotatedType | None = None,
+                       overload_sigs: list[inspect.Signature] | None = None,
+                       raw_func: Callable | None = None,
                        delay_parse_args: bool = False) -> Self:
         cnt = 0
         args: list[PFLExprFuncArgInfo] = []
@@ -991,7 +991,7 @@ class PFLExprFuncInfo:
         template_spec_arg_meta_idx: dict[str, int] = {}
         template_spec_meta_idx: dict[str, int] = {}
         for param in sig.parameters.values():
-            is_template_fn_arg_spec: bool = False 
+            is_template_fn_arg_spec: bool = False
             if is_bound_method and cnt == 0:
                 continue
             if is_method and cnt == 0:
@@ -1003,7 +1003,7 @@ class PFLExprFuncInfo:
                 else:
                     assert param.annotation is not inspect.Parameter.empty, f"param {param.name} must have annotation"
                     if param.annotation is Self:
-                        assert self_type is not None 
+                        assert self_type is not None
                         annotype = self_type
                     else:
                         anno = param.annotation
@@ -1046,8 +1046,8 @@ class PFLExprFuncInfo:
         if sig.return_annotation is not inspect.Parameter.empty:
             if sig.return_annotation is not None:
                 if sig.return_annotation is Self:
-                    assert self_type is not None 
-                    annotype = self_type 
+                    assert self_type is not None
+                    annotype = self_type
                 else:
                     ret_anno = sig.return_annotation
                     annotype = parse_type_may_optional_undefined(
@@ -1081,9 +1081,9 @@ class PFLExprFuncInfo:
             if self.args:
                 max_num_args -= int(self.args[-1].is_kw_vaargs)
             assert num_query_args_fake <= max_num_args, f"func {self} expect at most {max_num_args} pos args, but got {len(args)}"
-        match_args: list[tuple[PFLExprFuncArgInfo, Union[_T, Undefined]]] = []
-        match_vararg: Optional[tuple[PFLExprFuncArgInfo, list[_T]]] = None
-        match_var_kwarg: Optional[tuple[PFLExprFuncArgInfo, dict[str, _T]]] = None
+        match_args: list[tuple[PFLExprFuncArgInfo, _T | Undefined]] = []
+        match_vararg: tuple[PFLExprFuncArgInfo, list[_T]] | None = None
+        match_var_kwarg: tuple[PFLExprFuncArgInfo, dict[str, _T]] | None = None
         if self._vararg_pos >= 0:
             match_vararg = (self.args[self._vararg_pos], [])
         if self.args and self.args[-1].is_kw_vaargs:
@@ -1119,7 +1119,7 @@ class PFLExprFuncInfo:
         return res
 
     def get_bounded_type(self, bound_self: "PFLExprInfo"):
-        new_ovs = None 
+        new_ovs = None
         if self.overloads is not None:
             new_ovs = [o.get_bounded_type(bound_self) for o in self.overloads]
         return dataclasses.replace(self, bound_self_type=bound_self, overloads=new_ovs)
@@ -1136,33 +1136,33 @@ class PFLExprInfo:
     flag: int = 0
     # has_optional: bool = False
     # has_undefined: bool = False
-    proxy_dcls: Optional[Any] = None
+    proxy_dcls: Any | None = None
     disable_dcls_ctor: bool = False
     # for custom dataclass
     mapped: str = ""
     # for container and dataclass
-    annotype: Optional[AnnotatedType] = None
+    annotype: AnnotatedType | None = None
     anno_metadatas_ext: list[Any] = dataclasses.field(default_factory=list)
     # when this expr is function, this may be set. (dataclass ctor is lazy-parsed).
-    func_info: Optional[PFLExprFuncInfo] = None
-    dcls_info: Optional[PFLExprFuncInfo] = None
+    func_info: PFLExprFuncInfo | None = None
+    dcls_info: PFLExprFuncInfo | None = None
 
     # indicate this function/operator result use a compiled function, not stdlib function.
     # we need to get inside when evaluation
-    compiled_uid: Optional[str] = None
+    compiled_uid: str | None = None
     # currently only used by subscript, requires two functions (__getitem__ and __setitem__)
-    additional_compiled_uid: Optional[str] = None
-    delayed_compile_req: Optional[Any] = None
+    additional_compiled_uid: str | None = None
+    delayed_compile_req: Any | None = None
     # for dataclass in function arg
     # is_stdlib: bool = False
     # for meta call (type validation, shape inference, etc)
     # TODO should it be sent to frontend?
-    _metadata: Union[Undefined, Any] = undefined
-    _meta_infer: Optional[Callable[..., Optional[PFLMetaInferResult]]] = None
+    _metadata: Undefined | Any = undefined
+    _meta_infer: Callable[..., PFLMetaInferResult | None] | None = None
     _force_meta_infer: bool = False
-    _static_type_infer: Optional[Callable[..., Any]] = None
-    _constexpr_data: Union[Undefined, Any] = undefined
-    _ld_st: Union[Undefined, "PFLExprInfo"] = undefined
+    _static_type_infer: Callable[..., Any] | None = None
+    _constexpr_data: Undefined | Any = undefined
+    _ld_st: "Undefined | PFLExprInfo" = undefined
 
     def get_load_st(self) -> "PFLExprInfo":
         # if we encounter if that can remove Optional/Undefined,
@@ -1171,7 +1171,7 @@ class PFLExprInfo:
             return self._ld_st
         return self
 
-    @property 
+    @property
     def has_optional(self) -> bool:
         return (self.flag & PFLExprInfoFlags.HAS_OPTIONAL) != 0
 
@@ -1260,7 +1260,7 @@ class PFLExprInfo:
                 # TODO better repr for template function
                 res = f"template_func_no_spec(...)"
             else:
-                assert self.func_info is not None 
+                assert self.func_info is not None
                 res = str(self.func_info)
         else:
             res = _BASE_TYPE_TO_STRING[self.type]
@@ -1294,7 +1294,7 @@ class PFLExprInfo:
         res.has_undefined = False
         return res
 
-    @property 
+    @property
     def is_user_dcls(self):
         return self.dcls_info is not None and self.dcls_info.is_user_dcls
 
@@ -1310,18 +1310,18 @@ class PFLExprInfo:
                       is_type: bool = False,
                       allow_union: bool = False,
                       allow_type_var: bool = False,
-                      parse_cache: Optional[PFLParseCache] = None,
-                      proxy_dcls: Optional[Type[DataclassType]] = None,
+                      parse_cache: PFLParseCache | None = None,
+                      proxy_dcls: type[DataclassType] | None = None,
                       allow_param_spec: bool = False,
-                      external_local_ids: Optional[list[int]] = None) -> Self:
+                      external_local_ids: list[int] | None = None) -> Self:
         # nested union/typevar isn't supported
         if annotype.origin_type in BASE_ANNO_TYPE_TO_PFLSTATIC_TYPE:
             res = cls(BASE_ANNO_TYPE_TO_PFLSTATIC_TYPE[annotype.origin_type])
             # set metadata directly for const value types
             if res.type == PFLExprType.NONE_TYPE:
-                res.metadata = None 
+                res.metadata = None
             elif res.type == PFLExprType.ELLIPSIS:
-                res.metadata = ... 
+                res.metadata = ...
         elif annotype.is_type_var():
             if allow_type_var:
                 res = cls(PFLExprType.GENERIC_TYPE)
@@ -1380,7 +1380,7 @@ class PFLExprInfo:
                 res.dcls_info = PFLExprFuncInfo.from_dcls_type(
                     annotype.origin_type, delay_parse_field=True,
                     external_local_ids=external_local_ids)
-                res.dcls_info.is_dcls = True 
+                res.dcls_info.is_dcls = True
                 res.dcls_info.is_user_dcls = not res.is_stdlib
             if is_type:
                 res.proxy_dcls = proxy_dcls
@@ -1396,9 +1396,9 @@ class PFLExprInfo:
         elif annotype.is_callable():
             # first_child = annotype.child_types[0]
             # assert first_child is not Ellipsis, "Callable[..., ReturnType] isn't supported, use full spec or use ParamSpec."
-            
+
             # if isinstance(first_child, ParamSpec):
-            #     pass 
+            #     pass
             raise NotImplementedError
 
         elif annotype.origin_type is slice:
@@ -1416,7 +1416,7 @@ class PFLExprInfo:
             res.dcls_info = PFLExprFuncInfo.from_dcls_type(
                 annotype.origin_type, delay_parse_field=True,
                 external_local_ids=external_local_ids)
-            res.dcls_info.is_dcls = True 
+            res.dcls_info.is_dcls = True
             res.dcls_info.is_user_dcls = False
 
         res.annotype = annotype
@@ -1424,7 +1424,7 @@ class PFLExprInfo:
         res.has_undefined = annotype.is_undefined
         if not is_type and get_parse_context() is not None:
             builtin_proxy = get_parse_cache_checked().cached_try_get_proxy_dcls_by_mapped_type(annotype.origin_type)
-            res.proxy_dcls = cast(Type[DataclassType], builtin_proxy.dcls) if builtin_proxy is not None else None
+            res.proxy_dcls = cast(type[DataclassType], builtin_proxy.dcls) if builtin_proxy is not None else None
         return res
 
 
@@ -1454,20 +1454,20 @@ class PFLExprInfo:
         else:
             raise ValueError(f"Unsupported constant value type: {type(value)}")
         st.annotype = parse_type_may_optional_undefined(type(value))
-        return st 
+        return st
 
     @classmethod
     def from_signature(cls,
                        name: str,
                        sig: inspect.Signature,
                        is_bound_method: bool = False,
-                       self_type: Optional[AnnotatedType] = None,
-                       overload_sigs: Optional[list[inspect.Signature]] = None,
-                       raw_func: Optional[Callable] = None,
-                       compilable_meta: Optional["PFLCompileFuncMeta"] = None,
+                       self_type: AnnotatedType | None = None,
+                       overload_sigs: list[inspect.Signature] | None = None,
+                       raw_func: Callable | None = None,
+                       compilable_meta: "PFLCompileFuncMeta | None" = None,
                        delay_parse_args: bool = False,
                        is_compiler_fn: bool = False) -> Self:
-        res_info = PFLExprFuncInfo.from_signature(name, sig, is_bound_method=is_bound_method, 
+        res_info = PFLExprFuncInfo.from_signature(name, sig, is_bound_method=is_bound_method,
             self_type=self_type, overload_sigs=overload_sigs,
             delay_parse_args=delay_parse_args)
         if raw_func is not None:
@@ -1480,11 +1480,11 @@ class PFLExprInfo:
 
     @classmethod
     def from_dcls_type(cls,
-                       dcls: Type[DataclassType],
-                       external_annos: Optional[dict[str, Any]] = None,
-                       compilable_meta: Optional["PFLCompileFuncMeta"] = None,
+                       dcls: type[DataclassType],
+                       external_annos: dict[str, Any] | None = None,
+                       compilable_meta: "PFLCompileFuncMeta | None" = None,
                        delay_parse_field: bool = False,
-                       external_local_ids: Optional[list[int]] = None) -> Self:
+                       external_local_ids: list[int] | None = None) -> Self:
         res_info = PFLExprFuncInfo.from_dcls_type(dcls, external_annos, delay_parse_field,
             external_local_ids=external_local_ids)
         if compilable_meta is not None:
@@ -1537,7 +1537,7 @@ class PFLExprInfo:
     def check_support_compare_op(self, op: CompareType, other_st: Self, msg: str = ""):
         if self.type == PFLExprType.STRING and other_st.type == PFLExprType.STRING:
             assert op in [CompareType.EQUAL, CompareType.NOT_EQUAL], "only support ==/!= for string type"
-            return 
+            return
         left_support = self.support_binary_op()
         right_support = other_st.support_binary_op()
         assert left_support and right_support, f"not support binary op for {self} vs {other_st}, {msg}"
@@ -1545,11 +1545,11 @@ class PFLExprInfo:
     def check_support_binary_op(self, op: BinOpType, other_st: Self, msg: str = ""):
         if self.type == PFLExprType.STRING and other_st.type == PFLExprType.STRING:
             assert op == BinOpType.ADD, "only support + for string type"
-            return 
+            return
         left_support = self.support_binary_op()
         right_support = other_st.support_binary_op()
         assert left_support and right_support, f"not support binary op for {self} vs {other_st}, {msg}"
-    
+
     def check_support_unary_op(self, msg: str = ""):
         assert self.type in _TYPE_SUPPORT_UNARY_OP, f"not support unary op for {self}, {msg}"
 
@@ -1558,8 +1558,8 @@ class PFLExprInfo:
             first = self.childs[0]
             for c in self.childs[1:]:
                 if not c.is_equal_type(first):
-                    return False 
-            return True 
+                    return False
+            return True
         return False
 
     def _get_base_number_type_priority(self, ty: Any):
@@ -1572,7 +1572,7 @@ class PFLExprInfo:
         else:
             raise NotImplementedError
 
-    def check_support_binary_op_and_promotion(self, op: BinOpType, other: Self) -> Optional[AnnotatedType]:
+    def check_support_binary_op_and_promotion(self, op: BinOpType, other: Self) -> AnnotatedType | None:
         self.check_support_binary_op(op, other)
         support_prompt = [PFLExprType.NUMBER, PFLExprType.BOOL]
         if self.type in support_prompt and other.type in support_prompt:
@@ -1655,7 +1655,7 @@ class PFLExprInfo:
             raise ValueError("metadata is not set")
         return res
 
-    def has_metadata(self, *ty: Type[Any]):
+    def has_metadata(self, *ty: type[Any]):
         if not ty:
             return not isinstance(self.metadata, Undefined)
         else:
@@ -1664,7 +1664,7 @@ class PFLExprInfo:
     def has_constexpr_data(self):
         return not isinstance(self._constexpr_data, Undefined)
 
-    def get_constexpr_checked(self, ty: Type[_T]) -> _T:
+    def get_constexpr_checked(self, ty: type[_T]) -> _T:
         res = self._constexpr_data
         assert isinstance(self._constexpr_data, ty), f"constexpr type {type(self._constexpr_data)} is not {ty}"
         return cast(_T, res)
@@ -1677,7 +1677,7 @@ class PFLExprInfo:
         return res
 
     @metadata.setter
-    def metadata(self, value: Union[Undefined, Any]):
+    def metadata(self, value: Undefined | Any):
         from .pfl_ast import PFLAstNodeBase
         assert not isinstance(value, PFLAstNodeBase)
         if self.annotype is not None:
@@ -1700,7 +1700,7 @@ class PFLExprInfo:
             res.extend(self.annotype.annometa)
         return res
 
-    def get_anno_metadata(self, ty: Type[_T]) -> Optional[_T]:
+    def get_anno_metadata(self, ty: type[_T]) -> _T | None:
         candidate = self.get_anno_metadatas()
         for c in candidate:
             if isinstance(c, ty):
@@ -1710,10 +1710,10 @@ class PFLExprInfo:
     def get_metadata(self, default: Any = None):
         res = self.metadata
         if isinstance(self.metadata, Undefined):
-            return default 
+            return default
         return res
 
-    def get_metadata_checked(self, ty: Type[_T]) -> _T:
+    def get_metadata_checked(self, ty: type[_T]) -> _T:
         res = self.metadata
         assert isinstance(self.metadata, ty), f"metadata type {type(self.metadata)} is not {ty}"
         return cast(_T, res)
@@ -1729,7 +1729,7 @@ class PFLExprInfo:
                 raise ValueError(
                     f"can't find typevar {self.annotype.origin_type} in typevar_map: {typevar_map}")
         else:
-            fn_info: Optional[PFLExprFuncInfo] = None 
+            fn_info: PFLExprFuncInfo | None = None
             if self.func_info is not None:
                 fn_info = self.func_info.typevar_substitution(typevar_map)
             return dataclasses.replace(self, childs=[
@@ -1745,7 +1745,7 @@ class PFLExprInfo:
         self_is_unk_or_any = self.type in unk_or_any_types
         other_is_unk_or_any = other.type in unk_or_any_types
         if self_is_unk_or_any:
-            return other 
+            return other
         elif other_is_unk_or_any:
             return self
         else:
@@ -1791,25 +1791,25 @@ def varparam_fn(name: str, anno: Any):
 class PFLStdlibFuncMeta:
     # for type meta infer, e.g. calc all static ndarray shape and dtype
     # to generate cpp code.
-    meta_infer: Optional[Callable[..., Optional[PFLMetaInferResult]]] = None
+    meta_infer: Callable[..., PFLMetaInferResult | None] | None = None
     # currently only at least one argument has metadata, meta_infer will be called.
     # if some argument has constexpr data, meta_infer can't be called.
     force_meta_infer: bool = False
     # used to simplify std annotation code
-    take_overloads_fn: Optional[Callable] = None
+    take_overloads_fn: Callable | None = None
     # if any stdlib func define this, we will use this to infer type instead of annotation.
-    static_type_infer: Optional[Callable[..., Any]] = None
+    static_type_infer: Callable[..., Any] | None = None
     # wben some args is constexpr in func call,
     # we can create a partial-constexpr data.
-    constexpr_infer: Optional[Callable[..., Any]] = None
-
-    
-T_callable = TypeVar("T_callable", bound=Callable[..., Optional[PFLMetaInferResult]])
+    constexpr_infer: Callable[..., Any] | None = None
 
 
-def mark_meta_infer(fn: Union[Callable, property]):
+T_callable = TypeVar("T_callable", bound=Callable[..., PFLMetaInferResult | None])
+
+
+def mark_meta_infer(fn: Callable | property):
     if isinstance(fn, property):
-        assert fn.fget is not None 
+        assert fn.fget is not None
         fn_func = fn.fget
     else:
         fn_func = fn
@@ -1840,11 +1840,11 @@ def register_backend(backend: str, config: PFLParseConfig):
 class PFLInlineRunEnv:
     kwargs: dict[str, Any] = dataclasses.field(default_factory=dict)
     # if not exists, we use annotations from kwargs.
-    annotations: Optional[dict[str, Any]] = None
+    annotations: dict[str, Any] | None = None
     contexts: list[contextlib.AbstractContextManager] = dataclasses.field(default_factory=list)
-    userdata: Optional[Any] = None
+    userdata: Any | None = None
 
-    def get_userdata_typed(self, ty: Type[T]) -> T:
+    def get_userdata_typed(self, ty: type[T]) -> T:
         assert isinstance(self.userdata, ty)
         return self.userdata
 
@@ -1852,17 +1852,17 @@ class PFLInlineRunEnv:
 @dataclasses.dataclass
 class PFLCompileFuncMeta:
     # indicate a function or class (TODO) can be compiled.
-    backends: Optional[list[str]] = None
+    backends: list[str] | None = None
     # used by debugger/simulator.
-    inline_run_env_fn: Optional[Callable[..., PFLInlineRunEnv]] = None
+    inline_run_env_fn: Callable[..., PFLInlineRunEnv] | None = None
     is_template: bool = False
     always_inline: bool = False
-    userdata: Optional[Any] = None
+    userdata: Any | None = None
     # there is no template variable in python, so we can use this to indicate
     # args that can be constexpr (not reqiured).
     # if set, is_template must be True.
     # for dataclass, this indicates fields that can be constexpr (TODO unused for now).
-    constexpr_args: Optional[set[str]] = None
+    constexpr_args: set[str] | None = None
     def need_delayed_processing(self):
         return self.is_template or self.always_inline
 
@@ -1880,25 +1880,25 @@ class PFLCompileReq:
     func_or_dcls: Callable
     uid: str
     meta: PFLCompileFuncMeta
-    info: Optional[PFLExprFuncInfo] = None
-    args_from_call: Optional[tuple[list["PFLExprInfo"], dict[str, "PFLExprInfo"]]] = None
-    self_type: Optional[Union[PFLExprInfo, AnnotatedType]] = None
-    is_prop: bool = False 
+    info: PFLExprFuncInfo | None = None
+    args_from_call: tuple[list["PFLExprInfo"], dict[str, "PFLExprInfo"]] | None = None
+    self_type: PFLExprInfo | AnnotatedType | None = None
+    is_prop: bool = False
     is_method_def: bool = False
     # jit compile may need this.
-    external_anno: Optional[tuple[dict[str, Any], Any]] = None
+    external_anno: tuple[dict[str, Any], Any] | None = None
     # bounded object if func is a method.
     # usually used for meta-programming (use self.xxx as constant.)
-    bound_self: Optional[Any] = None
+    bound_self: Any | None = None
     # if some arguments are constexpr, we will use this to inline expand if.
-    constexpr_args: Optional[dict[str, Any]] = None
+    constexpr_args: dict[str, Any] | None = None
     is_dcls: bool = False
     dcls_infer_field_type: bool = False
-    local_ids: Optional[list[int]] = None
+    local_ids: list[int] | None = None
 
     def __post_init__(self):
         if self.is_method_def:
-            assert self.self_type is not None 
+            assert self.self_type is not None
 
     def __str__(self):
         if self.is_dcls:
@@ -1918,7 +1918,7 @@ class PFLCompileReq:
                 prefix += "[always-inline]"
             return f"{prefix} {self.uid}"
 
-    def get_func_compile_uid(self, delayed_info: Optional[PFLExprFuncInfo] = None) -> str:
+    def get_func_compile_uid(self, delayed_info: PFLExprFuncInfo | None = None) -> str:
         local_ids = self.local_ids if self.local_ids is not None else []
         local_ids_strs = []
         if local_ids:
@@ -1928,7 +1928,7 @@ class PFLCompileReq:
             desc = "cls"
             if self.meta.is_template:
                 flag |= PFLCompilableFlags.IS_TEMPLATE
-                assert self.info is not None 
+                assert self.info is not None
                 desc = str(self.info)
             return UniqueTreeId.from_parts([self.uid, str(PFLCompilableType.DATACLASS), str(flag), desc, *local_ids_strs]).uid_encoded
         if self.bound_self is None and not self.meta.is_template:
@@ -1942,7 +1942,7 @@ class PFLCompileReq:
             if delayed_info is not None:
                 info = delayed_info
             else:
-                assert self.info is not None 
+                assert self.info is not None
                 info = self.info
             flag = PFLCompilableFlags.IS_TEMPLATE
             return UniqueTreeId.from_parts([self.uid, str(PFLCompilableType.FUNCTION), str(flag), f"fn-{info}", *local_ids_strs]).uid_encoded
@@ -1954,20 +1954,20 @@ class PFLCompileReq:
 def mark_pfl_compilable(fn: T) -> T: ...
 
 @overload
-def mark_pfl_compilable(fn: None = None, *, backends: Optional[list[str]] = None, 
-        inline_run_env_fn: Optional[Callable[[], PFLInlineRunEnv]] = None, is_template: bool = False, 
-        always_inline: bool = False, meta: Optional[PFLCompileFuncMeta] = None,
-        constexpr_args: Optional[Sequence[str]] = None,
-        userdata: Optional[dict[str, Any]] = None) -> Callable[[T], T]: ...
+def mark_pfl_compilable(fn: None = None, *, backends: list[str] | None = None,
+        inline_run_env_fn: Callable[[], PFLInlineRunEnv] | None = None, is_template: bool = False,
+        always_inline: bool = False, meta: PFLCompileFuncMeta | None = None,
+        constexpr_args: Sequence[str] | None = None,
+        userdata: dict[str, Any] | None = None) -> Callable[[T], T]: ...
 
 @register_pfl_std(mapped_name="compiler_mark_pfl_compilable", backend=None, _internal_disable_type_check=True)
-def mark_pfl_compilable(fn: Optional[T] = None, *, backends: Optional[list[str]] = None, 
-        inline_run_env_fn: Optional[Callable[[], PFLInlineRunEnv]] = None, is_template: bool = False, 
-        always_inline: bool = False, meta: Optional[PFLCompileFuncMeta] = None,
-        constexpr_args: Optional[Sequence[str]] = None,
-        userdata: Optional[dict[str, Any]] = None) -> Union[T, Callable[[T], T]]:
+def mark_pfl_compilable(fn: T | None = None, *, backends: list[str] | None = None,
+        inline_run_env_fn: Callable[[], PFLInlineRunEnv] | None = None, is_template: bool = False,
+        always_inline: bool = False, meta: PFLCompileFuncMeta | None = None,
+        constexpr_args: Sequence[str] | None = None,
+        userdata: dict[str, Any] | None = None) -> T | Callable[[T], T]:
     def wrapper(fn_wrapped: T) -> T:
-        prev_meta: Optional[PFLCompileFuncMeta] = getattr(fn_wrapped, PFL_COMPILE_META_ATTR, None)
+        prev_meta: PFLCompileFuncMeta | None = getattr(fn_wrapped, PFL_COMPILE_META_ATTR, None)
         constexpr_args_ = constexpr_args
         if constexpr_args_ is not None:
             constexpr_args_set = set(constexpr_args_)
@@ -1994,24 +1994,24 @@ def mark_pfl_compilable(fn: Optional[T] = None, *, backends: Optional[list[str]]
     else:
         return wrapper(fn)
 
-def get_compilable_meta(fn: Callable) -> Optional[PFLCompileFuncMeta]:
-    meta: Optional[PFLCompileFuncMeta] = getattr(fn, PFL_COMPILE_META_ATTR, None)
+def get_compilable_meta(fn: Callable) -> PFLCompileFuncMeta | None:
+    meta: PFLCompileFuncMeta | None = getattr(fn, PFL_COMPILE_META_ATTR, None)
     if meta is None:
         return None
     return meta
 
 
-def configure_std_func(*, take_overloads_fn: Optional[Callable] = None, meta_infer: Optional[Callable[..., Optional[PFLMetaInferResult]]] = None,
-                       static_type_infer: Optional[Callable[..., Any]] = None,
+def configure_std_func(*, take_overloads_fn: Callable | None = None, meta_infer: Callable[..., PFLMetaInferResult | None] | None = None,
+                       static_type_infer: Callable[..., Any] | None = None,
                        force_meta_infer: bool = False,
-                       constexpr_infer: Optional[Callable[..., Any]] = None) -> Callable[[T_base_callable], T_base_callable]:
+                       constexpr_infer: Callable[..., Any] | None = None) -> Callable[[T_base_callable], T_base_callable]:
     def wrapper(fn_wrapped: T_base_callable) -> T_base_callable:
         fn_unwrapped = unwrap_fn_static_cls_property(fn_wrapped)
 
         take_overloads_fn_ = take_overloads_fn
         if take_overloads_fn_ is not None:
             take_overloads_fn_ = unwrap_fn_static_cls_property(take_overloads_fn_)
-        prev_meta: Optional[PFLStdlibFuncMeta] = getattr(fn_unwrapped, PFL_FUNC_ANNO_META_ATTR, None)
+        prev_meta: PFLStdlibFuncMeta | None = getattr(fn_unwrapped, PFL_FUNC_ANNO_META_ATTR, None)
         if meta_infer is not None:
 
             meta_infer_set_first_arg = partial(meta_infer, fn_unwrapped)
@@ -2036,7 +2036,7 @@ def configure_std_func(*, take_overloads_fn: Optional[Callable] = None, meta_inf
         return cast(T_base_callable, fn_wrapped)
     return wrapper
 
-def evaluate_annotation_expr(annotation: Union[ast.expr, str]):
+def evaluate_annotation_expr(annotation: ast.expr | str):
     if not isinstance(annotation, str):
         ann_str = ast.unparse(annotation)
     else:
@@ -2067,10 +2067,10 @@ class PFLCompileConstantType(enum.IntEnum):
 @dataclasses.dataclass
 class PFLProcessedVarMeta:
     value: Any
-    is_static: bool = False 
+    is_static: bool = False
     is_classmethod: bool = False
     is_property: bool = False
-    compilable_meta: Optional[PFLCompileFuncMeta] = None
+    compilable_meta: PFLCompileFuncMeta | None = None
 
 
 @dataclasses.dataclass
@@ -2078,8 +2078,8 @@ class PFLCompileConstant:
     type: PFLCompileConstantType
     value: Any
     var_meta: PFLProcessedVarMeta
-    is_stdlib: bool = False 
-    bound_self: Optional[Any] = None
+    is_stdlib: bool = False
+    bound_self: Any | None = None
     is_compiler_fn: bool = False
 
 class PFLCompilableType(enum.IntEnum):

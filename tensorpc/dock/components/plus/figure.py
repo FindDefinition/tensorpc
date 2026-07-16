@@ -21,7 +21,7 @@ import dataclasses
 
 
 def as_dict_no_undefined_first_level(obj: Any):
-    res: Dict[str, Any] = {}
+    res: dict[str, Any] = {}
     for field in dataclasses.fields(obj):
         val = getattr(obj, field.name)
         if not isinstance(val, Undefined):
@@ -39,13 +39,13 @@ class HomogeneousMetricFigure(FlexBox):
         super().__init__()
         self.props.flexFlow = "row wrap"
         self.base_layout = chart.PlotlyLayout(width=width, height=height)
-        self.traces: List[chart.PlotlyTrace] = []
-        self._trace_dict: Dict[str, Dict[str, chart.PlotlyTrace]] = {}
+        self.traces: list[chart.PlotlyTrace] = []
+        self._trace_dict: dict[str, dict[str, chart.PlotlyTrace]] = {}
 
-    async def update_figures(self, keys_to_title: Dict[str, str]):
+    async def update_figures(self, keys_to_title: dict[str, str]):
         if not keys_to_title:
             return
-        plots: Dict[str, Component] = {}
+        plots: dict[str, Component] = {}
         for k, v in keys_to_title.items():
             new_layout = dataclasses.replace(self.base_layout, title=v)
             plots[k] = chart.Plotly().prop(data=[], layout=new_layout)
@@ -54,7 +54,7 @@ class HomogeneousMetricFigure(FlexBox):
     async def clear_figures(self):
         await self.set_new_layout({})
 
-    async def set_traces_visible(self, trace_ids: List[str], visible: bool):
+    async def set_traces_visible(self, trace_ids: list[str], visible: bool):
         ev = AppEvent("", [])
         for trace_id in trace_ids:
             assert trace_id in self._trace_dict, "your trace id not exists"
@@ -70,14 +70,14 @@ class HomogeneousMetricFigure(FlexBox):
         return await self.set_traces_visible([trace_id], visible)
 
     async def update_metric(self, x: NumberType, trace_id: str, color: str,
-                            metric_dict: Dict[str, NumberType]):
+                            metric_dict: dict[str, NumberType]):
         metric_dict_once = {x: [v] for x, v in metric_dict.items()}
         await self.update_metrics([x], trace_id, color, metric_dict_once)
 
-    async def update_metrics(self, x: List[NumberType], trace_id: str,
-                             color: str, metric_dict: Dict[str,
-                                                           List[NumberType]]):
-        figure_to_update: Dict[str, str] = {}
+    async def update_metrics(self, x: list[NumberType], trace_id: str,
+                             color: str, metric_dict: dict[str,
+                                                           list[NumberType]]):
+        figure_to_update: dict[str, str] = {}
         for k in metric_dict.keys():
             if k not in self._child_comps:
                 figure_to_update[k] = k

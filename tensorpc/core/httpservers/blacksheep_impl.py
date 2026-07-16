@@ -32,8 +32,8 @@ class BlacksheepWebsocketClient(WebsocketClientBase):
     def __init__(self,
                  id: str,
                  ws: WebSocket,
-                 serv_id_to_name: Dict[int, str],
-                 uid: Optional[int] = None,
+                 serv_id_to_name: dict[int, str],
+                 uid: int | None = None,
                  client_max_size: int = -1):
         super().__init__(id, serv_id_to_name, uid)
         self.ws = ws
@@ -191,7 +191,7 @@ class HttpService:
     async def file_upload_call(self, request: web.Request):
         files = await request.multipart()
         metadata = None
-        handled_fnames: List[str] = []
+        handled_fnames: list[str] = []
         for part in files:
             if part.name == b"data":
                 metadata = json.loads(part.data)

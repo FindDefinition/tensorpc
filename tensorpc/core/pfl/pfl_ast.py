@@ -114,7 +114,7 @@ def _dftype_with_gen_to_supported_methods(vt: Any):
 
 @dataclasses.dataclass
 class PFLStaticVar(PFLExprInfo):
-    name: Optional[str] = None
+    name: str | None = None
 
     def __repr__(self):
         return super().__repr__()
@@ -268,7 +268,7 @@ _PFL_COMPARE_TYPE_TO_REVERSE_METHOD_NAME = {
     CompareType.NOT_IN: "__contains__",
 }
 
-SourceLocType: TypeAlias = tuple[int, int, Optional[int], Optional[int]]
+SourceLocType: TypeAlias = tuple[int, int, int | None, int | None]
 
 def _is_unknown_or_any(st: PFLExprInfo) -> bool:
     return st.type == PFLExprType.UNKNOWN or st.type == PFLExprType.ANY
@@ -282,7 +282,7 @@ class PFLAstNodeBase:
     def get_source_loc_checked(self):
         end_l = self.source_loc[2]
         end_c = self.source_loc[3]
-        assert end_l is not None and end_c is not None 
+        assert end_l is not None and end_c is not None
         return (self.source_loc[0], self.source_loc[1], end_l, end_c)
 
     def get_range_start(self):
@@ -292,7 +292,7 @@ class PFLAstNodeBase:
         end_l = self.source_loc[2]
         end_c = self.source_loc[3]
         if end_l is None or end_c is None:
-            return None 
+            return None
         return (end_l, end_c)
 
     def in_range(self, lineno: int, column: int):
@@ -321,12 +321,12 @@ class PFLExpr(PFLAstNodeBase):
         default_factory=lambda: PFLExprInfo(PFLExprType.UNKNOWN))
     # is_const: Union[bool, Undefined] = undefined
 
-    @property 
+    @property
     def is_const(self) -> bool:
         return not isinstance(self.st._constexpr_data, Undefined)
 
     @staticmethod
-    def all_constexpr(*args: Optional["PFLExpr"]):
+    def all_constexpr(*args: "PFLExpr | None"):
         for arg in args:
             if arg is not None:
                 if arg.is_const != True:
@@ -334,7 +334,7 @@ class PFLExpr(PFLAstNodeBase):
         return True
 
     @staticmethod
-    def any_constexpr(*args: Optional["PFLExpr"]):
+    def any_constexpr(*args: "PFLExpr | None"):
         for arg in args:
             if arg is not None:
                 if arg.is_const == True:
@@ -361,7 +361,7 @@ class PFLExpr(PFLAstNodeBase):
             self.st._force_meta_infer = pfl_meta.force_meta_infer
 
     def _get_consteval_operands(
-            self, *exprs: "PFLExpr") -> Optional[list[Any]]:
+            self, *exprs: "PFLExpr") -> list[Any] | None:
         res: list[Any] = []
         for i, expr in enumerate(exprs):
             if not isinstance(expr.st.metadata, Undefined):
@@ -378,7 +378,7 @@ class PFLExpr(PFLAstNodeBase):
         return res
 
     def _get_consteval_operands_st(
-            self, *exprs: "PFLExpr") -> Optional[list[PFLExprInfo]]:
+            self, *exprs: "PFLExpr") -> list[PFLExprInfo] | None:
         res: list[PFLExprInfo] = []
         if not exprs:
             return res
@@ -400,7 +400,7 @@ class PFLExpr(PFLAstNodeBase):
                         if eval_cfg.prefer_meta_eval:
                             res.append(expr.st)
                         else:
-                            return None 
+                            return None
                 else:
                     return None
         if not found:
@@ -409,9 +409,9 @@ class PFLExpr(PFLAstNodeBase):
 
 @dataclasses.dataclass(kw_only=True)
 class PFLArg(PFLAstNodeBase):
-    arg: str 
-    annotation: Optional[str] = None
-    default: Optional[PFLExpr] = None
+    arg: str
+    annotation: str | None = None
+    default: PFLExpr | None = None
     st: PFLExprInfo = dataclasses.field(
         default_factory=lambda: PFLExprInfo(PFLExprType.UNKNOWN))
 
@@ -432,7 +432,7 @@ class PFLAugAssign(PFLAstStmt):
     target: PFLExpr
     op: BinOpType
     value: PFLExpr
-    compilable_uid: Union[Undefined, str] = undefined
+    compilable_uid: Undefined | str = undefined
 
     def check_and_infer_type(self):
         value_load_st = self.value.st.get_load_st()
@@ -507,7 +507,7 @@ class PFLAugAssign(PFLAstStmt):
 class PFLAnnAssign(PFLAstStmt):
     target: PFLExpr
     annotation: str
-    value: Optional[PFLExpr]
+    value: PFLExpr | None
 
     def check_and_infer_type(self):
         assert isinstance(self.target, PFLName)
@@ -555,7 +555,7 @@ class PFLIf(PFLAstStmt):
     body: list[PFLAstStmt]
     orelse: list[PFLAstStmt] = dataclasses.field(default_factory=list)
     # indicate new variables after this if block.
-    _new: Union[dict[str, PFLExprInfo], Undefined] = undefined
+    _new: dict[str, PFLExprInfo] | Undefined = undefined
     def check_and_infer_type(self):
         test_dtype = self.test.st.get_load_st()
         assert test_dtype.can_cast_to_bool(
@@ -566,7 +566,7 @@ class PFLIf(PFLAstStmt):
 
     def get_flatten_test_body(self):
         stmt = self
-        testAndBodyArr: list[tuple[Optional[PFLExpr], list[PFLAstStmt]]] = [(stmt.test, stmt.body)]
+        testAndBodyArr: list[tuple[PFLExpr | None, list[PFLAstStmt]]] = [(stmt.test, stmt.body)]
         while (len(stmt.orelse) == 1 and stmt.orelse[0].type == PFLASTType.IF):
             nextIfStmt = cast(PFLIf, stmt.orelse[0])
             testAndBodyArr.append((nextIfStmt.test, nextIfStmt.body))
@@ -582,7 +582,7 @@ class PFLExprStmt(PFLAstStmt):
 
 @dataclasses.dataclass
 class PFLReturn(PFLAstStmt):
-    value: Optional[PFLExpr] = None
+    value: PFLExpr | None = None
 
 @dataclasses.dataclass
 class PFLBreak(PFLAstStmt):
@@ -612,24 +612,24 @@ class PFLBoolOp(PFLExpr):
         # handle exprs such as `a or True`
         if self.op == BoolOpType.OR:
             # if any of the values is True, the result is True
-            has_true = False 
+            has_true = False
             for vst in value_sts:
                 if vst.type == PFLExprType.BOOL and vst._constexpr_data is True:
                     has_true = True
                     break
             if has_true:
-                self.st._constexpr_data = True 
-                return self 
+                self.st._constexpr_data = True
+                return self
         # handle exprs such as `a and False`
         if self.op == BoolOpType.AND:
             # if any of the values is False, the result is False
-            has_false = False 
+            has_false = False
             for vst in value_sts:
                 if vst.type == PFLExprType.BOOL and vst._constexpr_data is False:
                     has_false = True
                     break
             if has_false:
-                self.st._constexpr_data = False 
+                self.st._constexpr_data = False
                 return self
         is_const = PFLExpr.all_constexpr(*self.values)
         if is_const:
@@ -759,14 +759,14 @@ class PFLIfExp(PFLExpr):
         orelse_st = self.orelse.st.get_load_st()
         test_st = self.test.st.get_load_st()
         operands_has_unk = _is_unknown_or_any(body_st) or _is_unknown_or_any(orelse_st)
-        
+
         if not allow_partial or not _is_unknown_or_any(test_st):
             assert test_st.can_cast_to_bool(
             ), f"test must be convertable to bool, but got {test_st}"
         res_st = body_st
         if not allow_partial or not operands_has_unk:
             msg = f"body and orelse must be same type, but got {body_st} and {orelse_st}"
-            res_st = body_st._check_equal_type_and_promption(orelse_st, msg) 
+            res_st = body_st._check_equal_type_and_promption(orelse_st, msg)
         if operands_has_unk:
             self.st = PFLExprInfo(PFLExprType.UNKNOWN)
         else:
@@ -788,14 +788,14 @@ class PFLBinOpBase(PFLExpr):
     right: PFLExpr
     # when we use custom operator, indicate which operand is used
     # for custom operator resolution.
-    is_right: Union[bool, Undefined] = undefined
+    is_right: bool | Undefined = undefined
 
     def get_is_right_val(self) -> bool:
         if isinstance(self.is_right, Undefined):
             return False
         return self.is_right
 
-    def resolve_custom_type(self, op: Union[BinOpType, CompareType], is_compare: bool):
+    def resolve_custom_type(self, op: BinOpType | CompareType, is_compare: bool):
         # TODO if left and right are both custom type
         # overrideable operators
         left = self.left
@@ -831,7 +831,7 @@ class PFLBinOpBase(PFLExpr):
                     self.is_right = True
         if resolved_custom_expr is not None:
             resolved_custom_expr_st = resolved_custom_expr.st
-            assert resolved_op_func is not None 
+            assert resolved_op_func is not None
             op_func_st = get_parse_cache_checked().cached_parse_func(
                 resolved_op_func, self_type=resolved_custom_expr_st.annotype)
             finfo = op_func_st.get_func_info_checked()
@@ -1014,7 +1014,7 @@ class PFLCompare(PFLBinOpBase):
                         left_st.check_support_compare_op(self.op, right_st, "left")
             self.st = PFLExprInfo(PFLExprType.BOOL, annotype=parse_type_may_optional_undefined(bool))
         else:
-            assert custom_type_res is not None 
+            assert custom_type_res is not None
             self.st = custom_type_res
         if PFLExpr.all_constexpr(self.left, self.right):
             self.st._constexpr_data = self.run(left_st._constexpr_data, right_st._constexpr_data)
@@ -1060,8 +1060,8 @@ class PFLCall(PFLExpr):
     func: PFLExpr
     args: list[PFLExpr]
     # keywords
-    keys: Union[list[str], Undefined] = undefined
-    vals: Union[list[PFLExpr], Undefined] = undefined
+    keys: list[str] | Undefined = undefined
+    vals: list[PFLExpr] | Undefined = undefined
 
 
     def check_and_infer_type_with_overload(self) -> tuple[FuncMatchResult[PFLExpr], PFLExprFuncInfo]:
@@ -1070,8 +1070,8 @@ class PFLCall(PFLExpr):
         assert self.func.st.type == PFLExprType.FUNCTION or self.func.st.type == PFLExprType.DATACLASS_TYPE, f"func must be function/dcls, but got {self.func.st.type}"
         overloads: list[tuple[FuncMatchResult[PFLExpr], PFLExprFuncInfo]] = []
         is_const = False
-        constexpr_infer: Optional[Callable[..., Any]] = None
-        constexpr_first_arg: Optional[Callable] = None
+        constexpr_infer: Callable[..., Any] | None = None
+        constexpr_first_arg: Callable | None = None
         if self.func.st.type == PFLExprType.FUNCTION:
             finfo = self.func.st.get_func_info_checked()
             raw_fn = finfo.raw_func
@@ -1081,13 +1081,13 @@ class PFLCall(PFLExpr):
                     constexpr_infer = std_item.constexpr_infer
                     constexpr_first_arg = raw_fn
                 if constexpr_infer is None:
-                    std_meta: Optional[PFLStdlibFuncMeta] = getattr(raw_fn, PFL_STDLIB_FUNC_META_ATTR, None)
+                    std_meta: PFLStdlibFuncMeta | None = getattr(raw_fn, PFL_STDLIB_FUNC_META_ATTR, None)
                     if std_meta is not None:
                         constexpr_infer = std_meta.constexpr_infer
             overload_infos = [self.func.st.get_func_info_checked()]
             if finfo.overloads is not None:
                 overload_infos.extend(finfo.overloads)
-            # overload match may fail. 
+            # overload match may fail.
             match_errors: list[str] = []
             for overload_info in overload_infos:
                 try:
@@ -1118,7 +1118,7 @@ class PFLCall(PFLExpr):
                 fn = inspect.getattr_static(self.func.st.proxy_dcls, PFL_BUILTIN_PROXY_INIT_FN)
                 assert isinstance(fn, staticmethod)
                 func_st = get_parse_cache_checked().cached_parse_func(fn.__func__)
-                assert func_st.func_info is not None 
+                assert func_st.func_info is not None
                 assert func_st.func_info.return_type is not None, "func return type must be annotated"
                 match_res = self._get_matched_args(func_st.func_info)
                 func_info = func_st.func_info
@@ -1126,7 +1126,7 @@ class PFLCall(PFLExpr):
             else:
                 if self.func.st.is_stdlib:
                     # stdlib dcls is lazy parsed.
-                    assert self.func.st.annotype is not None 
+                    assert self.func.st.annotype is not None
                     std_item = STD_REGISTRY.get_item_by_key(self.func.st.annotype.origin_type)
                     if std_item is not None:
                         constexpr_infer = std_item.constexpr_infer
@@ -1134,7 +1134,7 @@ class PFLCall(PFLExpr):
                     dcls_st = get_parse_cache_checked().cached_parse_dcls(self.func.st.annotype.origin_type)
                     func_info = dcls_st.get_func_info_checked()
                 else:
-                    # dcls st func_info store init info if exists 
+                    # dcls st func_info store init info if exists
                     assert self.func.st.func_info is not None
                     func_info = self.func.st.func_info
                 assert func_info.return_type is not None
@@ -1197,7 +1197,7 @@ class PFLCall(PFLExpr):
                             assert v.is_const, "when you define static type infer, all arguments must be constexpr."
                             kwargs[k] = v.st.get_load_st()._constexpr_data
                 if constexpr_infer is not None:
-                    assert constexpr_first_arg is not None 
+                    assert constexpr_first_arg is not None
                     self.st._constexpr_data = constexpr_infer(constexpr_first_arg, *args, **kwargs)
                 elif is_const:
                     if self.func.st.proxy_dcls is not None:
@@ -1207,7 +1207,7 @@ class PFLCall(PFLExpr):
             return overloads[best_idx]
 
     def _get_matched_args(self, info: PFLExprFuncInfo):
-        args = self.args 
+        args = self.args
         kwargs = {}
         if not isinstance(self.keys, Undefined):
             assert not isinstance(self.vals, Undefined)
@@ -1217,7 +1217,7 @@ class PFLCall(PFLExpr):
 
     def _check_typevar_substitution(self, arg_value: PFLExprInfo, func_arg: PFLExprInfo, typevar_map: dict[TypeVar, PFLExprInfo]):
         annotype = func_arg.annotype
-        assert annotype is not None 
+        assert annotype is not None
         tv = cast(TypeVar, annotype.origin_type)
 
         if tv in typevar_map:
@@ -1227,7 +1227,7 @@ class PFLCall(PFLExpr):
                 bound_type = PFLExprInfo.from_annotype(
                     parse_type_may_optional_undefined(tv.__bound__), is_type=False, allow_union=True)
                 arg_value.check_convertable(bound_type, f"func {self.func.st}")
-            
+
             if tv.__constraints__:
                 found = False
                 for constraint in tv.__constraints__:
@@ -1323,7 +1323,7 @@ class PFLCall(PFLExpr):
             kw_operands = {}
             for k, v in zip(self.keys, self.vals):
                 if not v.st.has_metadata():
-                    return False 
+                    return False
                 kw_operands[k] = v.st.metadata
         if operands is None:
             operands = []
@@ -1360,7 +1360,7 @@ class PFLCall(PFLExpr):
             for k, v in zip(self.keys, self.vals):
                 kw_operands[k] = v.st
                 if v.st.has_metadata():
-                    kw_has_defined_metadata = True 
+                    kw_has_defined_metadata = True
         if operands is not None or kw_has_defined_metadata or self.func.st._force_meta_infer:
             if operands is None:
                 operands = []
@@ -1404,8 +1404,8 @@ class PFLCall(PFLExpr):
 @dataclasses.dataclass(kw_only=True)
 class PFLName(PFLExpr):
     id: str
-    is_store: Union[Undefined, bool] = undefined
-    is_new: Union[Undefined, bool] = undefined
+    is_store: Undefined | bool = undefined
+    is_new: Undefined | bool = undefined
 
     def check_and_infer_type(self):
         if self.st.type == PFLExprType.DATACLASS_TYPE or self.st.type == PFLExprType.DATACLASS_OBJECT:
@@ -1417,7 +1417,7 @@ class PFLName(PFLExpr):
                 if finfo.raw_func is not None:
                     self._update_std_func_meta(finfo.raw_func)
             else:
-                assert self.st.delayed_compile_req is not None 
+                assert self.st.delayed_compile_req is not None
                 # compile func don't need stdlib meta update.
 
     def get_is_store(self) -> bool:
@@ -1429,13 +1429,13 @@ class PFLName(PFLExpr):
 @dataclasses.dataclass
 class _AttrCompileInfo:
     # store property function PFLExprInfo.
-    property_st: Optional[PFLExprInfo] = None
+    property_st: PFLExprInfo | None = None
 
 @dataclasses.dataclass(kw_only=True)
 class PFLAttribute(PFLExpr):
     value: PFLExpr
     attr: str
-    is_store: Union[Undefined, bool] = undefined
+    is_store: Undefined | bool = undefined
     compile_info: _AttrCompileInfo = dataclasses.field(default_factory=_AttrCompileInfo)
 
     def check_and_infer_type(self):
@@ -1444,7 +1444,7 @@ class PFLAttribute(PFLExpr):
             ctx = get_parse_context_checked()
             assert ctx.cfg.allow_partial_type_infer
             self.st = PFLExprInfo(PFLExprType.UNKNOWN)
-            return 
+            return
         if value_st.type == PFLExprType.DATACLASS_TYPE or value_st.type == PFLExprType.DATACLASS_OBJECT:
             if value_st.proxy_dcls is not None:
                 assert value_st.type == PFLExprType.DATACLASS_TYPE # when proxy cls available, it must be dataclass type
@@ -1468,7 +1468,7 @@ class PFLAttribute(PFLExpr):
                     new_st = PFLExprInfo.from_annotype(field_annotype,
                                                     is_type=False)
                 else:
-                    assert value_st.dcls_info is not None 
+                    assert value_st.dcls_info is not None
                     field_arg = value_st.dcls_info.get_parsed_field(self.attr)
                     field_default = field_arg.default
                     new_st = field_arg.type.shallow_copy()
@@ -1544,7 +1544,7 @@ class PFLAttribute(PFLExpr):
                         ctx = get_parse_context_checked()
                         if not new_finfo.need_delayed_processing():
                             # this is required when this attribute/name is treated as a function pointer.
-                            # template/inline functions can't be used as function pointer, so no need 
+                            # template/inline functions can't be used as function pointer, so no need
                             # to set compiled_uid.
                             creq = ctx.enqueue_func_compile(unbound_func, new_finfo,
                                 self_type=self_st_type, is_method_def=is_method_def,
@@ -1566,7 +1566,7 @@ class PFLAttribute(PFLExpr):
         else:
             if value_st.type == PFLExprType.OBJECT or value_st.type == PFLExprType.ARRAY:
                 annotype = value_st.childs[0].annotype
-                assert annotype is not None and annotype.raw_type is not None 
+                assert annotype is not None and annotype.raw_type is not None
                 methods = _dftype_with_gen_to_supported_methods(
                     annotype.raw_type)[value_st.type]
             elif value_st.type == PFLExprType.STRING:
@@ -1582,7 +1582,7 @@ class PFLAttribute(PFLExpr):
         if self.st.type == PFLExprType.FUNCTION:
             finfo = self.st.get_func_info_checked()
             if not finfo.is_property:
-                return False 
+                return False
         operands = self._get_consteval_operands(self.value)
         if operands is not None:
             if hasattr(operands[0], self.attr):
@@ -1597,7 +1597,7 @@ class PFLAttribute(PFLExpr):
 
     def metaeval(self):
         if self.st.func_info is not None and self.st.func_info.is_property:
-            assert self.compile_info.property_st is not None 
+            assert self.compile_info.property_st is not None
             operands = self._get_consteval_operands_st(self.value)
             if operands is not None:
                 if self.compile_info.property_st.meta_infer is not None:
@@ -1608,7 +1608,7 @@ class PFLAttribute(PFLExpr):
                         return True
                     return False
         return self.consteval()
-        
+
 
 @dataclasses.dataclass(kw_only=True)
 class PFLConstant(PFLExpr):
@@ -1628,9 +1628,9 @@ class PFLConstant(PFLExpr):
 
 @dataclasses.dataclass
 class PFLSlice(PFLExpr):
-    lo: Union[Undefined, PFLExpr] = undefined 
-    hi: Union[Undefined, PFLExpr] = undefined 
-    step: Union[Undefined, PFLExpr] = undefined 
+    lo: Undefined | PFLExpr = undefined
+    hi: Undefined | PFLExpr = undefined
+    step: Undefined | PFLExpr = undefined
     def check_and_infer_type(self):
         ctx = get_parse_context_checked()
         if not ctx.cfg.allow_partial_type_infer:
@@ -1655,8 +1655,8 @@ class PFLSlice(PFLExpr):
 @dataclasses.dataclass(kw_only=True)
 class PFLSubscript(PFLExpr):
     value: PFLExpr
-    slice: Union[PFLExpr, Sequence[PFLExpr]]
-    is_store: Union[Undefined, bool] = undefined
+    slice: PFLExpr | Sequence[PFLExpr]
+    is_store: Undefined | bool = undefined
 
     def check_and_infer_type(self):
         parse_cfg = get_parse_context_checked().cfg
@@ -1712,7 +1712,7 @@ class PFLSubscript(PFLExpr):
         elif value_st.type == PFLExprType.DATACLASS_OBJECT:
             if allow_partial and slice_has_unk:
                 self.st = PFLExprInfo(PFLExprType.UNKNOWN)
-                return 
+                return
             resolved_custom_expr = self.value
             resolved_custom_expr_st = resolved_custom_expr.st.get_load_st()
             dcls_type = resolved_custom_expr_st.get_origin_type_checked()
@@ -1885,7 +1885,7 @@ class PFLTuple(PFLExpr):
 
 @dataclasses.dataclass(kw_only=True)
 class PFLDict(PFLExpr):
-    keys: list[Optional[PFLExpr]]
+    keys: list[PFLExpr | None]
     values: list[PFLExpr]
 
     def check_and_infer_type(self):
@@ -1895,7 +1895,7 @@ class PFLDict(PFLExpr):
             self.st._constexpr_data = {}
 
             return self
-        value_st: Optional[PFLExprInfo] = None
+        value_st: PFLExprInfo | None = None
         value_is_unknown = False
         cfg = get_parse_context_checked().cfg
         allow_partial = cfg.allow_partial_type_infer
@@ -1939,7 +1939,7 @@ class PFLDict(PFLExpr):
                             0]), f"all values must be same type, but got {value_st} and {value_st_cur.childs[0]}"
         self.st = PFLExprInfo(PFLExprType.OBJECT,
                               [dataclasses.replace(value_st)])
-        
+
         if PFLExpr.all_constexpr(*self.keys, *self.values):
             constexpr_data = {}
             for key, value in zip(self.keys, self.values):
@@ -1980,7 +1980,7 @@ class PFLJoinedStr(PFLExpr):
 class PFLFormattedValue(PFLExpr):
     value: PFLExpr
     conversion: int
-    format_spec: Union[Undefined, PFLJoinedStr] = undefined
+    format_spec: Undefined | PFLJoinedStr = undefined
 
     def check_and_infer_type(self):
         self.st = PFLExprInfo(PFLExprType.STRING)
@@ -1991,8 +1991,8 @@ class _FuncCompileInfo:
     code: str = ""
     path: str = "<string>"
     first_lineno: int = 0
-    original: Optional[Any] = None
-    meta: Optional[PFLCompileFuncMeta] = None
+    original: Any | None = None
+    meta: PFLCompileFuncMeta | None = None
 
 @dataclasses.dataclass(kw_only=True)
 class PFLFunc(PFLAstStmt):
@@ -2000,9 +2000,9 @@ class PFLFunc(PFLAstStmt):
     args: list["PFLArg"]
     st: PFLExprInfo
     body: list[PFLAstStmt] = dataclasses.field(default_factory=list)
-    ret_st: Optional[PFLExprInfo] = None
-    end_scope: Optional[dict[str, PFLExprInfo]] = None
-    decorator_list: Optional[list[PFLExpr]] = None
+    ret_st: PFLExprInfo | None = None
+    end_scope: dict[str, PFLExprInfo] | None = None
+    decorator_list: list[PFLExpr] | None = None
     # for user, compiler don't need this.
     uid: str = ""
     backend: str = ""
@@ -2010,7 +2010,7 @@ class PFLFunc(PFLAstStmt):
 
     compile_info: _FuncCompileInfo = dataclasses.field(default_factory=_FuncCompileInfo)
     # user can use compilable meta to store extra info.
-    userdata: Union[Undefined, dict[str, Any]] = undefined
+    userdata: Undefined | dict[str, Any] = undefined
     def get_module_import_path(self):
         return self.get_func_uid_no_spec().split("::")[0]
 
@@ -2026,13 +2026,13 @@ class PFLFunc(PFLAstStmt):
 class _ClassCompileInfo:
     code: str = ""
     first_lineno: int = 0
-    original: Optional[Any] = None
-    meta: Optional[PFLCompileFuncMeta] = None
+    original: Any | None = None
+    meta: PFLCompileFuncMeta | None = None
     path: str = "<string>"
 
 @dataclasses.dataclass(kw_only=True)
 class PFLClass(PFLAstStmt):
-    """PFL Class.  
+    """PFL Class.
     this ast node only store metadata of a class, all methods
     are stored separately. we can find them by qualname.
     """
@@ -2070,11 +2070,11 @@ class PFLModule(PFLAstNodeBase):
     compile_info: _ModCompileInfo = dataclasses.field(default_factory=_ModCompileInfo)
 
     def get_all_compiled(self):
-        res: dict[str, Union[PFLFunc, PFLClass]] = {}
+        res: dict[str, PFLFunc | PFLClass] = {}
         for stmt in self.body:
             if isinstance(stmt, (PFLFunc, PFLClass)):
-                res[stmt.uid] = stmt 
-        return res 
+                res[stmt.uid] = stmt
+        return res
 
 def iter_fields(node):
     """
@@ -2288,8 +2288,8 @@ def unparse_pfl_ast_to_lines(stmt: PFLAstNodeBase, depth: int = 0) -> list[str]:
             if isinstance(stmt, PFLAnnAssign):
                 res.append(f"{target_str}: {stmt.target.st.annotype} = {value_str}")
             else:
-                res.append(f"{target_str} = {value_str}") 
-        
+                res.append(f"{target_str} = {value_str}")
+
     elif isinstance(stmt, (PFLIf)):
         testAndBodyArr = stmt.get_flatten_test_body()
         for i in range(len(testAndBodyArr)):
@@ -2344,7 +2344,7 @@ def unparse_pfl_ast_to_lines(stmt: PFLAstNodeBase, depth: int = 0) -> list[str]:
                 default_str = unparse_pfl_expr(arg.default)
                 msg = f"{msg} = {default_str}"
             args_strs.append(msg)
-        
+
         args_str = ", ".join(args_strs)
         res.append(f"def {stmt.name}({args_str}):")
         body_lines = sum([unparse_pfl_ast_to_lines(x, 1) for x in stmt.body], [])
@@ -2369,7 +2369,7 @@ class PFLAstParseError(Exception):
 
 class PFLEvalError(Exception):
 
-    def __init__(self, msg: str, node: Optional[PFLAstNodeBase], traceback_set: bool = False):
+    def __init__(self, msg: str, node: PFLAstNodeBase | None, traceback_set: bool = False):
         super().__init__(msg)
         self.node = node
         self.traceback_set = traceback_set
@@ -2378,7 +2378,7 @@ class PFLEvalError(Exception):
 class PFLTreeNodeFinder:
     """find pfl ast node by lineno and col offset.
     """
-    def __init__(self, node: PFLAstNodeBase, node_cls_tuple: tuple[Type[PFLAstNodeBase], ...]):
+    def __init__(self, node: PFLAstNodeBase, node_cls_tuple: tuple[type[PFLAstNodeBase], ...]):
         all_nodes: list[PFLAstNodeBase] = []
         for child_node in walk(node):
             if isinstance(child_node, node_cls_tuple):
@@ -2407,26 +2407,26 @@ class PFLTreeNodeFinder:
             end_l = last_node.source_loc[2]
             end_c = last_node.source_loc[3]
             if end_l is None or end_c is None:
-                return None  
+                return None
             if cur_lc >= (last_node.source_loc[0], last_node.source_loc[1]) and cur_lc <= (end_l, end_c):
-                return last_node 
-            return None 
+                return last_node
+            return None
         cur_node = self._all_nodes[idx]
         if cur_node.get_range_start() <= cur_lc and (end_lc := cur_node.get_range_end()) is not None and cur_lc <= end_lc:
             return cur_node
         if idx < 1:
-            return None 
+            return None
         # look backward to find suitable node
-        node_to_ret: Optional[PFLAstNodeBase] = None
+        node_to_ret: PFLAstNodeBase | None = None
         for j in range(idx - 1, -1, -1):
             node = self._all_nodes[j]
             end_l = node.source_loc[2]
             end_c = node.source_loc[3]
             if end_l is None or end_c is None:
-                continue 
+                continue
             if node.in_range(cur_lc[0], cur_lc[1]):
-                node_to_ret = node 
-                continue 
+                node_to_ret = node
+                continue
             else:
                 break
         return node_to_ret
@@ -2437,25 +2437,25 @@ class PFLTreeNodeFinder:
             last_node = self._all_nodes[-1]
             end_l = last_node.source_loc[2]
             if end_l is None :
-                return None  
+                return None
             if lineno >= last_node.source_loc[0] and lineno <= end_l:
-                return last_node 
-            return None 
+                return last_node
+            return None
         cur_node = self._all_nodes[idx]
         if cur_node.get_range_start()[0] <= lineno and (end_lc := cur_node.get_range_end()) is not None and lineno <= end_lc[0]:
             return cur_node
         if idx < 1:
-            return None 
+            return None
         # look backward to find suitable node
-        node_to_ret: Optional[PFLAstNodeBase] = None
+        node_to_ret: PFLAstNodeBase | None = None
         for j in range(idx - 1, -1, -1):
             node = self._all_nodes[j]
             end_l = node.source_loc[2]
             if end_l is None:
-                continue 
+                continue
             if node.in_range_lineno(lineno):
-                node_to_ret = node 
-                continue 
+                node_to_ret = node
+                continue
             else:
                 break
         return node_to_ret
@@ -2471,7 +2471,7 @@ class PFLTreeExprFinder:
             if isinstance(child_node, PFLExpr):
                 all_nodes[child_node.source_loc] = child_node
         self._all_nodes = all_nodes
-        
-    def find_expr_by_source_loc(self, source_loc: SourceLocType) -> Optional[PFLExpr]:
+
+    def find_expr_by_source_loc(self, source_loc: SourceLocType) -> PFLExpr | None:
         """find expr by source loc, return None if not found."""
         return self._all_nodes.get(source_loc, None)

@@ -19,7 +19,7 @@ from tensorpc.core import BUILTIN_SERVICES, BuiltinServiceProcType
 from tensorpc.core.server_core import ProtobufServiceCore, ServerMeta, ServiceCore
 from tensorpc.compat import InMacOS, InLinux
 from tensorpc.utils.proctitle import TensorpcServerProcessMeta, set_tensorpc_server_process_title
-from tensorpc.utils.rich_logging import get_logger 
+from tensorpc.utils.rich_logging import get_logger
 
 LOGGER = get_logger("tensorpc.core")
 T = TypeVar("T")
@@ -35,13 +35,13 @@ class _BackgroundServerState:
 
 @dataclasses.dataclass
 class BackgroundProcMeta:
-    pid: int 
+    pid: int
     name: str
     server_id: str
-    port: int 
-    server_uuid: str 
+    port: int
+    server_uuid: str
 
-    @staticmethod 
+    @staticmethod
     def from_trpc_proc_meta(meta: TensorpcServerProcessMeta):
         return BackgroundProcMeta(
             pid=meta.pid,
@@ -60,15 +60,15 @@ class BackgroundServer:
 
     """
     def __init__(self):
-        self._state: Optional[_BackgroundServerState] = None
+        self._state: _BackgroundServerState | None = None
         # if you use forked process, this won't be called in python < 3.13
         atexit.register(self.stop)
         self._is_fork_handler_registered = False
 
-        self._prev_proc_title: Optional[str] = None
-        self._cur_proc_title: Optional[str] = None
+        self._prev_proc_title: str | None = None
+        self._cur_proc_title: str | None = None
 
-    @property 
+    @property
     def port(self):
         assert self._state is not None, "you must start the server first"
         return self._state.port
@@ -87,7 +87,7 @@ class BackgroundServer:
         return self._cur_proc_title
 
     def _try_set_proc_title(self, uid: str, id: str, proc_type: BuiltinServiceProcType, status: int = 0):
-        assert self._state is not None 
+        assert self._state is not None
         parts = [
             id, str(self._state.port), uid,
         ]
@@ -102,11 +102,11 @@ class BackgroundServer:
             pass
 
     def start_async(self,
-                    service_def: Optional[ServiceDef] = None,
+                    service_def: ServiceDef | None = None,
                     port: int = -1,
-                    id: Optional[str] = None,
+                    id: str | None = None,
                     wait_for_start: bool = True,
-                    userdata: Optional[Any] = None,
+                    userdata: Any | None = None,
                     proc_type: BuiltinServiceProcType = BuiltinServiceProcType.REMOTE_COMP):
         if id is not None:
             if TENSORPC_MAIN_PID != os.getpid():
@@ -159,7 +159,7 @@ class BackgroundServer:
             raise
         return port
 
-    def get_userdata_typed(self, userdata_type: Type[T]) -> T:
+    def get_userdata_typed(self, userdata_type: type[T]) -> T:
         assert self._state is not None
         res = self._state.userdata
         assert isinstance(res, userdata_type)
@@ -180,7 +180,7 @@ class BackgroundServer:
                 loop.call_soon_threadsafe(self._state.service_core.async_shutdown_event.set)
             _thread = self._state.thread
             self._state = None
-            self._cur_proc_title = None 
+            self._cur_proc_title = None
             _thread.join()
             if is_fork:
                 LOGGER.warning("shutdown background server because of fork")

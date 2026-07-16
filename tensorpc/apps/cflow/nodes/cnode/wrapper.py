@@ -24,7 +24,7 @@ class ComputeNodeIOHandles:
 
 @dataclasses_plain.dataclass
 class ComputeNodeWrapperComps:
-    node_obj: Optional[ComputeNodeBase]
+    node_obj: ComputeNodeBase | None
     header: mui.FlexBox
     input_args: mui.Fragment
     middle_node: mui.Fragment
@@ -103,7 +103,7 @@ class ComputeNodeWrapper(BaseNodeWrapper):
             self._ctx.state = new_state
         return await self.set_new_cnode(cfg, cnode, node_model_draft)
 
-    def create_node_child_layout(self, cnode_cfg: Union[ComputeNodeDesc, str],
+    def create_node_child_layout(self, cnode_cfg: ComputeNodeDesc | str,
                                 cnode: ComputeNodeBase,
                                  node_model_draft: ComputeFlowNodeDrafts):
         if isinstance(cnode_cfg, str):
@@ -146,7 +146,7 @@ class ComputeNodeWrapper(BaseNodeWrapper):
 
         input_args = mui.Fragment([*inp_handles])
         output_args = mui.Fragment([*out_handles])
-        middle_node_layout: Optional[mui.FlexBox] = None
+        middle_node_layout: mui.FlexBox | None = None
         # node_layout_creator = cnode_cfg.layout_creator
         node_layout_creator = node_obj.get_node_preview_layout
         if cnode_cfg.state_dcls is not None:

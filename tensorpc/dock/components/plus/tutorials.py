@@ -22,7 +22,7 @@ import yaml
 
 @dataclasses.dataclass
 class MarkdownMetadata:
-    type: Optional[Literal["Canvas", "Notebook"]] = None
+    type: Literal["Canvas", "Notebook"] | None = None
 
 
 @dataclasses.dataclass
@@ -49,7 +49,7 @@ def _parse_markdown_very_trivial(content: str):
         # remove comment
         content = content[:comment_start] + content[comment_end +
                                                     len(comment_suffix):]
-    res_blocks: List[MarkdownBlock] = []
+    res_blocks: list[MarkdownBlock] = []
     remain_code_index = 0
     code_block_prefix = "```Python"
     code_block_suffix = "```"
@@ -83,15 +83,13 @@ class AppInMemory(mui.FlexBox):
     # @dataclasses.dataclass
     class Config:
         is_horizontal: bool = True
-        height: Union[mui.ValueType, mui.Undefined] = mui.undefined
+        height: mui.ValueType | mui.Undefined = mui.undefined
 
     def __init__(self,
                  path: str,
                  code: str,
                  is_horizontal: bool = True,
-                 external_onsave: Optional[Callable[[str],
-                                                    Coroutine[Any, Any,
-                                                              None]]] = None):
+                 external_onsave: Callable[[str], Coroutine[Any, Any, None]] | None = None):
         wrapped_path = f"<{TENSORPC_FILE_NAME_PREFIX}-{path}>"
         self.editor = mui.MonacoEditor(code, "python",
                                        wrapped_path).prop(minWidth=0,
@@ -109,7 +107,7 @@ class AppInMemory(mui.FlexBox):
             self.divider,
             self.editor.prop(flex=1),
         ])
-        self._layout_for_reload: Optional[mui.FlexBox] = None
+        self._layout_for_reload: mui.FlexBox | None = None
         self.prop(flexFlow="row" if is_horizontal else "column")
         self.editor.event_editor_save.on(self._on_editor_save)
 
@@ -177,7 +175,7 @@ class CodeBlock(mui.FlexBox):
     # @dataclasses.dataclass
     class Config:
         is_horizontal: bool = True
-        height: Union[mui.ValueType, mui.Undefined] = mui.undefined
+        height: mui.ValueType | mui.Undefined = mui.undefined
 
     def __init__(self, code: str, dynamic_path: str):
         self.editor = mui.MonacoEditor(code, "python", "").prop(minWidth=0,
@@ -187,7 +185,7 @@ class CodeBlock(mui.FlexBox):
             mui.Button("run", self._on_run),
             self.editor.prop(flex=1),
         ])
-        self._layout_for_reload: Optional[mui.FlexBox] = None
+        self._layout_for_reload: mui.FlexBox | None = None
         self.prop(flexFlow="column")
         self.editor.event_editor_save.on(self._on_editor_save)
         self._dynamic_path = dynamic_path
@@ -248,8 +246,8 @@ class MarkdownTutorial(mui.FlexBox):
                   width="100%")
 
 class MarkdownTutorialV2(mui.FlexBox):
-    """ this component parse markdowns in a very simple way, then convert 
-    code to custom components in markdown. don't use it in production, 
+    """ this component parse markdowns in a very simple way, then convert
+    code to custom components in markdown. don't use it in production,
     it's only for tutorials.
 
     WARNING: since markdown style affect nested `AppInMemory` (add margin), we use legacy
@@ -259,12 +257,12 @@ class MarkdownTutorialV2(mui.FlexBox):
     def __init__(self, md_content: str, path_uid: str):
         res_blocks, metadata = _parse_markdown_very_trivial(md_content)
         layout: mui.LayoutType = []
-        comp_map: Dict[str, mui.MUIComponentType] = {}
+        comp_map: dict[str, mui.MUIComponentType] = {}
         if metadata.type == "Canvas":
             from tensorpc.dock import plus
             complex_canvas = plus.ComplexCanvas(init_enable_grid=False).prop(
                 width="100%", flex=1)
-            md_blocks: List[str] = []
+            md_blocks: list[str] = []
             for i, block in enumerate(res_blocks):
                 if block.type == "markdown":
                     if block.content.strip() == "":
@@ -280,7 +278,7 @@ class MarkdownTutorialV2(mui.FlexBox):
             book = mui.Markdown("\n".join(md_blocks), comp_map)
             layout = [complex_canvas, book]
         else:
-            md_blocks: List[str] = []
+            md_blocks: list[str] = []
             for i, block in enumerate(res_blocks):
                 if block.type == "markdown":
                     if block.content.strip() == "":

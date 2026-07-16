@@ -1,13 +1,13 @@
 from typing import Optional
 from tensorpc.core.moduleid import get_module_id_of_type, get_qualname_of_type
-import tensorpc.core.pfl.backends.js as stl 
+import tensorpc.core.pfl.backends.js as stl
 from tensorpc.core.annolib import Undefined, undefined
 
 from tensorpc.core import pfl
 
 
 @pfl.mark_pfl_compilable
-def _pfl_rm_0(a: int, b: Optional[int]):
+def _pfl_rm_0(a: int, b: int | None):
     if b is not None:
         return a + b
     else:

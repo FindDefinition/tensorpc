@@ -5,10 +5,10 @@ from tensorpc.dock import mark_create_layout, mark_did_mount
 
 from tensorpc.dock.marker import mark_will_unmount
 from aiortc import VideoStreamTrack
-import cv2 
+import cv2
 from av import VideoFrame
 
-import numpy as np 
+import numpy as np
 
 def draw_heart(image, center, size, color, thickness=2):
     """
@@ -49,7 +49,7 @@ class SimpleVideoStreamTrack(VideoStreamTrack):
         self.fps = fps
         self._mouse_move_center: tuple[float, float] = (width // 2, height // 2)
         self._keyboard_move_center = (width // 2, height // 2)
-        self._cur_mouse_event: Optional[mui.PointerEvent] = None
+        self._cur_mouse_event: mui.PointerEvent | None = None
         # self._cur_mouse_events: dict[str, Optional[mui.PointerEvent]] = {
         self._cur_mouse_btn_state = {
             0: False,  # left
@@ -58,7 +58,7 @@ class SimpleVideoStreamTrack(VideoStreamTrack):
         }
 
         # }
-        self._cur_keyboard_events: dict[str, Optional[mui.KeyboardHoldEvent]] = {
+        self._cur_keyboard_events: dict[str, mui.KeyboardHoldEvent | None] = {
             "KeyW": None,
             "KeyA": None,
             "KeyS": None,
@@ -68,7 +68,7 @@ class SimpleVideoStreamTrack(VideoStreamTrack):
 
 
     def _heavy_compute(self, device):
-        import torch 
+        import torch
         # to avoid video generation block ui, we need to run model in thread.
         torch.cuda.set_device(device)
         pass
@@ -115,10 +115,10 @@ class SimpleVideoStreamTrack(VideoStreamTrack):
                 self._cur_keyboard_events[k] = None
         # draw keyboard heart
         draw_heart(
-            frame, 
-            center=self._keyboard_move_center, 
-            size=3, 
-            color=(0, 0, 255), 
+            frame,
+            center=self._keyboard_move_center,
+            size=3,
+            color=(0, 0, 255),
             thickness=2
         )
         text_to_write = [
@@ -150,7 +150,7 @@ class LoopVideoStreamTrack(VideoStreamTrack):
         self.cnt = 0
 
     def _heavy_compute(self, device):
-        import torch 
+        import torch
         # to avoid video generation block ui, we need to run model in thread.
         torch.cuda.set_device(device)
         pass
@@ -231,7 +231,7 @@ class VideoRTCStreamApp:
     async def _image_video_loop(self, ev: asyncio.Event):
         while True:
             if ev.is_set():
-                break 
+                break
             frame = await self.track.recv()
             img = frame.to_ndarray(format="rgb24")
             await self.image.show(img)

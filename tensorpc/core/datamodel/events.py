@@ -21,7 +21,7 @@ from tensorpc.core.datamodel.draft import (
     apply_draft_update_ops_with_changed_obj_ids, evaluate_draft_ast_noexcept,
     get_draft_ast_node)
 
-CORO_NONE = Union[Coroutine[None, None, None], None]
+CORO_NONE = Coroutine[None, None, None] | None
 
 class DraftEventType(enum.IntEnum):
     NoChange = 0
@@ -39,21 +39,21 @@ class DraftChangeEvent:
     type_dict: dict[str, DraftEventType]
     old_value_dict: dict[str, Any]
     new_value_dict: dict[str, Any]
-    user_eval_vars: Optional[dict[str, Any]] = None
+    user_eval_vars: dict[str, Any] | None = None
 
     def is_item_changed(self, key: str):
         return key in self.type_dict and self.type_dict[key] != DraftEventType.NoChange
 
-    @property 
+    @property
     def is_changed(self):
         return any(v != DraftEventType.NoChange for v in self.type_dict.values())
 
-    @property 
+    @property
     def type(self):
         assert len(self.type_dict) == 1, f"you provide more than one draft expr, {self.type_dict}"
         return list(self.type_dict.values())[0]
 
-    @property 
+    @property
     def new_value(self):
         assert len(self.new_value_dict) == 1, f"you provide more than one draft expr, {self.new_value_dict}"
         return list(self.new_value_dict.values())[0]
@@ -67,9 +67,9 @@ class DraftChangeEvent:
 class DraftChangeEventHandler:
     draft_expr_dict: dict[str, DraftASTNode]
     handler: Callable[[DraftChangeEvent], CORO_NONE]
-    equality_fn: Optional[Callable[[Any, Any], bool]] = None
+    equality_fn: Callable[[Any, Any], bool] | None = None
     handle_child_change: bool = False
-    user_eval_vars: Optional[dict[str, DraftASTNode]] = None
+    user_eval_vars: dict[str, DraftASTNode] | None = None
 
     _draft_expr_compiled_cache: dict[str, Callable[[Any], Any]] = dataclasses.field(default_factory=dict)
     _user_eval_vars_compiled_cache: dict[str, Callable[[Any], Any]] = dataclasses.field(default_factory=dict)
@@ -83,7 +83,7 @@ class DraftChangeEventHandler:
             return None
 
     def evaluate_user_eval_var_noexcept(self, key: str, model: Any):
-        assert self.user_eval_vars is not None 
+        assert self.user_eval_vars is not None
         if key not in self._user_eval_vars_compiled_cache:
             self._user_eval_vars_compiled_cache[key] = self.user_eval_vars[key].compile()
         try:
@@ -93,9 +93,9 @@ class DraftChangeEventHandler:
 
 
 def create_draft_change_event_handler(
-        draft_obj: Union[Any, dict[str, Any]],
+        draft_obj: Any | dict[str, Any],
         handler: Callable[[DraftChangeEvent], CORO_NONE],
-        equality_fn: Optional[Callable[[Any, Any], bool]] = None,
+        equality_fn: Callable[[Any, Any], bool] | None = None,
         handle_child_change: bool = False):
     assert isinstance(draft_obj, DraftBase)
     if isinstance(draft_obj, dict):
@@ -127,7 +127,7 @@ def update_model_with_change_event(
     # 3. eval all draft expressions again and compare with old value (or id)
     for handler, old_val_dict in zip(event_handlers,
                                             handler_old_values):
-        
+
         new_val_dict: dict[str, Any] = {}
         type_dict: dict[str, DraftEventType] = {}
         for k in handler.draft_expr_dict.keys():
@@ -157,4 +157,3 @@ def update_model_with_change_event(
             new_val_dict[k] = new_value
         change_events.append(DraftChangeEvent(type_dict, {k: v[0] for k, v in old_val_dict.items()}, new_val_dict))
     return change_events
-

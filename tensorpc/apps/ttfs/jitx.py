@@ -21,7 +21,7 @@ import triton
 import triton.language as tl
 from typing import Any, Callable
 import triton
-import ast 
+import ast
 from tensorpc.apps.ttfs.aggtype import (
     TRITON_AGG_FLATTEN_META_FIELD,
     FieldMeta,
@@ -58,7 +58,7 @@ def get_mangled_name(dcls: "StandardDataclass", obj_name: str, field_path: str) 
     agg_fields: dict[str, TritonAggFlatField] = getattr(dcls_type, TRITON_AGG_FLATTEN_META_FIELD)
     field = agg_fields[field_path]
     return field.mangle_path(obj_name)
-    
+
 def _create_flatten_agg_arg_nodes(obj_type, root_arg_name: str):
     assert is_aggregate_type(obj_type)
     agg_fields: dict[str, TritonAggFlatField] = getattr(obj_type, TRITON_AGG_FLATTEN_META_FIELD)
@@ -93,8 +93,8 @@ def _parts_to_ast_node(parts: list[str]) -> ast.expr:
 
 @dataclasses.dataclass
 class _StackItem:
-    node: ast.Call 
-    field_meta: Optional[FieldMeta] = None
+    node: ast.Call
+    field_meta: FieldMeta | None = None
 
 def _create_agg_from_flatten_args_ast_node(obj_type, root_cls_name: str, root_agg_name: str):
     """create nested aggregate type from flattened args
@@ -203,7 +203,7 @@ class _JitExMeta:
     agg_names: list[str]
     agg_metas: dict[str, Any]
     original_sig: inspect.Signature
-    flatten_fn: Optional[Callable[[Any, dict], None]] = None
+    flatten_fn: Callable[[Any, dict], None] | None = None
 
 class JITFunctionEx(triton.JITFunction[_T]):
     _ttfs_jit_ex_meta: _JitExMeta
@@ -252,7 +252,7 @@ def _monkey_patched_getlines(filename, module_globals=None):
     else:
         return _getlines_orig(filename, module_globals)  # type: ignore
 
-def _get_new_src(fn, sig, agg_types: dict[str, Any]) -> tuple[str, Optional[Callable[[Any, dict], None]]]:
+def _get_new_src(fn, sig, agg_types: dict[str, Any]) -> tuple[str, Callable[[Any, dict], None] | None]:
     try:
         raw_src, starting_line_number = inspect.getsourcelines(fn)
     except OSError as e:
@@ -271,12 +271,12 @@ def _get_new_src(fn, sig, agg_types: dict[str, Any]) -> tuple[str, Optional[Call
     for arg in fn_node.args.args:
         if arg.arg in agg_types:
             agg_names.append(arg.arg)
-            assert arg.annotation is not None 
+            assert arg.annotation is not None
             agg_types_root_name[arg.arg] = ast.unparse(arg.annotation)
             # replace arg
             agg_type = agg_types[arg.arg]
             flatted_agg_args = _create_flatten_agg_arg_nodes(agg_type, arg.arg)
-            
+
             sig_param = sig.parameters[arg.arg]
             new_args.extend([x[0] for x in flatted_agg_args])
             for flat_arg, is_constexpr in flatted_agg_args:
@@ -303,9 +303,10 @@ def _get_new_src(fn, sig, agg_types: dict[str, Any]) -> tuple[str, Optional[Call
     lines = [textwrap.indent(line, "    ") for line in lines]
     flatten_fn = None
     if lines:
+        flatten_lines = "\n".join(lines)
         flatten_arg_code = f"""
 def flatten_fn(kwargs, {", ".join(agg_names)}):
-{'\n'.join(lines)}
+{flatten_lines}
         """
         # print(flatten_arg_code)
         code_obj = compile(flatten_arg_code, "<flatten_agg_to_kwargs>", "exec")
@@ -325,29 +326,29 @@ def triton_jitx(fn: _T) -> triton.JITFunction[_T]:
 def triton_jitx(
     *,
     version=None,
-    repr: Optional[Callable] = None,
-    launch_metadata: Optional[Callable] = None,
-    do_not_specialize: Optional[Iterable[int | str]] = None,
-    do_not_specialize_on_alignment: Optional[Iterable[int | str]] = None,
-    debug: Optional[bool] = None,
-    noinline: Optional[bool] = None,
+    repr: Callable | None = None,
+    launch_metadata: Callable | None = None,
+    do_not_specialize: Iterable[int | str] | None = None,
+    do_not_specialize_on_alignment: Iterable[int | str] | None = None,
+    debug: bool | None = None,
+    noinline: bool | None = None,
     is_gluon_jit: bool = False,
 ) -> Callable[[_T], triton.JITFunction[_T]]:
     ...
 
 
 def triton_jitx(
-    fn: Optional[_T] = None,
+    fn: _T | None = None,
     *,
     version=None,
-    repr: Optional[Callable] = None,
-    launch_metadata: Optional[Callable] = None,
-    do_not_specialize: Optional[Iterable[int | str]] = None,
-    do_not_specialize_on_alignment: Optional[Iterable[int | str]] = None,
-    debug: Optional[bool] = None,
-    noinline: Optional[bool] = None,
+    repr: Callable | None = None,
+    launch_metadata: Callable | None = None,
+    do_not_specialize: Iterable[int | str] | None = None,
+    do_not_specialize_on_alignment: Iterable[int | str] | None = None,
+    debug: bool | None = None,
+    noinline: bool | None = None,
     is_gluon_jit: bool = False,
-) -> Union[triton.JITFunction[_T], Callable[[_T], triton.JITFunction[_T]]]:
+) -> triton.JITFunction[_T] | Callable[[_T], triton.JITFunction[_T]]:
     """
     Decorator for JIT-compiling a function using the Triton compiler with host aggregate argument support.
 
@@ -412,7 +413,7 @@ def triton_jitx(
             for i, param in enumerate(sig.parameters.values()):
                 param_type = param.annotation
                 if is_aggregate_type(param_type):
-                    has_agg = True 
+                    has_agg = True
                     agg_types[param.name] = param_type
                     agg_args.append((i, param.name))
             if is_gluon_jit:
@@ -437,7 +438,7 @@ def triton_jitx(
                     repr=repr,
                     launch_metadata=launch_metadata,
                 )
-            if not has_agg: 
+            if not has_agg:
                 return jf
             new_src, flatten_fn = _get_new_src(fn, sig, agg_types)
             fn_basename = f"ttfs-{fn.__name__}"
@@ -527,28 +528,28 @@ def gluon_jitx(fn: _T) -> GluonJITFunction[_T]:
 def gluon_jitx(
     *,
     version=None,
-    repr: Optional[Callable] = None,
-    launch_metadata: Optional[Callable] = None,
-    do_not_specialize: Optional[Iterable[int | str]] = None,
-    do_not_specialize_on_alignment: Optional[Iterable[int | str]] = None,
-    debug: Optional[bool] = None,
-    noinline: Optional[bool] = None,
+    repr: Callable | None = None,
+    launch_metadata: Callable | None = None,
+    do_not_specialize: Iterable[int | str] | None = None,
+    do_not_specialize_on_alignment: Iterable[int | str] | None = None,
+    debug: bool | None = None,
+    noinline: bool | None = None,
 ) -> Callable[[_T], GluonJITFunction[_T]]:
     ...
 
 
 def gluon_jitx(
-    fn: Optional[_T] = None,
+    fn: _T | None = None,
     *,
     version=None,
-    repr: Optional[Callable] = None,
-    launch_metadata: Optional[Callable] = None,
-    do_not_specialize: Optional[Iterable[int | str]] = None,
-    do_not_specialize_on_alignment: Optional[Iterable[int | str]] = None,
-    debug: Optional[bool] = None,
-    noinline: Optional[bool] = None,
-) -> Union[GluonJITFunction[_T], Callable[[_T], GluonJITFunction[_T]]]:
-    res = triton_jitx( 
+    repr: Callable | None = None,
+    launch_metadata: Callable | None = None,
+    do_not_specialize: Iterable[int | str] | None = None,
+    do_not_specialize_on_alignment: Iterable[int | str] | None = None,
+    debug: bool | None = None,
+    noinline: bool | None = None,
+) -> GluonJITFunction[_T] | Callable[[_T], GluonJITFunction[_T]]:
+    res = triton_jitx(
         version=version,
         repr=repr,
         launch_metadata=launch_metadata,

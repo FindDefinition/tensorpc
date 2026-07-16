@@ -42,7 +42,7 @@ from triton.language.core import base_value, JITCallable, ir, _aggregate_type
 from triton.experimental.gluon.language._core import builtin as gluon_builtin
 from triton.language.core import builtin as triton_builtin
 from triton.compiler.code_generator import BoundJITMethod
-import ast 
+import ast
 if typing.TYPE_CHECKING:
     from _typeshed import DataclassInstance as StandardDataclass
     from triton.compiler import CompiledKernel
@@ -80,7 +80,7 @@ def is_annotated(ann_type: Any):
     return origin is not None and lenient_issubclass(origin, Annotated)
 
 
-def extract_annotated_type_and_meta(ann_type: Any) -> tuple[Any, Optional[Any]]:
+def extract_annotated_type_and_meta(ann_type: Any) -> tuple[Any, Any | None]:
     if is_annotated(ann_type):
         annometa = ann_type.__metadata__
         ann_type = get_args(ann_type)[0]
@@ -89,19 +89,19 @@ def extract_annotated_type_and_meta(ann_type: Any) -> tuple[Any, Optional[Any]]:
 
 class TritonAggFieldAccessor(abc.ABC):
     """only support leaf fields."""
-    
+
     @abc.abstractmethod
-    def get_custom_fields(self) -> list[tuple[str, bool]]: 
+    def get_custom_fields(self) -> list[tuple[str, bool]]:
         """get all custom fields and is_constexpr flag.
         """
         ...
 
     @abc.abstractmethod
-    def get_load_call_node(self, meta: "TritonAggFlatField", root_arg_name: str, fn_node: ast.Call) -> ast.Call: 
+    def get_load_call_node(self, meta: "TritonAggFlatField", root_arg_name: str, fn_node: ast.Call) -> ast.Call:
         ...
 
     @abc.abstractmethod
-    def get_flatten_agg_to_kwarg_lines(self, meta: "TritonAggFlatField", root_arg_name: str, desc_path: str) -> list[str]: 
+    def get_flatten_agg_to_kwarg_lines(self, meta: "TritonAggFlatField", root_arg_name: str, desc_path: str) -> list[str]:
         ...
 
 
@@ -111,13 +111,13 @@ class FieldMeta:
     # if False, this field will not be passed as kernel argument, must have default value.
     is_kernel_arg: bool = True
     _internal_is_constexpr: bool = False
-    accessor: Optional[TritonAggFieldAccessor] = None
+    accessor: TritonAggFieldAccessor | None = None
 
-    @property 
+    @property
     def is_constexpr(self) -> bool:
         return self._internal_is_constexpr
 
-    @property 
+    @property
     def is_kernel_argument(self) -> bool:
         return self.is_kernel_arg
 
@@ -166,7 +166,7 @@ class TritonAggFlatField:
     meta: FieldMeta
     parent_dcls: tuple[Any, ...] = ()
     parent_field_metas: tuple[FieldMeta, ...] = ()
-    @property 
+    @property
     def is_constexpr(self) -> bool:
         return self.meta._internal_is_constexpr
 
@@ -178,7 +178,7 @@ class TritonAggFlatField:
         lengths = [str(len(p)) for p in parts]
         right = "_".join(lengths)
         return f"{root_name}_" + "_".join(parts) + f"X{right}"
-        
+
 
 def _get_agg_fields(dcls,
                     dict_factory,
@@ -324,8 +324,8 @@ def aggregate(
 
 @dataclass_transform()
 def aggregate(
-    cls: Optional[type[_T]] = None, *, init: bool = True, kw_only: bool = False
-) -> Union[type["StandardDataclass"], Callable[[type[_T]], type["StandardDataclass"]]]:
+    cls: type[_T] | None = None, *, init: bool = True, kw_only: bool = False
+) -> type["StandardDataclass"] | Callable[[type[_T]], type["StandardDataclass"]]:
     # Define the wrapped Triton value type.
     def wrapper(cls: type[_T]) -> type["StandardDataclass"]:
         bases = cls.__bases__

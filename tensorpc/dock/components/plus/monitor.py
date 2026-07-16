@@ -71,7 +71,7 @@ class ComputeResourceMonitor(mui.FlexBox):
                                                variant="determinate")
         num_gpu = len(self._get_gpu_measures())
 
-        self.gpus: List[GPUMonitor] = []
+        self.gpus: list[GPUMonitor] = []
         gpu_uis = []
         for i in range(num_gpu):
             util = mui.CircularProgress().prop(color="blue",
@@ -92,7 +92,7 @@ class ComputeResourceMonitor(mui.FlexBox):
             self.net_info_str,
         ])
         self.prop(flexFlow="column")
-        self.prev_net_measures: Dict[str, NetworkMeasure] = {}
+        self.prev_net_measures: dict[str, NetworkMeasure] = {}
         self.period = 2.0
 
         self.shutdown_ev = asyncio.Event()
@@ -106,10 +106,10 @@ class ComputeResourceMonitor(mui.FlexBox):
     def _on_unmount(self):
         self.shutdown_ev.set()
 
-    def _get_network_measure(self) -> List[NetworkMeasure]:
+    def _get_network_measure(self) -> list[NetworkMeasure]:
         all_stats = psutil.net_if_stats()
         all_io_counters = psutil.net_io_counters(pernic=True)
-        network_measures: List[NetworkMeasure] = []
+        network_measures: list[NetworkMeasure] = []
         prev_measures = self.prev_net_measures
         for nic, stats in all_stats.items():
             if stats.isup:
@@ -133,7 +133,7 @@ class ComputeResourceMonitor(mui.FlexBox):
                 network_measures.append(measure)
         return network_measures
 
-    def _get_gpu_measures(self) -> List[GPUMeasure]:
+    def _get_gpu_measures(self) -> list[GPUMeasure]:
 
         querys = [
             "gpu_name",
@@ -154,7 +154,7 @@ class ComputeResourceMonitor(mui.FlexBox):
                                   quotechar=',')
             rows = list(csv_data)[1:]
             rows = [[r.strip() for r in row] for row in rows]
-            gpumeasures: List[GPUMeasure] = []
+            gpumeasures: list[GPUMeasure] = []
             for r in rows:
                 query = dict(zip(querys, r))
                 gpuusage = int(query["utilization.gpu"].split(" ")[0])
@@ -184,7 +184,7 @@ class ComputeResourceMonitor(mui.FlexBox):
             ev += self.net_info_str.update_event(
                 value="\n".join(net_info_strs))
             if len(self.gpus) > 0:
-                gpumeasures: List[GPUMeasure] = self._get_gpu_measures()
+                gpumeasures: list[GPUMeasure] = self._get_gpu_measures()
                 for g, m in zip(gpumeasures, self.gpus):
                     ev += m.util.update_event(value=g.gpuusage)
                     ev += m.mem.update_event(value=g.memused / g.memtotal *

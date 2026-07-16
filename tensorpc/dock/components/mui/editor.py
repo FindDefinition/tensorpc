@@ -31,7 +31,7 @@ from tensorpc.dock.core.appcore import Event, get_batch_app_event
 from tensorpc.dock.core.common import (handle_standard_event)
 from .core import FlexComponentBaseProps, MUIComponentType, MUIContainerBase
 from ...core.component import (
-    Component, ContainerBaseProps, DraftOpUserData, 
+    Component, ContainerBaseProps, DraftOpUserData,
     FrontendEventType, NumberType, UIType,
     Undefined, ValueType, undefined)
 from ...core.datamodel import DataModel
@@ -47,16 +47,16 @@ class MonacoKeyMod(enum.IntEnum):
 class MonacoEditorAction:
     id: str
     label: str
-    keybindings: Optional[List[Tuple[List[MonacoKeyMod], int]]] = None
-    precondition: Optional[str] = None
-    keybindingContext: Optional[str] = None
-    contextMenuGroupId: Optional[str] = None
-    contextMenuOrder: Optional[NumberType] = None
-    userdata: Optional[Any] = None
+    keybindings: list[tuple[list[MonacoKeyMod], int]] | None = None
+    precondition: str | None = None
+    keybindingContext: str | None = None
+    contextMenuGroupId: str | None = None
+    contextMenuOrder: NumberType | None = None
+    userdata: Any | None = None
 
 @dataclasses.dataclass
 class MonacoBreakpoint:
-    enabled: bool 
+    enabled: bool
     lineNumber: int
 
     @model_validator(mode="after")
@@ -68,33 +68,33 @@ class MonacoBreakpoint:
 class MonacoConstrainedRange:
     range: tuple[int, int, int, int]
     label: str
-    allowMultiline: Union[bool, Undefined] = undefined
-    decorationOptions: Union[Undefined, "MonacoModelDecoration"] = undefined
+    allowMultiline: bool | Undefined = undefined
+    decorationOptions: "Undefined | MonacoModelDecoration" = undefined
 
 
 @dataclasses.dataclass
 class MonacoEditorOptions:
     # you need to enable glyphMargin to use breakpoints.
-    glyphMargin: Union[bool, Undefined] = undefined
-    wordWrap: Union[Literal["off", "on", "wordWrapColumn", "bounded"], Undefined] = undefined
-    wrappingIndent: Union[Literal["none", "same", "indent", "deepIndent"], Undefined] = undefined
-    wrappingStrategy: Union[Literal["simple", "advanced"], Undefined] = undefined
-    wordWrapColumn: Union[int, Undefined] = undefined
+    glyphMargin: bool | Undefined = undefined
+    wordWrap: Literal["off", "on", "wordWrapColumn", "bounded"] | Undefined = undefined
+    wrappingIndent: Literal["none", "same", "indent", "deepIndent"] | Undefined = undefined
+    wrappingStrategy: Literal["simple", "advanced"] | Undefined = undefined
+    wordWrapColumn: int | Undefined = undefined
 
 @dataclasses.dataclass
 class MonacoEditorProps(FlexComponentBaseProps, ContainerBaseProps):
-    value: Union[str, Undefined] = undefined
-    language: Union[str, Undefined] = undefined
-    path: Union[str, Undefined] = undefined
-    debounce: Union[NumberType, Undefined] = undefined
-    readOnly: Union[bool, Undefined] = undefined
+    value: str | Undefined = undefined
+    language: str | Undefined = undefined
+    path: str | Undefined = undefined
+    debounce: NumberType | Undefined = undefined
+    readOnly: bool | Undefined = undefined
 
-    actions: Union[list[MonacoEditorAction], Undefined] = undefined
-    options: Union[MonacoEditorOptions, Undefined] = undefined
-    bkpts: Union[list[MonacoBreakpoint], Undefined] = undefined
-    line: Union[int, Undefined] = undefined
-    enableConstrainedEditing: Union[bool, Undefined] = undefined
-    constrainedRanges: Union[list[MonacoConstrainedRange], Undefined] = undefined
+    actions: list[MonacoEditorAction] | Undefined = undefined
+    options: MonacoEditorOptions | Undefined = undefined
+    bkpts: list[MonacoBreakpoint] | Undefined = undefined
+    line: int | Undefined = undefined
+    enableConstrainedEditing: bool | Undefined = undefined
+    constrainedRanges: list[MonacoConstrainedRange] | Undefined = undefined
 
 class _MonacoEditorControlType(enum.IntEnum):
     SetLineNumber = 0
@@ -122,12 +122,12 @@ class MonacoSaveEvent:
     value: str
     saveVersionId: int
     viewState: Any
-    userdata: Optional[Any] = None
+    userdata: Any | None = None
     # let user know which path/lang is saved
-    lang: Optional[str] = None 
-    path: Optional[str] = None 
-    decorationsRanges: Optional[dict[str, List[MonacoRange]]] = None
-    constrainedValues: Optional[dict[str, str]] = None
+    lang: str | None = None
+    path: str | None = None
+    decorationsRanges: dict[str, list[MonacoRange]] | None = None
+    constrainedValues: dict[str, str] | None = None
 
 @dataclasses.dataclass
 class MonacoSelection(MonacoRange):
@@ -143,26 +143,26 @@ class MonacoHoverQueryEvent:
 @dataclasses.dataclass
 class MonacoInlayHintQueryEvent:
     range: MonacoRange
-    value: Optional[str] = None
+    value: str | None = None
 
 @dataclasses.dataclass
 class MonacoMarkdownString:
-    value: str 
+    value: str
 
 @dataclasses.dataclass
 class MonacoHover:
     contents: list[MonacoMarkdownString]
-    range: Union[Undefined, MonacoRange] = undefined
+    range: Undefined | MonacoRange = undefined
 
 @dataclasses.dataclass
 class MonacoInlayHint:
     label: str
     position: MonacoPosition
-    tooltip: Union[Undefined, str] = undefined
+    tooltip: Undefined | str = undefined
     # 1: Type, 2: Parameter
-    kind: Union[Undefined, Literal[1, 2]] = undefined 
-    paddingLeft: Union[Undefined, bool] = undefined
-    paddingRight: Union[Undefined, bool] = undefined
+    kind: Undefined | Literal[1, 2] = undefined
+    paddingLeft: Undefined | bool = undefined
+    paddingRight: Undefined | bool = undefined
 
 @dataclasses.dataclass
 class MonacoInlayHintList:
@@ -180,23 +180,23 @@ class MonacoMinimapSectionHeaderStyle(enum.IntEnum):
 @dataclasses.dataclass
 class MonacoModelDecorationMinimapOptions:
     position: MonacoMinimapPosition
-    sectionHeaderStyle: Union[MonacoMinimapSectionHeaderStyle, Undefined] = undefined
-    sectionHeaderText: Union[str, Undefined] = undefined
+    sectionHeaderStyle: MonacoMinimapSectionHeaderStyle | Undefined = undefined
+    sectionHeaderText: str | Undefined = undefined
 
 
 @dataclasses.dataclass
 class MonacoModelDecoration:
-    className: Union[Undefined, str] = undefined 
-    glyphMarginClassName: Union[Undefined, str] = undefined 
-    inlineClassName: Union[Undefined, str] = undefined 
-    isWholeLine: Union[Undefined, bool] = undefined
-    glyphMarginHoverMessage: Union[Undefined, MonacoMarkdownString, list[MonacoMarkdownString]] = undefined
-    hoverMessage: Union[Undefined, MonacoMarkdownString, list[MonacoMarkdownString]] = undefined
-    lineNumberHoverMessage: Union[Undefined, MonacoMarkdownString, list[MonacoMarkdownString]] = undefined
-    zIndex: Union[Undefined, int] = undefined
-    linesDecorationsClassName: Union[Undefined, str] = undefined
-    marginClassName: Union[Undefined, str] = undefined
-    minimap: Union[Undefined, MonacoModelDecorationMinimapOptions] = undefined
+    className: Undefined | str = undefined
+    glyphMarginClassName: Undefined | str = undefined
+    inlineClassName: Undefined | str = undefined
+    isWholeLine: Undefined | bool = undefined
+    glyphMarginHoverMessage: Undefined | MonacoMarkdownString | list[MonacoMarkdownString] = undefined
+    hoverMessage: Undefined | MonacoMarkdownString | list[MonacoMarkdownString] = undefined
+    lineNumberHoverMessage: Undefined | MonacoMarkdownString | list[MonacoMarkdownString] = undefined
+    zIndex: Undefined | int = undefined
+    linesDecorationsClassName: Undefined | str = undefined
+    marginClassName: Undefined | str = undefined
+    minimap: Undefined | MonacoModelDecorationMinimapOptions = undefined
 
 @dataclasses.dataclass
 class MonacoModelDeltaDecoration:
@@ -205,13 +205,13 @@ class MonacoModelDeltaDecoration:
 
 @dataclasses.dataclass
 class MonacoSelectionEvent:
-    selections: List[MonacoSelection]
+    selections: list[MonacoSelection]
     selectedCode: str
     source: str
 
 @dataclasses.dataclass
 class _MonacoDecorationChangeEventRaw:
-    affectsMinimap: bool 
+    affectsMinimap: bool
     affectsGlyphMargin: bool
     affectsOverviewRuler: bool
     affectsLineNumber: bool
@@ -219,14 +219,14 @@ class _MonacoDecorationChangeEventRaw:
 @dataclasses.dataclass
 class MonacoDecorationChangeEvent:
     ranges: list[MonacoRange]
-    collection: str 
+    collection: str
     raw: _MonacoDecorationChangeEventRaw
 
 @dataclasses.dataclass
 class MonacoActionEvent:
     action: str
-    selection: Optional[MonacoSelectionEvent]
-    userdata: Optional[Any] = None
+    selection: MonacoSelectionEvent | None
+    userdata: Any | None = None
 
 
 _T = TypeVar("_T")
@@ -235,16 +235,16 @@ class MonacoEditor(MUIContainerBase[MonacoEditorProps, MUIComponentType]):
     @dataclasses.dataclass
     class InlineComponent:
         comp: Component
-        afterLineNumber: int 
-        afterColumn: Union[int, Undefined] = undefined 
+        afterLineNumber: int
+        afterColumn: int | Undefined = undefined
         # TODO add enum for this
-        afterColumnAffinity: Union[int, Undefined] = undefined 
-        showInHiddenAreas: Union[bool, Undefined] = undefined 
-        ordinal: Union[int, Undefined] = undefined 
-        suppressMouseDown: Union[bool, Undefined] = undefined 
-        heightInLines: Union[int, Undefined] = undefined 
-        heightInPx: Union[int, Undefined] = undefined 
-        minWidthInPx: Union[int, Undefined] = undefined 
+        afterColumnAffinity: int | Undefined = undefined
+        showInHiddenAreas: bool | Undefined = undefined
+        ordinal: int | Undefined = undefined
+        suppressMouseDown: bool | Undefined = undefined
+        heightInLines: int | Undefined = undefined
+        heightInPx: int | Undefined = undefined
+        minWidthInPx: int | Undefined = undefined
 
     @dataclasses.dataclass
     class ChildDef:
@@ -262,7 +262,7 @@ class MonacoEditor(MUIContainerBase[MonacoEditorProps, MUIComponentType]):
                     f"Child component {key} is not of type {type.__name__}")
             return comp.comp
 
-    def __init__(self, value: str, language: str, path: str, icomps: Optional[dict[str, "MonacoEditor.InlineComponent"]] = None) -> None:
+    def __init__(self, value: str, language: str, path: str, icomps: dict[str, "MonacoEditor.InlineComponent"] | None = None) -> None:
         all_evs = [
             FrontendEventType.Change.value,
             FrontendEventType.EditorQueryState.value,
@@ -285,7 +285,7 @@ class MonacoEditor(MUIContainerBase[MonacoEditorProps, MUIComponentType]):
         self._init_language = language
         self._init_path = path
         self._view_state = None
-        self._save_version_id: Optional[int] = None
+        self._save_version_id: int | None = None
         self.register_event_handler(FrontendEventType.EditorSaveState.value,
                                     self._default_on_save_state)
         self.register_event_handler(FrontendEventType.EditorQueryState.value,
@@ -356,7 +356,7 @@ class MonacoEditor(MUIContainerBase[MonacoEditorProps, MUIComponentType]):
 
     async def handle_event(self, ev: Event, is_sync: bool = False):
         if ev.type == FrontendEventType.EditorChange.value:
-            sync_state_after_change = True 
+            sync_state_after_change = True
         else:
             sync_state_after_change = False
         return await handle_standard_event(self, ev, is_sync=is_sync, sync_state_after_change=sync_state_after_change, change_status=False)
@@ -371,7 +371,7 @@ class MonacoEditor(MUIContainerBase[MonacoEditorProps, MUIComponentType]):
         propcls = self.propcls
         return self._update_props_base(propcls)
 
-    async def set_line_number(self, lineno: int, select_line: Optional[bool] = None):
+    async def set_line_number(self, lineno: int, select_line: bool | None = None):
         ev_dict = {
             "type":
             int(_MonacoEditorControlType.SetLineNumber),
@@ -383,10 +383,10 @@ class MonacoEditor(MUIContainerBase[MonacoEditorProps, MUIComponentType]):
         ev = self.create_comp_event(ev_dict)
         await self.send_and_wait(ev)
 
-    async def save(self, userdata: Optional[Any] = None):
+    async def save(self, userdata: Any | None = None):
         """Tell Editor in frontend to save.
         userdata will be passed back in the save event.
-        You can use userdata to implement logic such as 
+        You can use userdata to implement logic such as
         save and run.
         """
         data = {
@@ -397,7 +397,7 @@ class MonacoEditor(MUIContainerBase[MonacoEditorProps, MUIComponentType]):
         ev = self.create_comp_event(data)
         await self.send_and_wait(ev)
 
-    async def set_decorations(self, coll: Literal["common", "debug", "breakpoint", "git"], decorations: List[MonacoModelDeltaDecoration]):
+    async def set_decorations(self, coll: Literal["common", "debug", "breakpoint", "git"], decorations: list[MonacoModelDeltaDecoration]):
         assert coll in ("common", "debug", "breakpoint", "git"), "collection must be one of common, debug, breakpoint, git"
         ev_dict = {
             "type":
@@ -408,7 +408,7 @@ class MonacoEditor(MUIContainerBase[MonacoEditorProps, MUIComponentType]):
         ev = self.create_comp_event(ev_dict)
         await self.send_and_wait(ev)
 
-    async def toggle_editable_areas(self, css_single_line: Optional[str] = None, css_multi_line: Optional[str] = None):
+    async def toggle_editable_areas(self, css_single_line: str | None = None, css_multi_line: str | None = None):
         ev_dict: dict[str, Any] = {
             "type":
             int(_MonacoEditorControlType.ToggleHighlightOfEditableArea),
@@ -429,10 +429,10 @@ class MonacoEditor(MUIContainerBase[MonacoEditorProps, MUIComponentType]):
 
     async def write(self,
                     content: str,
-                    path: Optional[str] = None,
-                    language: Optional[str] = None,
-                    line: Optional[int] = None,
-                    constrained_ranges: Optional[list[MonacoConstrainedRange]] = None,
+                    path: str | None = None,
+                    language: str | None = None,
+                    line: int | None = None,
+                    constrained_ranges: list[MonacoConstrainedRange] | None = None,
                     use_comp_event: bool = True):
         if not use_comp_event:
             line_val = undefined if line is None else line
@@ -464,14 +464,12 @@ class MonacoEditor(MUIContainerBase[MonacoEditorProps, MUIComponentType]):
             ev = self.create_comp_event(data)
             await self.send_and_wait(ev)
         self._view_state = None
-        self._save_version_id: Optional[int] = None
+        self._save_version_id: int | None = None
 
     def _handle_draft_change(self,
                              draft_ev: DraftChangeEvent,
-                             lang_modifier: Optional[Callable[[str],
-                                                              str]] = None,
-                             path_modifier: Optional[Callable[[str],
-                                                              str]] = None):
+                             lang_modifier: Callable[[str], str] | None = None,
+                             path_modifier: Callable[[str], str] | None = None):
         batch_ev = get_batch_app_event()
         modified_props = {}
         if draft_ev.is_item_changed("language"):
@@ -510,7 +508,7 @@ class MonacoEditor(MUIContainerBase[MonacoEditorProps, MUIComponentType]):
     def _handle_editor_save_for_draft(self, ev: MonacoSaveEvent,
                                       draft: Any,
                                       handler: DraftChangeEventHandler,
-                                      save_event_prep: Optional[Callable[[MonacoSaveEvent], None]] = None):
+                                      save_event_prep: Callable[[MonacoSaveEvent], None] | None = None):
         # we shouldn't trigger draft change handler when we save value directly from editor.
         with DataModel.disable_draft_handler_ctx([handler]):
             if save_event_prep is not None:
@@ -520,18 +518,18 @@ class MonacoEditor(MUIContainerBase[MonacoEditorProps, MUIComponentType]):
     def bind_draft_change_uncontrolled(
             self,
             draft: Any,
-            path_draft: Optional[Any] = None,
-            lang_draft: Optional[Any] = None,
-            path_modifier: Optional[Callable[[str], str]] = None,
-            lang_modifier: Optional[Callable[[str], str]] = None,
-            line_draft: Optional[Any] = None,
-            save_event_prep: Optional[Callable[[MonacoSaveEvent], None]] = None):
+            path_draft: Any | None = None,
+            lang_draft: Any | None = None,
+            path_modifier: Callable[[str], str] | None = None,
+            lang_modifier: Callable[[str], str] | None = None,
+            line_draft: Any | None = None,
+            save_event_prep: Callable[[MonacoSaveEvent], None] | None = None):
         assert not self.is_mounted(), "must be called when unmount"
         assert isinstance(draft, DraftBase)
         assert isinstance(draft._tensorpc_draft_attr_userdata, DraftOpUserData), "you must use comp.get_draft_target() to get draft"
         model_comp: DataModel = cast(Any, draft._tensorpc_draft_attr_userdata.component)
         assert isinstance(model_comp, DataModel)
-        draft_dict: Dict[str, Any] = {"value": draft}
+        draft_dict: dict[str, Any] = {"value": draft}
         if path_draft is not None:
             assert isinstance(path_draft, DraftBase)
             draft_dict["path"] = path_draft
@@ -552,4 +550,3 @@ class MonacoEditor(MUIContainerBase[MonacoEditorProps, MUIComponentType]):
                     draft=draft,
                     handler=handler,
                     save_event_prep=save_event_prep))
-

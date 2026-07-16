@@ -38,7 +38,7 @@ class CanvasButtonType(enum.Enum):
 
 class CanvasTreeItemHandler(CustomTreeItemHandler):
 
-    def _get_icon_button(self, obj: mui.Component) -> List[IconButtonData]:
+    def _get_icon_button(self, obj: mui.Component) -> list[IconButtonData]:
         res = [
             IconButtonData(CanvasButtonType.Visibility.value,
                            mui.IconType.Visibility, "toggle visibility"),
@@ -56,7 +56,7 @@ class CanvasTreeItemHandler(CustomTreeItemHandler):
                 res.pop(0)
         return res
 
-    async def get_childs(self, obj: Any) -> Optional[Dict[str, Any]]:
+    async def get_childs(self, obj: Any) -> dict[str, Any] | None:
         """if return None, we will use default method to extract childs
         of object.
         """
@@ -68,7 +68,7 @@ class CanvasTreeItemHandler(CustomTreeItemHandler):
         return {}
 
     def patch_node(self, obj: Any,
-                   node: mui.JsonLikeNode) -> Optional[mui.JsonLikeNode]:
+                   node: mui.JsonLikeNode) -> mui.JsonLikeNode | None:
         """modify/patch node created from `parse_obj_to_tree_node`
         """
         if isinstance(obj, mui.Component) and three.is_three_component(obj):
@@ -86,9 +86,9 @@ class CanvasTreeItemHandler(CustomTreeItemHandler):
             node.fixedIconBtns = self._get_icon_button(obj)
         return None
 
-    async def handle_button(self, obj_trace: List[Any],
-                            node_trace: List[mui.JsonLikeNode],
-                            button_id: str) -> Optional[bool]:
+    async def handle_button(self, obj_trace: list[Any],
+                            node_trace: list[mui.JsonLikeNode],
+                            button_id: str) -> bool | None:
         obj = obj_trace[-1]
         node = node_trace[-1]
         if isinstance(obj, mui.Component):
@@ -114,7 +114,7 @@ class CanvasTreeItemHandler(CustomTreeItemHandler):
                         return True
         return None
 
-    async def handle_context_menu(self, obj_trace: List[Any],
-                                  node_trace: List[mui.JsonLikeNode],
-                                  userdata: Dict[str, Any]) -> Optional[bool]:
+    async def handle_context_menu(self, obj_trace: list[Any],
+                                  node_trace: list[mui.JsonLikeNode],
+                                  userdata: dict[str, Any]) -> bool | None:
         return None

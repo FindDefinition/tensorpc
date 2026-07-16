@@ -45,11 +45,11 @@ class HostTensorDescriptor:
 
 def _triton_anno_transform(inferred: pfl.PFLExprInfo,
                            anno_in_ast: Any,
-                           default: Union[Undefined, Any]) -> pfl.PFLExprInfo:
+                           default: Undefined | Any) -> pfl.PFLExprInfo:
     if anno_in_ast is tl.constexpr:
         # handle arg: tl.constexpr = xxx
         # if not isinstance(default, Undefined):
-        #     pass 
+        #     pass
         # print("_triton_anno_transform", anno_in_ast, inferred)
         inferred = dataclasses.replace(inferred)
         inferred.anno_metadatas_ext.append(ConstExpr())
@@ -59,9 +59,9 @@ def _triton_anno_transform(inferred: pfl.PFLExprInfo,
 
 @dataclasses_pydantic.dataclass
 class TritonSimFuncMeta(pfl.PFLCompileFuncMeta):
-    sim_kwargs: Optional[dict[str, Any]] = None
-    real_kwargs: Optional[dict[str, Any]] = None
-    raw_fn: Optional[Optional[Callable[[dict[str, Any]], float]]] = None
+    sim_kwargs: dict[str, Any] | None = None
+    real_kwargs: dict[str, Any] | None = None
+    raw_fn: Callable[[dict[str, Any]], float] | None | None = None
 
 @overload
 def mark_triton_compilable(fn: T) -> T:
@@ -72,11 +72,11 @@ def mark_triton_compilable(fn: T) -> T:
 def mark_triton_compilable(
         fn: None = None,
         *,
-        inline_run_env_fn: Optional[Callable[..., pfl.PFLInlineRunEnv]] = None,
+        inline_run_env_fn: Callable[..., pfl.PFLInlineRunEnv] | None = None,
         is_template: bool = False,
-        sim_kwargs: Optional[dict[str, Any]] = None,
-        real_kwargs: Optional[dict[str, Any]] = None,
-        raw_fn: Optional[Callable[[dict[str, Any]], Any]] = None) -> Callable[[T], T]:
+        sim_kwargs: dict[str, Any] | None = None,
+        real_kwargs: dict[str, Any] | None = None,
+        raw_fn: Callable[[dict[str, Any]], Any] | None = None) -> Callable[[T], T]:
     ...
 
 
@@ -84,16 +84,16 @@ def mark_triton_compilable(
                       backend=None,
                       _internal_disable_type_check=True)
 def mark_triton_compilable(
-        fn: Optional[T] = None,
+        fn: T | None = None,
         *,
-        inline_run_env_fn: Optional[Callable[..., pfl.PFLInlineRunEnv]] = None,
+        inline_run_env_fn: Callable[..., pfl.PFLInlineRunEnv] | None = None,
         is_template: bool = False,
-        sim_kwargs: Optional[dict[str, Any]] = None,
-        real_kwargs: Optional[dict[str, Any]] = None,
-        raw_fn: Optional[Callable[[dict[str, Any]], Any]] = None) -> Union[T, Callable[[T], T]]:
-    
+        sim_kwargs: dict[str, Any] | None = None,
+        real_kwargs: dict[str, Any] | None = None,
+        raw_fn: Callable[[dict[str, Any]], Any] | None = None) -> T | Callable[[T], T]:
+
     def wrapper(fn_wrapped: T) -> T:
-        prev_meta: Optional[TritonSimFuncMeta] = getattr(
+        prev_meta: TritonSimFuncMeta | None = getattr(
             fn_wrapped, pfl.PFL_COMPILE_META_ATTR, None)
         inline_run_env_fn_ = inline_run_env_fn
         # get constexpr args
@@ -148,14 +148,13 @@ class TritonSimInfo:
     grid_size: tuple[int, int, int]
     ref_results: dict[str, Any]
 
-    global_mem: Optional[tsim.SimMemoryStorage] = None
+    global_mem: tsim.SimMemoryStorage | None = None
     # for visualization only.
     # support identifier or identifier.T (transposed) or None (empty space)
-    vis_layout: Optional[list[list[Optional[str]]]] = None
-    grid_size_for_triton: Optional[Callable[[Any], tuple[int, int,
-                                                         int]]] = None
-    postprocess_fn: Optional[Callable[[str, np.ndarray], Any]] = None
-    kwargs_for_raw: Optional[dict[str, Any]] = None
+    vis_layout: list[list[str | None]] | None = None
+    grid_size_for_triton: Callable[[Any], tuple[int, int, int]] | None = None
+    postprocess_fn: Callable[[str, np.ndarray], Any] | None = None
+    kwargs_for_raw: dict[str, Any] | None = None
 
 class TritonSimExecType(enum.IntEnum):
     SIM = 0
@@ -164,8 +163,8 @@ class TritonSimExecType(enum.IntEnum):
 
 def _validate_and_convert_triton_kwargs(
     kwargs: dict[str, Any],
-    global_mem: Optional[tsim.SimMemoryStorage] = None
-) -> tuple[dict[str, Any], Optional[tsim.SimMemoryStorage]]:
+    global_mem: tsim.SimMemoryStorage | None = None
+) -> tuple[dict[str, Any], tsim.SimMemoryStorage | None]:
     new_kwargs: dict[str, Any] = {}
     if global_mem is None:
         global_mem = create_global_mem_from_kwargs(kwargs)
@@ -222,7 +221,7 @@ def _convert_triton_real_kwargs_to_np(
                 v = v.to(torch.float32)
             new_kwargs[k] = v.cpu().numpy()
         elif isinstance(v, TTTensorDescriptor):
-            data = v.base 
+            data = v.base
             if data.dtype == torch.bfloat16:
                 data = data.to(torch.float32)
             new_kwargs[k] = HostTensorDescriptor(data.cpu().numpy(), v.block_shape)
@@ -306,12 +305,12 @@ class TritonKernelRunner(pfl.PFLAsyncRunner):
         return may_triton_func(key)
 
     def get_triton_fn_inline_env(
-            self, key: Union[str, Callable], exec_type: TritonSimExecType) -> TritonInlineRunEnv:
+            self, key: str | Callable, exec_type: TritonSimExecType) -> TritonInlineRunEnv:
         if not isinstance(key, str):
             key = may_triton_func(key)
-        kwargs = None 
+        kwargs = None
         specs = self._library.get_compiled_unit_specs(key)
-        assert len(specs) == 1 
+        assert len(specs) == 1
         fn_meta = specs[0].compile_info.meta
         assert isinstance(fn_meta, TritonSimFuncMeta)
         if exec_type == TritonSimExecType.SIM:
@@ -319,7 +318,7 @@ class TritonKernelRunner(pfl.PFLAsyncRunner):
         elif exec_type == TritonSimExecType.REAL_TRITON:
             kwargs = fn_meta.real_kwargs
         else:
-            raise ValueError(f"Unsupported exec_type {exec_type}") 
+            raise ValueError(f"Unsupported exec_type {exec_type}")
         res = self._library.get_compiled_unit_inline_env(key, kwargs)
         sim_info = res.get_userdata_typed(TritonSimInfo)
         kwargs, gmem = _validate_and_convert_triton_kwargs(
@@ -379,7 +378,7 @@ class TritonKernelRunner(pfl.PFLAsyncRunner):
                                      grid_size, global_mem, kwargs)
             future.result()
 
-    async def run_kernel_test(self, fn: Any, reverse_grid: bool = True, external_inline_env: Optional[PFLInlineRunEnv] = None) -> TritonSimInfo:
+    async def run_kernel_test(self, fn: Any, reverse_grid: bool = True, external_inline_env: PFLInlineRunEnv | None = None) -> TritonSimInfo:
         fn_no_jit = may_triton_func(fn)
         if external_inline_env is not None:
             inline_env = external_inline_env
@@ -394,10 +393,9 @@ class TritonKernelRunner(pfl.PFLAsyncRunner):
 
     async def validate_kernel_by_test_data(self,
                                            fn: Any,
-                                           res_comparer: Optional[Callable[
-                                               [Any, Any], Any]] = None,
+                                           res_comparer: Callable[[Any, Any], Any] | None = None,
                                            run_triton: bool = False,
-                                           external_inline_env: Optional[PFLInlineRunEnv] = None) -> None:
+                                           external_inline_env: PFLInlineRunEnv | None = None) -> None:
 
         fn_no_jit = may_triton_func(fn)
         if external_inline_env is not None:
@@ -451,8 +449,8 @@ class TritonKernelRunner(pfl.PFLAsyncRunner):
     async def bench_kernel_in_triton_process(self, fn: Any,
                                             warming_up: int = 2,
                                             run_cnt: int = 3,
-                                            override_kwargs_set: Optional[dict[str, dict[str, Any]]] = None,
-                                            ext_inline_env: Optional[TritonInlineRunEnv] = None):
+                                            override_kwargs_set: dict[str, dict[str, Any]] | None = None,
+                                            ext_inline_env: TritonInlineRunEnv | None = None):
         # TODO: this don't support ptr of ptr in real triton sim currently.
         assert isinstance(
             fn, (triton.JITFunction,
@@ -491,14 +489,14 @@ def _get_triton_fn(func_id_or_path: str, fn_name: str, is_func_id: bool):
     return fn
 
 def _get_triton_run_datas_from_path(func_id_or_path: str, fn_name: str,
-                             is_func_id: bool, override_kwargs: Optional[dict[str, Any]] = None,
-                             ext_inline_env: Optional[TritonInlineRunEnv] = None):
+                             is_func_id: bool, override_kwargs: dict[str, Any] | None = None,
+                             ext_inline_env: TritonInlineRunEnv | None = None):
     import torch
     fn = _get_triton_fn(func_id_or_path, fn_name, is_func_id)
     fn_unwrapped = may_triton_func(fn)
     fn_sig = inspect.signature(fn_unwrapped)
     all_triton_param_names = set(fn_sig.parameters.keys())
-    fn_meta = None 
+    fn_meta = None
     if ext_inline_env is None:
         fn_meta = pfl.get_compilable_meta(fn_unwrapped)
         assert isinstance(fn_meta, TritonSimFuncMeta), "fn must be a triton compilable function"
@@ -605,7 +603,7 @@ def get_triton_compile_info_from_res(compiled_kernel: CompiledKernel, log_ptxas_
             out = subprocess.check_output(
                 ["ptxas", f.name, "-v", "--warn-on-spills", f"-arch={arch_str}"],
                 stderr=subprocess.STDOUT,
-                universal_newlines=True) 
+                universal_newlines=True)
             print(out)
 
     return TritonKernelCompileInfo(asm_dict, metadata_dict)
@@ -632,7 +630,7 @@ def _run_triton_fn_for_validation(func_id_or_path: str, fn_name: str,
         res = kwargs_th[k].float().cpu().numpy()
         if sim_info.postprocess_fn is not None:
             res = sim_info.postprocess_fn(k, res)
-        
+
         print(
             f"{k}-{ref_data.shape} triton res: {np.linalg.norm(ref_data.astype(np.float32) - res.astype(np.float32))}"
         )
@@ -645,8 +643,8 @@ def _run_triton_fn_for_bench(func_id_or_path: str,
                              is_func_id: bool,
                              warming_up: int = 2,
                              run_cnt: int = 3,
-                             override_kwargs_set: Optional[dict[str, dict[str, Any]]] = None,
-                             ext_inline_env: Optional[TritonInlineRunEnv] = None):
+                             override_kwargs_set: dict[str, dict[str, Any]] | None = None,
+                             ext_inline_env: TritonInlineRunEnv | None = None):
     import torch
     if override_kwargs_set is None:
         override_kwargs_set = {
@@ -654,11 +652,11 @@ def _run_triton_fn_for_bench(func_id_or_path: str,
         }
     durations: list[float] = []
     raw_durations: list[dict[str, float]] = []
-    run_info: Optional[TritonKernelCompileInfo] = None
+    run_info: TritonKernelCompileInfo | None = None
     for kw_set_name, override_kwargs in override_kwargs_set.items():
         fn, fn_meta, kwargs_tt, kwargs_th, inline_env = _get_triton_run_datas_from_path(
             func_id_or_path, fn_name, is_func_id, override_kwargs, ext_inline_env)
-        raw_fn = None 
+        raw_fn = None
         if fn_meta is not None:
             raw_fn = fn_meta.raw_fn
         sim_info = inline_env.get_userdata_typed(TritonSimInfo)
@@ -670,7 +668,7 @@ def _run_triton_fn_for_bench(func_id_or_path: str,
                 fn[grid_size_or_grid_size_fn](**kwargs_tt)
         except:
             traceback.print_exc()
-            continue 
+            continue
         stream = torch.cuda.current_stream()
         for j in range(run_cnt):
             start_ev = torch.cuda.Event(enable_timing=True)
@@ -706,8 +704,8 @@ def _run_triton_fn_for_bench(func_id_or_path: str,
         run_info = get_triton_compile_infos(fn, kwargs_tt)
         if run_info.metadata["n_spills"] > 0:
             LOGGER.warning(f"{run_info.metadata['n_spills']} register spills detected. try eliminate it to increase performance.")
-        
-        print("nregs:", run_info.metadata["n_regs"], "nspills:", run_info.metadata["n_spills"], 
+
+        print("nregs:", run_info.metadata["n_regs"], "nspills:", run_info.metadata["n_spills"],
               "shared:", run_info.metadata["shared"], "cfg", run_info.best_config)
     assert run_info is not None
     return durations, raw_durations, run_info
@@ -734,7 +732,7 @@ def _triton_var_preproc(fn: Any) -> pfl.PFLProcessedVarMeta:
     if is_triton_jit and fn_metadata is None:
         meta = pfl.PFLCompileFuncMeta(is_template=True)
         proc_res.compilable_meta = meta
-    return proc_res 
+    return proc_res
 
 def _tt_assign_check(tgt_meta: Any, src_meta: Any):
     if isinstance(tgt_meta, Tensor) and isinstance(
@@ -745,10 +743,10 @@ def _tt_assign_check(tgt_meta: Any, src_meta: Any):
             f"Assigning {src_meta} to {tgt_meta} with different shape {src_meta._wrapped.shape} != {tgt_meta._wrapped.shape}"
 
 def parse_triton_compilable_to_runner(
-    fn: Union[triton.JITFunction, triton.runtime.Autotuner],
+    fn: triton.JITFunction | triton.runtime.Autotuner,
     do_meta_eval: bool = True,
-    module_code_path_getter: Optional[Callable[[Any], tuple[str, str]]] = None,
-    external_inline_env: Optional[PFLInlineRunEnv] = None,
+    module_code_path_getter: Callable[[Any], tuple[str, str]] | None = None,
+    external_inline_env: PFLInlineRunEnv | None = None,
 ) -> TritonKernelRunner:
     if isinstance(fn, triton.runtime.Autotuner):
         fn = fn.fn
@@ -794,15 +792,15 @@ def parse_triton_compilable_to_runner(
     return TritonKernelRunner(lib, env_tt)
 
 class TritonRuntimeRunnerNested:
-    def __init__(self, grid: Union[tuple[int, ...], Callable[[Any], tuple[int, ...]]], 
-            fn: Union[triton.JITFunction, triton.runtime.Autotuner],
+    def __init__(self, grid: tuple[int, ...] | Callable[[Any], tuple[int, ...]],
+            fn: triton.JITFunction | triton.runtime.Autotuner,
             autotune_cfg_idx: int = 0,
-            module_code_path_getter: Optional[Callable[[Any], tuple[str, str]]] = None,
+            module_code_path_getter: Callable[[Any], tuple[str, str]] | None = None,
             mode: TensorSimMode = TensorSimMode.FULL,
-            submit_to_ui: bool = False, 
-            submit_ref_results: Optional[dict[str, np.ndarray]] = None,
+            submit_to_ui: bool = False,
+            submit_ref_results: dict[str, np.ndarray] | None = None,
             submit_asm_to_ui: bool = False):
-        self._autotuner: Optional[triton.runtime.Autotuner] = None
+        self._autotuner: triton.runtime.Autotuner | None = None
         self._autotune_cfg_idx = autotune_cfg_idx
         if isinstance(fn, triton.runtime.Autotuner):
             self._autotuner = fn
@@ -836,7 +834,7 @@ class TritonRuntimeRunnerNested:
         kwargs_cpu = mapped_kwargs.copy()
         kwargs_cpu = _convert_triton_real_kwargs_to_np(kwargs_cpu)
         kwargs_for_sim, global_mem = _validate_and_convert_triton_kwargs(kwargs_cpu)
-        assert global_mem is not None 
+        assert global_mem is not None
         grid_may_fn = self.grid
         if inspect.isfunction(grid_may_fn):
             grid_size = grid_may_fn(mapped_kwargs)
@@ -847,7 +845,7 @@ class TritonRuntimeRunnerNested:
         if self._submit_to_ui:
             fn_path = inspect.getfile(self._fn_unwrapped)
             fn_lineno = inspect.getsourcelines(self._fn_unwrapped)[1]
-            assert self._submit_ref_results is not None 
+            assert self._submit_ref_results is not None
             sim_info = TritonSimInfo(
                 grid_size=(grid_size[0], grid_size[1], grid_size[2]),
                 ref_results=self._submit_ref_results,
@@ -892,7 +890,7 @@ class TritonRuntimeRunnerNested:
             -1, 3)
         sim_cfg = TensorSimConfig(mode=self._mode)
         jkl_arr = rich.progress.track(jkl_arr, description="Running Triton Sim...")
-        
+
         with tsim.enter_tensorsim_context([-1, -1, -1],
                                             grid_size,
                                             global_mem=global_mem,
@@ -912,7 +910,7 @@ class TritonRuntimeRunnerNested:
                 await (runner.run_func(
                     lib.get_compiled_unit_specs(fn_no_jit)[0].uid,
                     kwargs_cloned))
-                # import tensorpc 
+                # import tensorpc
                 # tensorpc.dbg.breakpoint()
         need_run_ker: bool = False
         # print(kwargs_for_sim)
@@ -923,11 +921,11 @@ class TritonRuntimeRunnerNested:
                     is_written = global_mem.memory_blocks[k].is_written()
                 if is_written:
                     if isinstance(v, torch.Tensor):
-                        v.copy_(torch.from_numpy(global_mem.memory_blocks[k].get_data_view_checked())) 
+                        v.copy_(torch.from_numpy(global_mem.memory_blocks[k].get_data_view_checked()))
                     elif isinstance(v, TTTensorDescriptor):
                         v.base.copy_(torch.from_numpy(global_mem.memory_blocks[k].get_data_view_checked()))
             if self._submit_asm_to_ui:
-                need_run_ker = True 
+                need_run_ker = True
         else:
             assert self._mode == TensorSimMode.LOGIC_ONLY
             need_run_ker = True
@@ -947,7 +945,7 @@ class TritonRuntimeRunnerNested:
             asyncio.run(self._run_sim(*args, **kwargs))
         except KeyboardInterrupt:
             print("KeyboardInterrupt received, exiting.")
-            raise 
+            raise
 
     def _get_autotuner_run_kwargs(self, mapped_kwargs):
         if self._autotuner is None:
@@ -976,12 +974,12 @@ def submit_compiled_kernel_to_ui(kernel: CompiledKernel, via_relay: bool = True,
             break
 
 class TritonRuntimeRunner:
-    def __init__(self, fn: Union[triton.JITFunction, triton.runtime.Autotuner], 
+    def __init__(self, fn: triton.JITFunction | triton.runtime.Autotuner,
             autotune_cfg_idx: int = 0,
             mode: TensorSimMode = TensorSimMode.FULL,
-            submit_to_ui: bool = False, 
+            submit_to_ui: bool = False,
             submit_asm_to_ui: bool = False,
-            submit_ref_results: Optional[dict[str, np.ndarray]] = None):
+            submit_ref_results: dict[str, np.ndarray] | None = None):
         self.fn = fn
         self._autotune_cfg_idx = autotune_cfg_idx
         self._mode = mode
@@ -994,7 +992,7 @@ class TritonRuntimeRunner:
                                          autotune_cfg_idx=self._autotune_cfg_idx,
                                          submit_to_ui=self._submit_to_ui,
                                          submit_ref_results=self._submit_ref_results,
-                                         submit_asm_to_ui=self._submit_asm_to_ui) 
+                                         submit_asm_to_ui=self._submit_asm_to_ui)
 
 @dataclasses.dataclass
 class Duration:
@@ -1002,9 +1000,9 @@ class Duration:
 
 @contextlib.contextmanager
 def measure_duration_torch(*,
-                            stream: Optional[Any] = None,
+                            stream: Any | None = None,
                             enable: bool = True):
-    import torch 
+    import torch
     if not enable:
         yield Duration()
     else:

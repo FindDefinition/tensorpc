@@ -71,7 +71,7 @@ def sqrt(tensor: SimTensor) -> SimTensor:
         return tensor
     if get_sim_mode() == TensorSimMode.LOGIC_ONLY and tensor.is_floating():
         return tensor
-    return tensor._replace_data(np.sqrt(tensor.storage.data))   
+    return tensor._replace_data(np.sqrt(tensor.storage.data))
 
 def rsqrt(tensor: SimTensor) -> SimTensor:
     if tensor.storage is None:
@@ -80,7 +80,7 @@ def rsqrt(tensor: SimTensor) -> SimTensor:
         return tensor
     return tensor._replace_data(np.reciprocal(np.sqrt(tensor.storage.data)))
 
-def clamp(tensor: SimTensor, min_value: Union[SimTensor, int, float], max_value: Union[SimTensor, int, float]) -> SimTensor:
+def clamp(tensor: SimTensor, min_value: SimTensor | int | float, max_value: SimTensor | int | float) -> SimTensor:
     if tensor.storage is None:
         return tensor
     if get_sim_mode() == TensorSimMode.LOGIC_ONLY and tensor.is_floating():
@@ -106,9 +106,9 @@ def sigmoid(tensor: SimTensor) -> SimTensor:
         return tensor
     x = tensor.storage.data
     data = 1 / (1 + np.exp(-x))
-    return tensor._replace_data(data)   
+    return tensor._replace_data(data)
 
-def softmax(x: SimTensor, axis: Optional[int] = None) -> SimTensor:
+def softmax(x: SimTensor, axis: int | None = None) -> SimTensor:
     if x.storage is None:
         return x
     if get_sim_mode() == TensorSimMode.LOGIC_ONLY and x.is_floating():
@@ -118,6 +118,6 @@ def softmax(x: SimTensor, axis: Optional[int] = None) -> SimTensor:
     z = x_data - x_max
     x_exp = np.exp(z)
     res = x_exp / x_exp.sum(axis=axis, keepdims=True)
-    return x._replace_data(res)   
+    return x._replace_data(res)
 
 

@@ -3,14 +3,14 @@ from collections.abc import Sequence
 import json
 from typing_extensions import Annotated, Literal, TypeAlias
 from typing import (Callable, Iterable, Type, TypeVar, TypedDict, Union, Any, Optional, Coroutine)
-import enum 
-import numpy as np 
+import enum
+import numpy as np
 from pydantic import field_validator
 
 import tensorpc.core.dataclass_dispatch as dataclasses
 from tensorpc.core.annolib import Undefined, undefined
 from tensorpc.dock.core.component import (UIType, ContainerBaseProps, Component, ContainerBase, T_base_props, T_container_props, T_child, Fragment, FrontendEventType)
-from .base import (PyDanticConfigForNumpy, NumberType, ThreeBasicProps, 
+from .base import (PyDanticConfigForNumpy, NumberType, ThreeBasicProps,
     ValueType, ThreeComponentType, DataPortal)
 from tensorpc.dock.core.appcore import Event, EventDataType
 from tensorpc.dock.core.common import handle_standard_event
@@ -47,114 +47,114 @@ FlexWrap: TypeAlias = Literal[
 
 @dataclasses.dataclass
 class UIKitFlexCoreProps:
-    visibility: Union[Literal["visible", "hidden"], Undefined] = undefined
+    visibility: Literal["visible", "hidden"] | Undefined = undefined
 
-    margin: Union[NumberType, Undefined] = undefined
-    marginX: Union[NumberType, Undefined] = undefined
-    marginY: Union[NumberType, Undefined] = undefined
-    marginTop: Union[NumberType, Undefined] = undefined
-    marginLeft: Union[NumberType, Undefined] = undefined
-    marginRight: Union[NumberType, Undefined] = undefined
-    marginBottom: Union[NumberType, Undefined] = undefined
+    margin: NumberType | Undefined = undefined
+    marginX: NumberType | Undefined = undefined
+    marginY: NumberType | Undefined = undefined
+    marginTop: NumberType | Undefined = undefined
+    marginLeft: NumberType | Undefined = undefined
+    marginRight: NumberType | Undefined = undefined
+    marginBottom: NumberType | Undefined = undefined
 
-    transformTranslateX: Union[NumberType, Undefined] = undefined
-    transformTranslateY: Union[NumberType, Undefined] = undefined
-    transformTranslateZ: Union[NumberType, Undefined] = undefined
-    transformScaleX: Union[NumberType, Undefined] = undefined
-    transformScaleY: Union[NumberType, Undefined] = undefined
-    transformScaleZ: Union[NumberType, Undefined] = undefined
-    transformRotateX: Union[NumberType, Undefined] = undefined
-    transformRotateY: Union[NumberType, Undefined] = undefined
-    transformRotateZ: Union[NumberType, Undefined] = undefined
+    transformTranslateX: NumberType | Undefined = undefined
+    transformTranslateY: NumberType | Undefined = undefined
+    transformTranslateZ: NumberType | Undefined = undefined
+    transformScaleX: NumberType | Undefined = undefined
+    transformScaleY: NumberType | Undefined = undefined
+    transformScaleZ: NumberType | Undefined = undefined
+    transformRotateX: NumberType | Undefined = undefined
+    transformRotateY: NumberType | Undefined = undefined
+    transformRotateZ: NumberType | Undefined = undefined
 
-    positionType: Union[str, Undefined] = undefined
-    inset: Union[ValueType, Undefined] = undefined
-    positionTop: Union[ValueType, Undefined] = undefined
-    positionLeft: Union[ValueType, Undefined] = undefined
-    positionRight: Union[ValueType, Undefined] = undefined
-    positionBottom: Union[ValueType, Undefined] = undefined
+    positionType: str | Undefined = undefined
+    inset: ValueType | Undefined = undefined
+    positionTop: ValueType | Undefined = undefined
+    positionLeft: ValueType | Undefined = undefined
+    positionRight: ValueType | Undefined = undefined
+    positionBottom: ValueType | Undefined = undefined
 
-    alignContent: Union[FlexAlignment, Undefined] = undefined
-    alignItems: Union[FlexAlignment, Undefined] = undefined
-    alignSelf: Union[FlexAlignment, Undefined] = undefined
+    alignContent: FlexAlignment | Undefined = undefined
+    alignItems: FlexAlignment | Undefined = undefined
+    alignSelf: FlexAlignment | Undefined = undefined
 
-    flexDirection: Union[FlexDirection, Undefined] = undefined
-    flexWrap: Union[FlexWrap, Undefined] = undefined
-    justifyContent: Union[FlexJustify, Undefined] = undefined
+    flexDirection: FlexDirection | Undefined = undefined
+    flexWrap: FlexWrap | Undefined = undefined
+    justifyContent: FlexJustify | Undefined = undefined
 
-    flexBasis: Union[ValueType, Undefined] = undefined
-    flexGrow: Union[NumberType, Undefined] = undefined
-    flexShrink: Union[NumberType, Undefined] = undefined
-    width: Union[ValueType, Undefined] = undefined
-    height: Union[ValueType, Undefined] = undefined
-    minWidth: Union[ValueType, Undefined] = undefined
-    minHeight: Union[ValueType, Undefined] = undefined
-    maxWidth: Union[ValueType, Undefined] = undefined
-    maxHeight: Union[ValueType, Undefined] = undefined
+    flexBasis: ValueType | Undefined = undefined
+    flexGrow: NumberType | Undefined = undefined
+    flexShrink: NumberType | Undefined = undefined
+    width: ValueType | Undefined = undefined
+    height: ValueType | Undefined = undefined
+    minWidth: ValueType | Undefined = undefined
+    minHeight: ValueType | Undefined = undefined
+    maxWidth: ValueType | Undefined = undefined
+    maxHeight: ValueType | Undefined = undefined
 
-    aspectRatio: Union[NumberType, Undefined] = undefined
-    border: Union[NumberType, Undefined] = undefined
-    borderX: Union[NumberType, Undefined] = undefined
-    borderY: Union[NumberType, Undefined] = undefined
-    borderTop: Union[NumberType, Undefined] = undefined
-    borderLeft: Union[NumberType, Undefined] = undefined
-    borderRight: Union[NumberType, Undefined] = undefined
-    borderBottom: Union[NumberType, Undefined] = undefined
-    overflow: Union[Literal["visible", "hidden", "scroll"], Undefined] = undefined
+    aspectRatio: NumberType | Undefined = undefined
+    border: NumberType | Undefined = undefined
+    borderX: NumberType | Undefined = undefined
+    borderY: NumberType | Undefined = undefined
+    borderTop: NumberType | Undefined = undefined
+    borderLeft: NumberType | Undefined = undefined
+    borderRight: NumberType | Undefined = undefined
+    borderBottom: NumberType | Undefined = undefined
+    overflow: Literal["visible", "hidden", "scroll"] | Undefined = undefined
 
-    padding: Union[ValueType, Undefined] = undefined
-    paddingX: Union[ValueType, Undefined] = undefined
-    paddingY: Union[ValueType, Undefined] = undefined
-    paddingTop: Union[ValueType, Undefined] = undefined
-    paddingLeft: Union[ValueType, Undefined] = undefined
-    paddingRight: Union[ValueType, Undefined] = undefined
-    paddingBottom: Union[ValueType, Undefined] = undefined
+    padding: ValueType | Undefined = undefined
+    paddingX: ValueType | Undefined = undefined
+    paddingY: ValueType | Undefined = undefined
+    paddingTop: ValueType | Undefined = undefined
+    paddingLeft: ValueType | Undefined = undefined
+    paddingRight: ValueType | Undefined = undefined
+    paddingBottom: ValueType | Undefined = undefined
 
-    gap: Union[NumberType, Undefined] = undefined
-    gapRow: Union[NumberType, Undefined] = undefined
-    gapColumn: Union[NumberType, Undefined] = undefined
+    gap: NumberType | Undefined = undefined
+    gapRow: NumberType | Undefined = undefined
+    gapColumn: NumberType | Undefined = undefined
 
 
 @dataclasses.dataclass
 class UIKitContainerCoreProps(UIKitFlexCoreProps):
-    receiveShadow: Union[bool, Undefined] = undefined
-    castShadow: Union[bool, Undefined] = undefined
-    depthTest: Union[bool, Undefined] = undefined
-    depthWrite: Union[bool, Undefined] = undefined
-    renderOrder: Union[NumberType, Undefined] = undefined
-    backgroundColor: Union[ValueType, Undefined] = undefined
-    backgroundOpacity: Union[NumberType, Undefined] = undefined
-    panelMaterialClass: Union[str, Undefined] = undefined
+    receiveShadow: bool | Undefined = undefined
+    castShadow: bool | Undefined = undefined
+    depthTest: bool | Undefined = undefined
+    depthWrite: bool | Undefined = undefined
+    renderOrder: NumberType | Undefined = undefined
+    backgroundColor: ValueType | Undefined = undefined
+    backgroundOpacity: NumberType | Undefined = undefined
+    panelMaterialClass: str | Undefined = undefined
 
-    borderOpacity: Union[NumberType, Undefined] = undefined
-    borderColor: Union[ValueType, Undefined] = undefined
-    borderRadius: Union[NumberType, Undefined] = undefined
-    borderLeftRadius: Union[NumberType, Undefined] = undefined
-    borderTopRadius: Union[NumberType, Undefined] = undefined
-    borderRightRadius: Union[NumberType, Undefined] = undefined
-    borderBottomRadius: Union[NumberType, Undefined] = undefined
-    borderTopLeftRadius: Union[NumberType, Undefined] = undefined
-    borderTopRightRadius: Union[NumberType, Undefined] = undefined
-    borderBottomLeftRadius: Union[NumberType, Undefined] = undefined
-    borderBottomRightRadius: Union[NumberType, Undefined] = undefined
-    borderBend: Union[NumberType, Undefined] = undefined
-    borderWidth: Union[NumberType, Undefined] = undefined
-    scrollbarWidth: Union[NumberType, Undefined] = undefined
-    scrollbarColor: Union[ValueType, Undefined] = undefined
+    borderOpacity: NumberType | Undefined = undefined
+    borderColor: ValueType | Undefined = undefined
+    borderRadius: NumberType | Undefined = undefined
+    borderLeftRadius: NumberType | Undefined = undefined
+    borderTopRadius: NumberType | Undefined = undefined
+    borderRightRadius: NumberType | Undefined = undefined
+    borderBottomRadius: NumberType | Undefined = undefined
+    borderTopLeftRadius: NumberType | Undefined = undefined
+    borderTopRightRadius: NumberType | Undefined = undefined
+    borderBottomLeftRadius: NumberType | Undefined = undefined
+    borderBottomRightRadius: NumberType | Undefined = undefined
+    borderBend: NumberType | Undefined = undefined
+    borderWidth: NumberType | Undefined = undefined
+    scrollbarWidth: NumberType | Undefined = undefined
+    scrollbarColor: ValueType | Undefined = undefined
 
-    scrollbarPanelMaterialClass: Union[str, Undefined] = undefined
-    scrollbarBackgroundOpacity: Union[NumberType, Undefined] = undefined
-    scrollbarBackgroundColor: Union[ValueType, Undefined] = undefined
-    scrollbarBorderRadius: Union[NumberType, Undefined] = undefined
-    scrollbarBorderLeftRadius: Union[NumberType, Undefined] = undefined
-    scrollbarBorderTopRadius: Union[NumberType, Undefined] = undefined
-    scrollbarBorderRightRadius: Union[NumberType, Undefined] = undefined
-    scrollbarBorderBottomRadius: Union[NumberType, Undefined] = undefined
-    scrollbarBorderTopLeftRadius: Union[NumberType, Undefined] = undefined
-    scrollbarBorderTopRightRadius: Union[NumberType, Undefined] = undefined
-    scrollbarBorderBottomLeftRadius: Union[NumberType, Undefined] = undefined
-    scrollbarBorderBottomRightRadius: Union[NumberType, Undefined] = undefined
-    zIndexOffset: Union[NumberType, dict[str, NumberType], Undefined] = undefined
+    scrollbarPanelMaterialClass: str | Undefined = undefined
+    scrollbarBackgroundOpacity: NumberType | Undefined = undefined
+    scrollbarBackgroundColor: ValueType | Undefined = undefined
+    scrollbarBorderRadius: NumberType | Undefined = undefined
+    scrollbarBorderLeftRadius: NumberType | Undefined = undefined
+    scrollbarBorderTopRadius: NumberType | Undefined = undefined
+    scrollbarBorderRightRadius: NumberType | Undefined = undefined
+    scrollbarBorderBottomRadius: NumberType | Undefined = undefined
+    scrollbarBorderTopLeftRadius: NumberType | Undefined = undefined
+    scrollbarBorderTopRightRadius: NumberType | Undefined = undefined
+    scrollbarBorderBottomLeftRadius: NumberType | Undefined = undefined
+    scrollbarBorderBottomRightRadius: NumberType | Undefined = undefined
+    zIndexOffset: NumberType | dict[str, NumberType] | Undefined = undefined
 
 
 
@@ -164,7 +164,7 @@ class UIKitComponentBase(Component[T_base_props, "UIKitComponentType"]):
 class UIKitContainerBase(ContainerBase[T_container_props, T_child]):
     pass
 
-UIKitComponentType: TypeAlias = Union[UIKitComponentBase, UIKitContainerBase, Fragment, "DataPortal"]
+UIKitComponentType: TypeAlias = "UIKitComponentBase | UIKitContainerBase | Fragment | DataPortal"
 
 @dataclasses.dataclass
 class UIKitContainerBaseProps(ContainerBaseProps):
@@ -183,8 +183,8 @@ class UIKitWithEventBase(UIKitComponentBase[T_uk_prop]):
     def __init__(
             self,
             base_type: UIType,
-            prop_cls: Type[T_uk_prop],
-            allowed_events: Optional[Iterable[EventDataType]] = None) -> None:
+            prop_cls: type[T_uk_prop],
+            allowed_events: Iterable[EventDataType] | None = None) -> None:
         if allowed_events is None:
             allowed_events = []
 
@@ -224,9 +224,9 @@ class UIKitContainerWithEventBase(UIKitContainerBase[T_uk_container_prop,
     def __init__(
             self,
             base_type: UIType,
-            prop_cls: Type[T_uk_container_prop],
+            prop_cls: type[T_uk_container_prop],
             children: dict[str, T_child],
-            allowed_events: Optional[Iterable[EventDataType]] = None) -> None:
+            allowed_events: Iterable[EventDataType] | None = None) -> None:
         if allowed_events is None:
             allowed_events = []
         super().__init__(base_type,
@@ -261,16 +261,16 @@ class UIKitContainerWithEventBase(UIKitContainerBase[T_uk_container_prop,
 
 @dataclasses.dataclass
 class RootProps(UIKitContainerCoreProps, UIKitContainerBaseProps):
-    anchorX: Union[NumberType, Undefined] = undefined
-    anchorY: Union[NumberType, Undefined] = undefined
-    sizeX: Union[NumberType, Undefined] = undefined
-    sizeY: Union[NumberType, Undefined] = undefined
-    pixelSizeX: Union[NumberType, Undefined] = undefined
+    anchorX: NumberType | Undefined = undefined
+    anchorY: NumberType | Undefined = undefined
+    sizeX: NumberType | Undefined = undefined
+    sizeY: NumberType | Undefined = undefined
+    pixelSizeX: NumberType | Undefined = undefined
 
 @dataclasses.dataclass
 class FullscreenProps(RootProps):
-    attachCamera: Union[bool, Undefined] = undefined
-    distanceToCamera: Union[NumberType, Undefined] = undefined
+    attachCamera: bool | Undefined = undefined
+    distanceToCamera: NumberType | Undefined = undefined
 
 @dataclasses.dataclass
 class ContainerProps(UIKitContainerCoreProps, UIKitContainerBaseProps):
@@ -278,15 +278,14 @@ class ContainerProps(UIKitContainerCoreProps, UIKitContainerBaseProps):
 
 @dataclasses.dataclass
 class ContentProps(ContainerProps):
-    depthAlign: Union[Literal["back", "center", "front"], Undefined] = undefined
-    keepAspectRatio: Union[bool, Undefined] = undefined
+    depthAlign: Literal["back", "center", "front"] | Undefined = undefined
+    keepAspectRatio: bool | Undefined = undefined
 
 
 class Root(UIKitContainerWithEventBase[RootProps, UIKitComponentType]):
     # TODO can/should group accept event?
     def __init__(
-        self, children: Union[dict[str, UIKitComponentType],
-                              list[UIKitComponentType]]
+        self, children: dict[str, UIKitComponentType] | list[UIKitComponentType]
     ) -> None:
         if isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
@@ -305,8 +304,7 @@ class Root(UIKitContainerWithEventBase[RootProps, UIKitComponentType]):
 class Container(UIKitContainerWithEventBase[ContainerProps, UIKitComponentType]):
     # TODO can/should group accept event?
     def __init__(
-        self, children: Union[dict[str, UIKitComponentType],
-                              list[UIKitComponentType]]
+        self, children: dict[str, UIKitComponentType] | list[UIKitComponentType]
     ) -> None:
         if isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
@@ -325,8 +323,7 @@ class Container(UIKitContainerWithEventBase[ContainerProps, UIKitComponentType])
 class Fullscreen(UIKitContainerWithEventBase[FullscreenProps, UIKitComponentType]):
     # TODO can/should group accept event?
     def __init__(
-        self, children: Union[dict[str, UIKitComponentType],
-                              list[UIKitComponentType]]
+        self, children: dict[str, UIKitComponentType] | list[UIKitComponentType]
     ) -> None:
         if isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
@@ -345,8 +342,7 @@ class Fullscreen(UIKitContainerWithEventBase[FullscreenProps, UIKitComponentType
 class Content(UIKitContainerWithEventBase[ContentProps, ThreeComponentType]):
     # TODO can/should group accept event?
     def __init__(
-        self, children: Union[dict[str, ThreeComponentType],
-                              list[ThreeComponentType]]
+        self, children: dict[str, ThreeComponentType] | list[ThreeComponentType]
     ) -> None:
         if isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}

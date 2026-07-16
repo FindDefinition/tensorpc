@@ -34,170 +34,153 @@ from ..mui import IFrame, MUIComponentBase, ValueType
 
 @dataclasses.dataclass
 class Font:
-    size: Union[Undefined, NumberType] = undefined
-    family: Union[Undefined, str] = undefined
-    color: Union[Undefined, str] = undefined
+    size: Undefined | NumberType = undefined
+    family: Undefined | str = undefined
+    color: Undefined | str = undefined
 
 
 @dataclasses.dataclass
 class Marker:
-    color: Union[Undefined, str, List[str]] = undefined
-    size: Union[Undefined, NumberType, List[NumberType]] = undefined
-    opacity: Union[Undefined, NumberType, List[NumberType]] = undefined
+    color: Undefined | str | list[str] = undefined
+    size: Undefined | NumberType | list[NumberType] = undefined
+    opacity: Undefined | NumberType | list[NumberType] = undefined
 
 
 @dataclasses.dataclass
 class Line:
-    color: Union[Undefined, str] = undefined
-    width: Union[Undefined, NumberType] = undefined
-    shape: Union[Undefined, Literal["linear", "spline", "vhv", "hvh", "vh",
-                                    "hv"]] = undefined
-    dash: Union[Undefined, Literal["solid", "dashdot", "dot"]] = undefined
+    color: Undefined | str = undefined
+    width: Undefined | NumberType = undefined
+    shape: Undefined | Literal["linear", "spline", "vhv", "hvh", "vh", "hv"] = undefined
+    dash: Undefined | Literal["solid", "dashdot", "dot"] = undefined
 
 
 @dataclasses.dataclass
 class Trace:
-    x: Union[Undefined, List[Union[NumberType, str]]] = undefined
-    y: Union[Undefined, List[Union[NumberType, str]]] = undefined
-    z: Union[Undefined, List[Union[NumberType, str]]] = undefined
-    type: Union[Undefined, Literal["scatter", "scattergl", "bar",
-                                   "image"]] = undefined
-    mode: Union[Undefined, Literal["markers", "lines",
-                                   "lines+markers"]] = undefined
-    visible: Union[Undefined, bool] = undefined
-    name: Union[Undefined, str] = undefined
-    line: Union[Undefined, Line] = undefined
-    marker: Union[Undefined, Marker] = undefined
-    values: Union[Undefined, List[Union[NumberType, str]]] = undefined
-    labels: Union[Undefined, List[Union[NumberType, str]]] = undefined
-    width: Union[Undefined, NumberType, List[NumberType]] = undefined
-    text: Union[Undefined, str, List[str]] = undefined
+    x: Undefined | list[NumberType | str] = undefined
+    y: Undefined | list[NumberType | str] = undefined
+    z: Undefined | list[NumberType | str] = undefined
+    type: Undefined | Literal["scatter", "scattergl", "bar", "image"] = undefined
+    mode: Undefined | Literal["markers", "lines", "lines+markers"] = undefined
+    visible: Undefined | bool = undefined
+    name: Undefined | str = undefined
+    line: Undefined | Line = undefined
+    marker: Undefined | Marker = undefined
+    values: Undefined | list[NumberType | str] = undefined
+    labels: Undefined | list[NumberType | str] = undefined
+    width: Undefined | NumberType | list[NumberType] = undefined
+    text: Undefined | str | list[str] = undefined
 
 
 @dataclasses.dataclass
 class Margin:
-    l: Union[Undefined, NumberType] = undefined
-    r: Union[Undefined, NumberType] = undefined
-    t: Union[Undefined, NumberType] = undefined
-    b: Union[Undefined, NumberType] = undefined
-    pad: Union[Undefined, NumberType] = undefined
-    autoexpand: Union[Undefined, bool] = undefined
+    l: Undefined | NumberType = undefined
+    r: Undefined | NumberType = undefined
+    t: Undefined | NumberType = undefined
+    b: Undefined | NumberType = undefined
+    pad: Undefined | NumberType = undefined
+    autoexpand: Undefined | bool = undefined
 
 
 @dataclasses.dataclass
 class Annotation:
-    xref: Union[Undefined, Literal["paper", "container"]] = undefined
-    yref: Union[Undefined, Literal["paper", "container"]] = undefined
-    x: Union[Undefined, NumberType] = undefined
-    y: Union[Undefined, NumberType] = undefined
-    xanchor: Union[Undefined, Literal["left", "auto", "right",
-                                      "center"]] = undefined
-    yanchor: Union[Undefined, Literal["top", "auto", "middle",
-                                      "bottom"]] = undefined
-    text: Union[Undefined, str] = undefined
-    font: Union[Undefined, Font] = undefined
-    showarrow: Union[Undefined, bool] = undefined
+    xref: Undefined | Literal["paper", "container"] = undefined
+    yref: Undefined | Literal["paper", "container"] = undefined
+    x: Undefined | NumberType = undefined
+    y: Undefined | NumberType = undefined
+    xanchor: Undefined | Literal["left", "auto", "right", "center"] = undefined
+    yanchor: Undefined | Literal["top", "auto", "middle", "bottom"] = undefined
+    text: Undefined | str = undefined
+    font: Undefined | Font = undefined
+    showarrow: Undefined | bool = undefined
 
 
 @dataclasses.dataclass
 class Axis:
-    title: Union[Undefined, str] = undefined
-    showgrid: Union[Undefined, bool] = undefined
-    zeroline: Union[Undefined, bool] = undefined
-    showline: Union[Undefined, bool] = undefined
-    range: Union[Undefined, Tuple[NumberType, NumberType]] = undefined
-    autorange: Union[Undefined, bool] = undefined
-    showticklabels: Union[Undefined, bool] = undefined
-    linecolor: Union[Undefined, str] = undefined
-    linewidth: Union[Undefined, NumberType] = undefined
-    autotick: Union[Undefined, bool] = undefined
-    ticks: Union[Undefined, Literal["outside"]] = undefined
-    tickcolor: Union[Undefined, str] = undefined
-    tickwidth: Union[Undefined, NumberType] = undefined
-    ticklen: Union[Undefined, NumberType] = undefined
-    tickfont: Union[Undefined, Font] = undefined
-    automargin: Union[Undefined, bool] = undefined
-    domain: Union[Undefined, List[NumberType]] = undefined
+    title: Undefined | str = undefined
+    showgrid: Undefined | bool = undefined
+    zeroline: Undefined | bool = undefined
+    showline: Undefined | bool = undefined
+    range: Undefined | tuple[NumberType, NumberType] = undefined
+    autorange: Undefined | bool = undefined
+    showticklabels: Undefined | bool = undefined
+    linecolor: Undefined | str = undefined
+    linewidth: Undefined | NumberType = undefined
+    autotick: Undefined | bool = undefined
+    ticks: Undefined | Literal["outside"] = undefined
+    tickcolor: Undefined | str = undefined
+    tickwidth: Undefined | NumberType = undefined
+    ticklen: Undefined | NumberType = undefined
+    tickfont: Undefined | Font = undefined
+    automargin: Undefined | bool = undefined
+    domain: Undefined | list[NumberType] = undefined
 
 
 @dataclasses.dataclass
 class LegendTitle:
-    text: Union[Undefined, str] = undefined
-    font: Union[Undefined, Font] = undefined
-    side: Union[Undefined, Literal["top", "left", "top left"]] = undefined
+    text: Undefined | str = undefined
+    font: Undefined | Font = undefined
+    side: Undefined | Literal["top", "left", "top left"] = undefined
 
 
 @dataclasses.dataclass
 class Legend:
-    borderwidth: Union[Undefined, NumberType] = undefined
-    groupclick: Union[Undefined, Literal["toggleitem",
-                                         "togglegroup"]] = undefined
-    grouptitlefont: Union[Undefined, Font] = undefined
-    itemclick: Union[Undefined, Literal["toggle", "toggleothers",
-                                        False]] = undefined
-    itemdoubleclick: Union[Undefined, Literal["toggle", "toggleothers",
-                                              False]] = undefined
-    itemsizing: Union[Undefined, Literal["trace", "constant"]] = undefined
-    itemwidth: Union[Undefined, NumberType] = undefined
-    orientation: Union[Undefined, Literal["v", "h"]] = undefined
-    title: Union[Undefined, LegendTitle] = undefined
-    tracegroupgap: Union[Undefined, NumberType] = undefined
-    traceorder: Union[Undefined, Literal["grouped", "normal", "reversed",
-                                         "reversed+grouped"]] = undefined
-    uirevision: Union[Undefined, NumberType, str] = undefined
-    uid: Union[Undefined, str] = undefined
-    valign: Union[Undefined, Literal["top", "middle", "bottom"]] = undefined
-    x: Union[Undefined, NumberType] = undefined
-    xanchor: Union[Undefined, Literal["auto", "left", "center",
-                                      "right"]] = undefined
-    y: Union[Undefined, NumberType] = undefined
-    yanchor: Union[Undefined, Literal["auto", "top", "middle",
-                                      "bottom"]] = undefined
+    borderwidth: Undefined | NumberType = undefined
+    groupclick: Undefined | Literal["toggleitem", "togglegroup"] = undefined
+    grouptitlefont: Undefined | Font = undefined
+    itemclick: Undefined | Literal["toggle", "toggleothers", False] = undefined
+    itemdoubleclick: Undefined | Literal["toggle", "toggleothers", False] = undefined
+    itemsizing: Undefined | Literal["trace", "constant"] = undefined
+    itemwidth: Undefined | NumberType = undefined
+    orientation: Undefined | Literal["v", "h"] = undefined
+    title: Undefined | LegendTitle = undefined
+    tracegroupgap: Undefined | NumberType = undefined
+    traceorder: Undefined | Literal["grouped", "normal", "reversed", "reversed+grouped"] = undefined
+    uirevision: Undefined | NumberType | str = undefined
+    uid: Undefined | str = undefined
+    valign: Undefined | Literal["top", "middle", "bottom"] = undefined
+    x: Undefined | NumberType = undefined
+    xanchor: Undefined | Literal["auto", "left", "center", "right"] = undefined
+    y: Undefined | NumberType = undefined
+    yanchor: Undefined | Literal["auto", "top", "middle", "bottom"] = undefined
 
 
 @dataclasses.dataclass
 class Layout:
-    title: Union[Undefined, str] = undefined
-    width: Union[Undefined, NumberType] = undefined
-    height: Union[Undefined, NumberType] = undefined
-    showlegend: Union[Undefined, bool] = undefined
-    autosize: Union[Undefined, bool] = undefined
-    margin: Union[Undefined, Margin] = undefined
-    annotations: Union[Undefined, List[Annotation]] = undefined
-    font: Union[Undefined, Font] = undefined
-    hovermode: Union[Undefined, Literal["x", "y", "closest", "x unified",
-                                        "y unified", False]] = undefined
-    clickmode: Union[Undefined, Literal["event", "select", "event+select",
-                                        "none", False]] = undefined
-    dragmode: Union[Undefined,
-                    Literal["zoom", "pan", "select", "lasso", "drawclosedpath",
-                            "drawopenpath", "drawline", "drawrect",
-                            "drawcircle", "orbit", "turntable",
-                            False]] = undefined
-    legend: Union[Undefined, Legend] = undefined
-    xaxis: Union[Undefined, Axis] = undefined
-    yaxis: Union[Undefined, Axis] = undefined
-    xaxis2: Union[Undefined, Axis] = undefined
-    yaxis2: Union[Undefined, Axis] = undefined
-    xaxis3: Union[Undefined, Axis] = undefined
-    yaxis3: Union[Undefined, Axis] = undefined
-    xaxis4: Union[Undefined, Axis] = undefined
-    yaxis4: Union[Undefined, Axis] = undefined
-    xaxis5: Union[Undefined, Axis] = undefined
-    yaxis5: Union[Undefined, Axis] = undefined
-    xaxis6: Union[Undefined, Axis] = undefined
-    yaxis6: Union[Undefined, Axis] = undefined
-    xaxis7: Union[Undefined, Axis] = undefined
-    yaxis7: Union[Undefined, Axis] = undefined
-    xaxis8: Union[Undefined, Axis] = undefined
-    yaxis8: Union[Undefined, Axis] = undefined
-    xaxis9: Union[Undefined, Axis] = undefined
-    yaxis9: Union[Undefined, Axis] = undefined
+    title: Undefined | str = undefined
+    width: Undefined | NumberType = undefined
+    height: Undefined | NumberType = undefined
+    showlegend: Undefined | bool = undefined
+    autosize: Undefined | bool = undefined
+    margin: Undefined | Margin = undefined
+    annotations: Undefined | list[Annotation] = undefined
+    font: Undefined | Font = undefined
+    hovermode: Undefined | Literal["x", "y", "closest", "x unified", "y unified", False] = undefined
+    clickmode: Undefined | Literal["event", "select", "event+select", "none", False] = undefined
+    dragmode: Undefined | Literal["zoom", "pan", "select", "lasso", "drawclosedpath", "drawopenpath", "drawline", "drawrect", "drawcircle", "orbit", "turntable", False] = undefined
+    legend: Undefined | Legend = undefined
+    xaxis: Undefined | Axis = undefined
+    yaxis: Undefined | Axis = undefined
+    xaxis2: Undefined | Axis = undefined
+    yaxis2: Undefined | Axis = undefined
+    xaxis3: Undefined | Axis = undefined
+    yaxis3: Undefined | Axis = undefined
+    xaxis4: Undefined | Axis = undefined
+    yaxis4: Undefined | Axis = undefined
+    xaxis5: Undefined | Axis = undefined
+    yaxis5: Undefined | Axis = undefined
+    xaxis6: Undefined | Axis = undefined
+    yaxis6: Undefined | Axis = undefined
+    xaxis7: Undefined | Axis = undefined
+    yaxis7: Undefined | Axis = undefined
+    xaxis8: Undefined | Axis = undefined
+    yaxis8: Undefined | Axis = undefined
+    xaxis9: Undefined | Axis = undefined
+    yaxis9: Undefined | Axis = undefined
 
 
 @dataclasses.dataclass
 class PlotlyProps(BasicProps):
-    data: List[Trace] = dataclasses.field(default_factory=list)
+    data: list[Trace] = dataclasses.field(default_factory=list)
     layout: Layout = dataclasses.field(default_factory=Layout)
 
 
@@ -210,17 +193,17 @@ class ChartControlType(enum.IntEnum):
 @dataclasses.dataclass
 class PlotlyTraceDataUpdate:
     traceUpdateIndex: int
-    dataMaxCount: Union[Undefined, int] = undefined
-    x: Union[Undefined, List[Union[NumberType, str]]] = undefined
-    y: Union[Undefined, List[Union[NumberType, str]]] = undefined
-    z: Union[Undefined, List[Union[NumberType, str]]] = undefined
-    width: Union[Undefined, List[NumberType]] = undefined
-    text: Union[Undefined, List[str]] = undefined
-    markerSize: Union[Undefined, List[NumberType]] = undefined
-    markerColor: Union[Undefined, List[str]] = undefined
-    markerOpacity: Union[Undefined, List[NumberType]] = undefined
-    values: Union[Undefined, List[Union[NumberType, str]]] = undefined
-    labels: Union[Undefined, List[Union[NumberType, str]]] = undefined
+    dataMaxCount: Undefined | int = undefined
+    x: Undefined | list[NumberType | str] = undefined
+    y: Undefined | list[NumberType | str] = undefined
+    z: Undefined | list[NumberType | str] = undefined
+    width: Undefined | list[NumberType] = undefined
+    text: Undefined | list[str] = undefined
+    markerSize: Undefined | list[NumberType] = undefined
+    markerColor: Undefined | list[str] = undefined
+    markerOpacity: Undefined | list[NumberType] = undefined
+    values: Undefined | list[NumberType | str] = undefined
+    labels: Undefined | list[NumberType | str] = undefined
 
 
 class Plotly(MUIComponentBase[PlotlyProps]):
@@ -228,8 +211,8 @@ class Plotly(MUIComponentBase[PlotlyProps]):
     """see https://plotly.com/javascript/ for documentation"""
 
     def __init__(self,
-                 data: Optional[List[Trace]] = None,
-                 layout: Optional[Layout] = None) -> None:
+                 data: list[Trace] | None = None,
+                 layout: Layout | None = None) -> None:
         super().__init__(UIType.Plotly,
                          PlotlyProps,
                          allowed_events=[FrontendEventType.Click])
@@ -239,12 +222,12 @@ class Plotly(MUIComponentBase[PlotlyProps]):
         if layout is not None:
             self.prop(layout=layout)
 
-    async def show_raw(self, data: List[Trace], layout: Layout):
+    async def show_raw(self, data: list[Trace], layout: Layout):
         self.props.data = data
         self.props.layout = layout
         await self.put_app_event(self.update_event(data=data, layout=layout))
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["data"] = self.props.data
         res["layout"] = self.props.layout
@@ -275,7 +258,7 @@ class Plotly(MUIComponentBase[PlotlyProps]):
                       xaxis=Axis(automargin=True),
                       yaxis=Axis(automargin=True))
 
-    async def clear_data(self, clear_trace_idxes: List[int] = []):
+    async def clear_data(self, clear_trace_idxes: list[int] = []):
         ev = self.create_comp_event({
             "type": ChartControlType.ClearData.value,
             "deleteTraceIndexes": clear_trace_idxes,
@@ -316,7 +299,7 @@ class Plotly(MUIComponentBase[PlotlyProps]):
 
         await self.send_and_wait(ev)
 
-    async def extend_data(self, updates: List[PlotlyTraceDataUpdate]):
+    async def extend_data(self, updates: list[PlotlyTraceDataUpdate]):
         ev = self.create_comp_event({
             "type": ChartControlType.ExtendData.value,
             "updates": updates,

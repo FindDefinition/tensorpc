@@ -29,7 +29,7 @@ class LoopEvent:
     index: int
     level: int
     caller_frame: FrameType
-    key: Optional[str] = None
+    key: str | None = None
 
     def copy(self):
         return LoopEvent(self.index, self.level, self.caller_frame, self.key)
@@ -43,11 +43,11 @@ class ControlledLoopContext:
 
 
 CONTROLLED_LOOP_CONTEXT_VAR: contextvars.ContextVar[
-    Optional[ControlledLoopContext]] = contextvars.ContextVar(
+    ControlledLoopContext | None] = contextvars.ContextVar(
         "computeflow_node_context", default=None)
 
 
-def get_controlled_loop_context() -> Optional[ControlledLoopContext]:
+def get_controlled_loop_context() -> ControlledLoopContext | None:
     return CONTROLLED_LOOP_CONTEXT_VAR.get()
 
 
@@ -85,9 +85,9 @@ class ControlledEventType(enum.Enum):
 class ControlledLoopItem(mui.FlexBox):
     def __init__(self,
                  level: int,
-                 inc_numbers: Optional[List[int]] = None,
-                 key: Optional[str] = None,
-                 event_emitter: Optional[AsyncIOEventEmitter] = None):
+                 inc_numbers: list[int] | None = None,
+                 key: str | None = None,
+                 event_emitter: AsyncIOEventEmitter | None = None):
         if inc_numbers is None:
             inc_numbers = [1, 10, 100]
         self.level = level
@@ -112,7 +112,7 @@ class ControlledLoopItem(mui.FlexBox):
                                         self._stop_cb).prop(size="small",
                                                             disabled=True,
                                                             iconSize="small")
-        inc_btns: List[mui.Button] = []
+        inc_btns: list[mui.Button] = []
         for inc in inc_numbers:
             assert inc > 0
             btn = mui.Button(f"+{inc}",
@@ -211,7 +211,7 @@ class ControlledLoopItem(mui.FlexBox):
         iterator: Iterable[T],
         shutdown_ev: asyncio.Event,
         caller_frame: FrameType,
-        total: Optional[int] = None,
+        total: int | None = None,
         default_pause: bool = False,
         report_duration: float = 0.2,
     ) -> AsyncGenerator[T, None]:
@@ -263,7 +263,7 @@ class ControlledLoopItem(mui.FlexBox):
                                   loop_ev))
 
                 # await asyncio.sleep(0)
-                if not self._pause_event.is_set(): 
+                if not self._pause_event.is_set():
                     if self._event_emitter.has_event_handlers(
                         ControlledEventType.Paused.value):
                         await self._event_emitter.emit_async(
@@ -314,7 +314,7 @@ class ControlledLoopItem(mui.FlexBox):
 class ControlledLoop(mui.FlexBox):
     Event = LoopEvent
 
-    def __init__(self, inc_numbers: Optional[List[int]] = None):
+    def __init__(self, inc_numbers: list[int] | None = None):
         first_item = ControlledLoopItem(0, inc_numbers)
         super().__init__({
             "0": first_item,
@@ -362,10 +362,10 @@ class ControlledLoop(mui.FlexBox):
         iterator: Iterable[T],
         shutdown_ev: asyncio.Event,
         caller_frame: FrameType,
-        total: Optional[int] = None,
+        total: int | None = None,
         default_pause: bool = False,
         report_duration: float = 0.4,
-        key: Optional[str] = None,
+        key: str | None = None,
     ) -> AsyncGenerator[T, None]:
         if self._cur_loop_count == 0:
             child_item = self._child_comps["0"]
@@ -400,8 +400,8 @@ async def _awaitable(aw: Awaitable):
 
 
 def controlled_loop(iterator: Iterable[T],
-                    key: Optional[str] = None,
-                    total: Optional[int] = None,
+                    key: str | None = None,
+                    total: int | None = None,
                     default_pause: bool = False) -> Iterable[T]:
     """iterable wrapper that make loop controllable in app.
     WARNING: you must run sync function that contains this wrapper

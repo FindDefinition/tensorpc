@@ -44,14 +44,14 @@ from .appcore import Event
 
 T = TypeVar("T")
 _T = TypeVar("_T")
-_CORO_NONE: TypeAlias = Union[Coroutine[None, None, None], None]
+_CORO_NONE: TypeAlias = Coroutine[None, None, None] | None
 
 @dataclasses.dataclass
 class DataModelUpdateSelf:
-    funcUid: str 
-    subModelPath: Union[Undefined, str] = undefined
-    dontUseImmer: Union[Undefined, bool] = undefined
-    partialTailArgs: Union[Undefined, list[Any]] = undefined
+    funcUid: str
+    subModelPath: Undefined | str = undefined
+    dontUseImmer: Undefined | bool = undefined
+    partialTailArgs: Undefined | list[Any] = undefined
 
 @dataclasses.dataclass
 class DataModelPeriodUpdateSelf(DataModelUpdateSelf):
@@ -60,8 +60,8 @@ class DataModelPeriodUpdateSelf(DataModelUpdateSelf):
 @dataclasses.dataclass
 class DataModelProps(ContainerBaseProps):
     dataObject: Any = dataclasses.field(default_factory=dict)
-    modelUpdateCallbacks: Union[Undefined, dict[str, DataModelUpdateSelf]] = undefined
-    modelPeriodCallbacks: Union[Undefined, dict[str, DataModelPeriodUpdateSelf]] = undefined
+    modelUpdateCallbacks: Undefined | dict[str, DataModelUpdateSelf] = undefined
+    modelPeriodCallbacks: Undefined | dict[str, DataModelPeriodUpdateSelf] = undefined
 
 def _print_draft_change_event(ev: DraftChangeEvent, draft_expr_str_dict):
     print("DraftChangeEvent:")
@@ -85,16 +85,16 @@ def _dict_facto_with_exclude(x: list[tuple[str, Any, Any]], exclude_field_ids: s
             res[k] = v
     return res
 
-def _compile_pfllibrary(model_type: type[DataclassType]) -> Optional[PFLLibrary]:
+def _compile_pfllibrary(model_type: type[DataclassType]) -> PFLLibrary | None:
     all_func_need_compile = []
     for dcls in child_dataclass_type_generator(model_type):
         dcls_fields = {f.name: f for f in dataclasses.fields(dcls)}
         for key in dir(dcls):
             if key in dcls_fields:
-                continue 
+                continue
             may_be_method = getattr(dcls, key, None)
             if may_be_method is None:
-                continue 
+                continue
             if isinstance(may_be_method, (classmethod, property)):
                 continue
 
@@ -104,25 +104,25 @@ def _compile_pfllibrary(model_type: type[DataclassType]) -> Optional[PFLLibrary]
             if meta is not None:
                 all_func_need_compile.append(may_be_method)
     if not all_func_need_compile:
-        return 
+        return
     parser = pfl.PFLParser()
     lib = parser.parse_funcs_to_pfl_ast(all_func_need_compile)
-    return lib 
+    return lib
 
 class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
     """DataModel is the model part of classic MVC pattern, child components can use `bind_fields` to query data from
     this component.
-    
+
     Pitfalls:
-        model may be replaced when you connect it to a storage, you should always access model instance via property instead of 
+        model may be replaced when you connect it to a storage, you should always access model instance via property instead of
             keep it by user.
     """
 
     def __init__(
         self,
         model: _T,
-        children: Union[Sequence[Component], Mapping[str, Component]],
-        model_type: Optional[type[_T]] = None,
+        children: Sequence[Component] | Mapping[str, Component],
+        model_type: type[_T] | None = None,
         debug: bool = False,
         json_only: bool = False,
     ) -> None:
@@ -132,7 +132,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
             children: child components
             model_type: the type of model, if not provided, we will use type(model) as model type.
                 this is required when you use a generic model because we can't get type info
-                in real object. 
+                in real object.
                 ```
                 gdm = DataModel(GenericModel(), ..., model_type=GenericModel[int])
                 ```
@@ -163,7 +163,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
         self._draft_store_handler_registered: bool = False
         self._draft_store_data_fetched = False
         model_type_real = type(model)
-        self._pfl_library: Optional[PFLLibrary] = None
+        self._pfl_library: PFLLibrary | None = None
         if dataclasses.is_dataclass(model_type_real):
             self._pfl_library = _compile_pfllibrary(model_type_real)
             if self._pfl_library is not None:
@@ -188,15 +188,15 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
                                 self._flow_exclude_field_ids.add(v.field_id)
                             break
 
-        self._mashumaro_decoder: Optional[BasicDecoder] = None
-        self._mashumaro_encoder: Optional[BasicEncoder] = None
+        self._mashumaro_decoder: BasicDecoder | None = None
+        self._mashumaro_encoder: BasicEncoder | None = None
 
         self._draft_change_event_handlers: dict[tuple[str, ...], dict[
             Callable, DraftChangeEventHandler]] = {}
 
         # self.event_after_mount.on(self._init)
 
-        self._store: Optional[DraftFileStorage] = None
+        self._store: DraftFileStorage | None = None
 
         self._lock = asyncio.Lock()
 
@@ -263,7 +263,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
         await self._run_draft_effect_handler(handler, True)
         # we have to run handler during UI mount/unmount (backend) with reversed data -> None because
         # uncontrolled components usually require draft event change to set
-        # their UI value. 
+        # their UI value.
         async def unmount():
             await self._run_draft_effect_handler(handler, False)
             self._draft_change_event_handlers[paths].pop(handler.handler)
@@ -272,12 +272,12 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
 
     def install_draft_change_handler(
             self,
-            draft: Union[Any, dict[str, Any]],
+            draft: Any | dict[str, Any],
             handler: Callable[[DraftChangeEvent], _CORO_NONE],
-            equality_fn: Optional[Callable[[Any, Any], bool]] = None,
+            equality_fn: Callable[[Any, Any], bool] | None = None,
             handle_child_change: bool = False,
-            installed_comp: Optional[Component] = None,
-            user_eval_vars: Optional[dict[str, Any]] = None):
+            installed_comp: Component | None = None,
+            user_eval_vars: dict[str, Any] | None = None):
         if not isinstance(draft, dict):
             draft = {"": draft}
         paths: list[str] = []
@@ -288,7 +288,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
             path = node.get_pfl_path()
             paths.append(path)
             draft_expr_dict[k] = node
-        user_eval_vars_dict: Optional[dict[str, DraftASTNode]] = None
+        user_eval_vars_dict: dict[str, DraftASTNode] | None = None
         if user_eval_vars is not None:
             user_eval_vars_dict = {}
             for k, v in user_eval_vars.items():
@@ -325,8 +325,8 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
     def install_model_update_callback(
             self,
             key: str,
-            func: Callable[[T], None], 
-            submodel_draft: Optional[Any] = None, 
+            func: Callable[[T], None],
+            submodel_draft: Any | None = None,
             use_immer: bool = True):
         cb = self._create_dm_update_self(func, submodel_draft, use_immer)
         effect_fn = partial(self._model_change_cb_effect, key, cb)
@@ -334,7 +334,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
         # return effect_fn to let user remove the effect.
         return effect_fn
 
-    def debug_print_draft_change(self, draft: Union[Any, dict[str, Any]]):
+    def debug_print_draft_change(self, draft: Any | dict[str, Any]):
         if not isinstance(draft, dict):
             draft = {"": draft}
         draft_expr_str_dict = {k: get_draft_ast_node(v).get_pfl_path() for k, v in draft.items()}
@@ -375,7 +375,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
             "model": self.model,
         }
         if self._flow_exclude_field_ids:
-            facto_fn = partial(_dict_facto_with_exclude, 
+            facto_fn = partial(_dict_facto_with_exclude,
                             exclude_field_ids=self._flow_exclude_field_ids)
             msg_dict = asdict_no_deepcopy_with_field(
                         _DataclassSer(obj=msg),
@@ -395,14 +395,14 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
                                      userdata=DraftOpUserData(self),
                                      obj_type=self._model_type))
 
-    def create_external_draft_with_self(self, model_cls: Type[T]) -> T:
+    def create_external_draft_with_self(self, model_cls: type[T]) -> T:
         """Create draft object from external type with self as userdata.
         usually used when you want to use draft in nested container (e.g. DataFlexbox)
         """
         return cast(T, create_draft_type_only(userdata=DraftOpUserData(self),
                                                obj_type=model_cls))
 
-    @staticmethod 
+    @staticmethod
     def get_datamodel_from_draft(draft: Any):
         assert isinstance(draft, DraftBase), "draft must be a DraftBase type."
         userdata = draft._tensorpc_draft_attr_userdata
@@ -466,7 +466,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
             await self._store.write_whole_model(new_model)
         await self.sync_model()
 
-    def _create_dm_update_self(self, func: Callable[[T], None], submodel_draft: Optional[Any] = None, use_immer: bool = True):
+    def _create_dm_update_self(self, func: Callable[[T], None], submodel_draft: Any | None = None, use_immer: bool = True):
         """Create a DataModelUpdateSelf object for model update callback.
         This is used to create a model update callback that can be used in `install_model_update_callback`.
         """
@@ -475,7 +475,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
             dm = self.get_datamodel_from_draft(submodel_draft)
             assert dm is self, "submodel_draft must be a draft of this datamodel."
             subpath = pfl.compile_pflpath_to_compact_str(str(submodel_draft))
-        
+
         assert self._pfl_library is not None, "your datamodel must define pfl marked functions."
         tail_kws = None
         if isinstance(func, partial):
@@ -513,7 +513,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
             res.partialTailArgs = tail_args
         return res
 
-    async def run_pfl_func(self, func: Callable[[T], None], submodel_draft: Optional[Any] = None, use_immer: bool = True):
+    async def run_pfl_func(self, func: Callable[[T], None], submodel_draft: Any | None = None, use_immer: bool = True):
         """Run a pfl function on this datamodel without event data.
         usually used after you update the datamodel and want to use
         frontend-only data to update the datamodel (e.g. do layout).
@@ -546,7 +546,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
         # any modify on external field won't be included in frontend.
         # any external field data will be omitted in opData.
         if self._flow_exclude_field_ids:
-            facto_fn = partial(_dict_facto_with_exclude, 
+            facto_fn = partial(_dict_facto_with_exclude,
                             exclude_field_ids=self._flow_exclude_field_ids)
             for op in frontend_ops:
                 opData = asdict_no_deepcopy_with_field(
@@ -567,10 +567,10 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
         else:
             return None, backend_ops
 
-    async def _update_with_jmes_ops(self, ops: list[DraftUpdateOp], 
-        is_json_only: bool = False, 
+    async def _update_with_jmes_ops(self, ops: list[DraftUpdateOp],
+        is_json_only: bool = False,
         need_freeze: bool = False,
-        post_ev_creator: Optional[Callable[[], AppEvent]] = None,
+        post_ev_creator: Callable[[], AppEvent] | None = None,
         update_backend_after_send: bool = False,
     ):
         if ops:
@@ -598,27 +598,26 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
                     Event(self._backend_draft_update_event_key, ops))
                 res = await self._update_with_jmes_ops_event(ops)
                 return res[0]
-        return None 
+        return None
 
     @override
     def bind_fields_unchecked(
-        self, **kwargs: Union[str, tuple["Component", Union[str, DraftBase]],
-                              DraftBase]
+        self, **kwargs: "str | tuple[Component, str | DraftBase] | DraftBase"
     ) -> Self:
         raise NotImplementedError("you can't bind fields on DataModel")
 
     @contextlib.asynccontextmanager
-    async def draft_update(self, 
-        is_json_only: bool = False, 
+    async def draft_update(self,
+        is_json_only: bool = False,
         need_freeze: bool = False,
-        post_ev_creator: Optional[Callable[[], AppEvent]] = None,
+        post_ev_creator: Callable[[], AppEvent] | None = None,
         update_backend_after_send: bool = False,
-        disable_handlers: Optional[list[DraftChangeEventHandler]] = None,
+        disable_handlers: list[DraftChangeEventHandler] | None = None,
         allow_unmounted: bool = False,
     ):
         """Do draft update immediately after this context.
         We won't perform real update during draft operation because we need to keep state same between
-        frontend and backend. if your update code raise error during draft operation, the real model in backend won't 
+        frontend and backend. if your update code raise error during draft operation, the real model in backend won't
         be updated, so the state is still same. if we do backend update in each draft update, the state
         will be different between frontend and backend when exception happen.
 
@@ -642,10 +641,10 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
         if not self.is_mounted():
             if allow_unmounted:
                 apply_draft_update_ops(self.model, ctx._ops)
-                return 
+                return
             else:
                 raise RuntimeError("DataModel must be mounted when you use draft_update context.")
-        await self._update_with_jmes_ops(ctx._ops, is_json_only, need_freeze, post_ev_creator, 
+        await self._update_with_jmes_ops(ctx._ops, is_json_only, need_freeze, post_ev_creator,
             update_backend_after_send)
 
     @staticmethod
@@ -659,7 +658,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
 
     def connect_draft_store(self,
                             path: str,
-                            backend_map: Union[DraftStoreBackendBase, Mapping[str, DraftStoreBackendBase]],
+                            backend_map: DraftStoreBackendBase | Mapping[str, DraftStoreBackendBase],
                             clear_previous: bool = False):
         """Register event handler that store and send update info to your backend.
 
@@ -727,9 +726,9 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
     def disable_draft_handler_ctx(handlers: list[DraftChangeEventHandler]):
         """Disable specific draft change event handler for current draft update context.
         Usually used when you use a uncontrolled component (e.g. Monaco Editor). When you
-        bind a data model draft change for editor, you will set editor value manually 
+        bind a data model draft change for editor, you will set editor value manually
         (unlike controlled bind) when some data model prop change. If you save the editor from
-        frontend, since we already modify the frontend editor value, we shouldn't trigger 
+        frontend, since we already modify the frontend editor value, we shouldn't trigger
         draft change handler to set editor value manually again.
 
         don't need to use this with controlled component.
@@ -753,7 +752,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
         Cached query function don't have any argument except self, and
         the result will be cached during each data model update.
         """
-        
+
         return pfl.mark_pfl_compilable(userdata={
             "dmFuncType": 1,
         })(fn)
@@ -761,7 +760,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
     @staticmethod
     def mark_pfl_query_nested_func(fn: T) -> T:
         """Mark a function as pfl query function.
-        Query function have two arguments, self and path list.  
+        Query function have two arguments, self and path list.
 
         WARNING: path list item may be invalid, you need to check it before
         access data model.
@@ -769,7 +768,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
         return pfl.mark_pfl_compilable(userdata={
             "dmFuncType": 2,
         })(fn)
-        
+
     @staticmethod
     def mark_pfl_func(fn: T) -> T:
         """Mark a function as regular pfl function. can be used by other pfl function.
@@ -789,8 +788,7 @@ class DataPortal(ContainerBase[DataPortalProps, Component]):
     def __init__(
         self,
         source: Component,
-        children: Optional[Union[Sequence[Component],
-                                 Mapping[str, Component]]] = None
+        children: Sequence[Component] | Mapping[str, Component] | None = None
     ) -> None:
         if children is not None and isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
@@ -819,8 +817,7 @@ class DataPortal(ContainerBase[DataPortalProps, Component]):
         return self._update_props_base(propcls)
 
     def bind_fields_unchecked(
-        self, **kwargs: Union[str, tuple["Component", Union[str, DraftBase]],
-                              DraftBase]
+        self, **kwargs: "str | tuple[Component, str | DraftBase] | DraftBase"
     ) -> Self:
         if "comps" not in kwargs and "query" not in kwargs:
             return super().bind_fields_unchecked(**kwargs)
@@ -830,11 +827,11 @@ class DataPortal(ContainerBase[DataPortalProps, Component]):
 
 @dataclasses.dataclass
 class DataSubQueryProps(ContainerBaseProps):
-    query: Union[Undefined, str] = undefined
-    enable: Union[Undefined, bool] = undefined
+    query: Undefined | str = undefined
+    enable: Undefined | bool = undefined
 
     @field_validator('query')
-    def jmes_query_validator(cls, v: Union[str, Undefined]):
+    def jmes_query_validator(cls, v: str | Undefined):
         assert isinstance(v, str), "query must be string"
         # compile test
         pflpath.compile_pflpath(v)
@@ -845,8 +842,7 @@ class DataSubQuery(ContainerBase[DataSubQueryProps, Component]):
     def __init__(
         self,
         query: str,
-        children: Optional[Union[Sequence[Component],
-                                 Mapping[str, Component]]] = None
+        children: Sequence[Component] | Mapping[str, Component] | None = None
     ) -> None:
         # compile test
         if children is not None and isinstance(children, Sequence):
@@ -869,8 +865,7 @@ class DataSubQuery(ContainerBase[DataSubQueryProps, Component]):
         return self._update_props_base(propcls)
 
     def bind_fields_unchecked(
-        self, **kwargs: Union[str, tuple["Component", Union[str, DraftBase]],
-                              DraftBase]
+        self, **kwargs: "str | tuple[Component, str | DraftBase] | DraftBase"
     ) -> Self:
         if "query" not in kwargs:
             return super().bind_fields_unchecked(**kwargs)

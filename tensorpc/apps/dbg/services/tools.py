@@ -45,7 +45,7 @@ from tensorpc.dock.vscode.coretypes import VscodeBreakpoint
 from tensorpc.utils.proctitle import list_all_tensorpc_server_in_machine
 from tensorpc.utils.rich_logging import (
     TENSORPC_LOGGING_OVERRIDED_PATH_LINENO_KEY, get_logger)
-import tarfile 
+import tarfile
 
 def _compress_bytes_to_tar(data: bytes, filename: str):
     ss = io.BytesIO()
@@ -62,7 +62,7 @@ LOGGER = get_logger("tensorpc.dbg")
 class BackgroundDebugTools:
 
     def __init__(self) -> None:
-        self._event: Optional[threading.Event] = None
+        self._event: threading.Event | None = None
 
         self._cfg = BackgroundDebugToolsConfig(
             skip_breakpoint=not TENSORPC_ENV_DBG_DEFAULT_BREAKPOINT_ENABLE)
@@ -79,11 +79,11 @@ class BackgroundDebugTools:
 
         self._bkpt_lock = asyncio.Lock()
 
-        self._trace_gzip_data_dict: Dict[str, Tuple[int, TraceResult]] = {}
+        self._trace_gzip_data_dict: dict[str, tuple[int, TraceResult]] = {}
 
         self._debug_metric = DebugMetric(0)
 
-        self._distributed_meta: Optional[DebugDistributedInfo] = None
+        self._distributed_meta: DebugDistributedInfo | None = None
 
 
     def set_distributed_meta(self, meta: DebugDistributedInfo):
@@ -137,16 +137,16 @@ class BackgroundDebugTools:
         dm, _ = self._get_bkgd_panel_dm_and_app()
         prev_bkpt = dm.model.bkpt
         if prev_bkpt is not None:
-            assert prev_bkpt.queue is not None 
+            assert prev_bkpt.queue is not None
             prev_bkpt.queue.put(BkptRunScriptEvent(code))
 
     def init_bkpt_debug_panel(self, panel: BreakpointDebugPanel):
         # panel may change the cfg
         panel._bkgd_debug_tool_cfg = self._cfg
 
-    async def set_external_frame(self, frame: Optional[FrameType]):
+    async def set_external_frame(self, frame: FrameType | None):
         """If we only need to inspect frame stack instead of enter
-        a breakpoint (e.g. exception), we can set the frame here to 
+        a breakpoint (e.g. exception), we can set the frame here to
         avoid pause the program by breakpoint.
         """
         obj, app = prim.get_service(
@@ -172,7 +172,7 @@ class BackgroundDebugTools:
             frame_loc,
             frame_select_items,
             frame_select_items[0],
-            frame, 
+            frame,
             self.leave_breakpoint,
             self.leave_breakpoint,
             is_external=True
@@ -186,9 +186,9 @@ class BackgroundDebugTools:
                                frame: FrameType,
                                q: queue.Queue,
                                type: BreakpointType,
-                               should_enter_fn: Optional[Callable[[Breakpoint], bool]] = None):
+                               should_enter_fn: Callable[[Breakpoint], bool] | None = None):
         """should only be called in main thread (server runs in background thread).
-        
+
         Args:
             frame (FrameType): the frame to be inspected.
             q (queue.Queue): the queue to be used for communication between
@@ -229,7 +229,7 @@ class BackgroundDebugTools:
                 frame_loc,
                 frame_select_items,
                 frame_select_items[0],
-                frame, 
+                frame,
                 self.leave_breakpoint,
                 self.leave_breakpoint,
                 queue=q
@@ -264,11 +264,11 @@ class BackgroundDebugTools:
             if should_enter_fn is not None:
                 should_enter = should_enter_fn(bkpt_model)
             if not should_enter:
-                return 
+                return
             with capture_draft_update() as ctx:
                 draft.bkpt = bkpt_model
                 # if obj.dm.model.tracer_state.runtime is not None:
-                #     pass 
+                #     pass
             with enter_app_context(app):
                 await obj.dm._update_with_jmes_ops(ctx._ops)
 
@@ -283,9 +283,9 @@ class BackgroundDebugTools:
                 })
             return is_record_stop
 
-    async def leave_breakpoint(self, trace_cfg: Optional[TracerConfig] = None, userdata: Any = None, should_raise: bool = False):
+    async def leave_breakpoint(self, trace_cfg: TracerConfig | None = None, userdata: Any = None, should_raise: bool = False):
         """should only be called from remote.
-        
+
         Args:
             trace_cfg (Optional[TracerConfig], optional): the trace config. Defaults to None.
             userdata (Any, optional): the user data. Defaults to None.
@@ -296,23 +296,23 @@ class BackgroundDebugTools:
         ), "this function should only be called from remote"
         dm, app = self._get_bkgd_panel_dm_and_app()
         draft = dm.get_draft_type_only()
-        prev_bkpt: Optional[Breakpoint] = None
+        prev_bkpt: Breakpoint | None = None
         if dm.model.bkpt is None:
             # ignore if no breakpoint
             LOGGER.warning(
                 "No breakpoint found."
             )
-            return 
+            return
         with capture_draft_update() as ctx:
             prev_bkpt = dm.model.bkpt
             if trace_cfg is not None and trace_cfg.enable and prev_bkpt is not None:
                 draft.tracer_state.runtime = TracerState.create_new_runtime(trace_cfg, prev_bkpt.frame_loc)
-            draft.bkpt = None 
+            draft.bkpt = None
         async with self._bkpt_lock:
             with enter_app_context(app):
                 await dm._update_with_jmes_ops(ctx._ops)
             if prev_bkpt is not None:
-                assert prev_bkpt.queue is not None 
+                assert prev_bkpt.queue is not None
                 if trace_cfg is not None and trace_cfg.enable:
                     prev_bkpt.queue.put(BkptLaunchTraceEvent(trace_cfg))
                 prev_bkpt.queue.put(BkptLeaveEvent(userdata, should_raise))
@@ -326,7 +326,7 @@ class BackgroundDebugTools:
             await tv_obj.set_variable_trace_result(var_name, var_obj)
 
     def set_tracer(self, tracer: Any):
-        pass 
+        pass
         # assert self._cur_tracer_state is not None
         # self._cur_tracer_state.tracer = tracer
 
@@ -391,7 +391,7 @@ class BackgroundDebugTools:
 
     def bkgd_get_cur_frame(self):
         dm, app = self._get_bkgd_panel_dm_and_app()
-        assert dm.model.bkpt is not None 
+        assert dm.model.bkpt is not None
         return dm.model.bkpt.frame
 
     def _has_bkgd_panel_dm_and_app(self):
@@ -411,7 +411,7 @@ class BackgroundDebugTools:
             return DebugInfo(self._debug_metric, None, None, self._distributed_meta)
         dm, app = self._get_bkgd_panel_dm_and_app()
         model = dm.model
-        frame_info: Optional[DebugFrameInfo] = None
+        frame_info: DebugFrameInfo | None = None
         debug_metric = self._debug_metric
         if model.bkpt is not None and model.bkpt.frame is not None:
             frame = model.bkpt.frame
@@ -420,7 +420,7 @@ class BackgroundDebugTools:
                                         frame.f_code.co_filename,
                                         frame.f_lineno)
             debug_metric = DebugMetric(-1)
-        trace_cfg: Optional[TracerConfig] = None
+        trace_cfg: TracerConfig | None = None
 
         if model.tracer_state.runtime is not None:
             trace_cfg = model.tracer_state.runtime.cfg
@@ -433,19 +433,19 @@ class BackgroundDebugTools:
 
     def list_current_frame_vars(self):
         dm, app = self._get_bkgd_panel_dm_and_app()
-        assert dm.model.bkpt is not None and dm.model.bkpt.frame is not None 
+        assert dm.model.bkpt is not None and dm.model.bkpt.frame is not None
         local_vars = self._get_filtered_local_vars(dm.model.bkpt.frame)
         return list(local_vars.keys())
 
     def eval_expr_in_current_frame(self, expr: str):
         dm, app = self._get_bkgd_panel_dm_and_app()
-        assert dm.model.bkpt is not None and dm.model.bkpt.frame is not None 
+        assert dm.model.bkpt is not None and dm.model.bkpt.frame is not None
         local_vars = self._get_filtered_local_vars(dm.model.bkpt.frame)
         return eval(expr, None, local_vars)
 
     def run_script_in_current_frame(self, code: str, output_key: str = "SCRIPT_OUTPUT"):
         dm, app = self._get_bkgd_panel_dm_and_app()
-        assert dm.model.bkpt is not None and dm.model.bkpt.frame is not None 
+        assert dm.model.bkpt is not None and dm.model.bkpt.frame is not None
         local_vars = self._get_filtered_local_vars(dm.model.bkpt.frame)
         eval_output = {}
         local_vars = {
@@ -456,7 +456,7 @@ class BackgroundDebugTools:
         return eval_output
 
     async def set_vscode_breakpoints(self,
-                                     bkpts: Dict[str, tuple[list[VscodeBreakpoint], int]]):
+                                     bkpts: dict[str, tuple[list[VscodeBreakpoint], int]]):
         self._bkpt_mgr.set_vscode_breakpoints(bkpts)
         dm, app = self._get_bkgd_panel_dm_and_app()
         model = dm.model
@@ -467,7 +467,7 @@ class BackgroundDebugTools:
                 await self.leave_breakpoint()
 
     async def set_vscode_breakpoints_and_get_cur_info(
-            self, bkpts: Dict[str, tuple[List[VscodeBreakpoint], int]]):
+            self, bkpts: dict[str, tuple[list[VscodeBreakpoint], int]]):
         info = self.get_cur_debug_info()
         await self.set_vscode_breakpoints(bkpts)
         return info
@@ -486,9 +486,9 @@ class BackgroundDebugTools:
                 draft.tracer_state.runtime.force_stop = True # type: ignore
 
     async def handle_code_selection_msg(self, code_segment: str, path: str,
-                                        code_range: Tuple[int, int, int, int]):
+                                        code_range: tuple[int, int, int, int]):
         dm, app = self._get_bkgd_panel_dm_and_app()
-        frame: Optional[FrameType] = None 
+        frame: FrameType | None = None
         if dm.model.bkpt is not None:
             frame = dm.model.bkpt.frame
         if frame is None:
@@ -506,7 +506,7 @@ class BackgroundDebugTools:
         # print(res)
         if nodes is not None:
             node_qname = ".".join([n.name for n in nodes])
-            cur_frame: Optional[FrameType] = frame
+            cur_frame: FrameType | None = frame
             with enter_app_context(app):
                 while cur_frame is not None:
                     if Path(cur_frame.f_code.co_filename).resolve() == Path(

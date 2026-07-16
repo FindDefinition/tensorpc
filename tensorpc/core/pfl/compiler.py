@@ -8,20 +8,20 @@ from .pfl_reg import register_pfl_compiler_func
 
 
 @register_pfl_compiler_func(mapped_name="_pfl_compiler_print_type")
-def print_type(x: Any) -> Optional[PFLExpr]:
+def print_type(x: Any) -> PFLExpr | None:
     assert isinstance(x, PFLExpr)
     PFL_LOGGER.warning(str(x.st))
     return x
 
 
 @register_pfl_compiler_func(mapped_name="_pfl_compiler_print_metadata")
-def print_metadata(x: Any) -> Optional[PFLExpr]:
+def print_metadata(x: Any) -> PFLExpr | None:
     assert isinstance(x, PFLExpr)
     PFL_LOGGER.warning(str(x.st.metadata))
     return x
 
 @register_pfl_compiler_func(mapped_name="_pfl_compiler_isinstance", mapped=isinstance)
-def _pfl_compiler_isinstance(*args: PFLExpr) -> Optional[PFLExpr]:
+def _pfl_compiler_isinstance(*args: PFLExpr) -> PFLExpr | None:
     # TODO currently int and float are treated as function.
     type_to_check = args[0].st
     type_candidates_expr = args[1]

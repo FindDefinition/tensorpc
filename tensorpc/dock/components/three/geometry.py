@@ -7,24 +7,23 @@ from tensorpc.core.datamodel import typemetas
 from tensorpc.dock.core.component import (UIType)
 
 from .base import ThreeGeometryPropsBase, NumberType, ThreeGeometryBase, GeometryType, PathOpType
-import numpy as np 
+import numpy as np
 
 @dataclasses.dataclass
 class SimpleGeometryProps(ThreeGeometryPropsBase):
     shapeType: int = 0
-    shapeArgs: Union[list[Union[int, float, bool]], Undefined] = undefined
+    shapeArgs: list[int | float | bool] | Undefined = undefined
 
 
 @dataclasses.dataclass
 class PathShapeProps(ThreeGeometryPropsBase):
-    pathOps: list[tuple[int, list[Union[float, bool]]]] = dataclasses.field(
+    pathOps: list[tuple[int, list[float | bool]]] = dataclasses.field(
         default_factory=list)
-    curveSegments: Union[NumberType, Undefined] = undefined
+    curveSegments: NumberType | Undefined = undefined
 
 class SimpleGeometry(ThreeGeometryBase[SimpleGeometryProps]):
 
-    def __init__(self, type: GeometryType, args: list[Union[int, float,
-                                                            bool]]) -> None:
+    def __init__(self, type: GeometryType, args: list[int | float | bool]) -> None:
         super().__init__(UIType.ThreeSimpleGeometry, SimpleGeometryProps)
         self.props.shapeType = type.value
         self.props.shapeArgs = args
@@ -49,7 +48,7 @@ class BoxGeometry(SimpleGeometry):
                  width_segments: int = 1,
                  height_segments: int = 1,
                  depth_segments: int = 1) -> None:
-        args: list[Union[int, float, bool]] = [
+        args: list[int | float | bool] = [
             width, height, depth, width_segments, height_segments,
             depth_segments
         ]
@@ -63,7 +62,7 @@ class CapsuleGeometry(SimpleGeometry):
                  length: float = 1,
                  cap_subdivisions: int = 4,
                  radial_segments: int = 8) -> None:
-        args: list[Union[int, float, bool]] = [
+        args: list[int | float | bool] = [
             radius, length, cap_subdivisions, radial_segments
         ]
         super().__init__(GeometryType.Capsule, args)
@@ -78,7 +77,7 @@ class PlaneGeometry(SimpleGeometry):
         width_segments: int = 1,
         height_segments: int = 1,
     ) -> None:
-        args: list[Union[int, float, bool]] = [
+        args: list[int | float | bool] = [
             width, height, width_segments, height_segments
         ]
         super().__init__(GeometryType.Plane, args)
@@ -91,7 +90,7 @@ class CircleGeometry(SimpleGeometry):
                  segments: int = 8,
                  theta_start: float = 0,
                  theta_length: float = np.pi * 2) -> None:
-        args: list[Union[int, float, bool]] = [
+        args: list[int | float | bool] = [
             radius, segments, theta_start, theta_length
         ]
         super().__init__(GeometryType.Circle, args)
@@ -107,7 +106,7 @@ class ConeGeometry(SimpleGeometry):
                  open_ended: bool = False,
                  theta_start: float = 0,
                  theta_length: float = np.pi * 2) -> None:
-        args: list[Union[int, float, bool]] = [
+        args: list[int | float | bool] = [
             radius, height, radial_segments, height_segments, open_ended,
             theta_start, theta_length
         ]
@@ -125,7 +124,7 @@ class CylinderGeometry(SimpleGeometry):
                  open_ended: bool = False,
                  theta_start: float = 0,
                  theta_length: float = np.pi * 2) -> None:
-        args: list[Union[int, float, bool]] = [
+        args: list[int | float | bool] = [
             radius_top, radius_bottom, height, radial_segments,
             height_segments, open_ended, theta_start, theta_length
         ]
@@ -135,28 +134,28 @@ class CylinderGeometry(SimpleGeometry):
 class DodecahedronGeometry(SimpleGeometry):
 
     def __init__(self, radius: float = 1, detail: int = 0) -> None:
-        args: list[Union[int, float, bool]] = [radius, detail]
+        args: list[int | float | bool] = [radius, detail]
         super().__init__(GeometryType.Dodecahedron, args)
 
 
 class IcosahedronGeometry(SimpleGeometry):
 
     def __init__(self, radius: float = 1, detail: int = 0) -> None:
-        args: list[Union[int, float, bool]] = [radius, detail]
+        args: list[int | float | bool] = [radius, detail]
         super().__init__(GeometryType.Icosahedron, args)
 
 
 class OctahedronGeometry(SimpleGeometry):
 
     def __init__(self, radius: float = 1, detail: int = 0) -> None:
-        args: list[Union[int, float, bool]] = [radius, detail]
+        args: list[int | float | bool] = [radius, detail]
         super().__init__(GeometryType.Octahedron, args)
 
 
 class TetrahedronGeometry(SimpleGeometry):
 
     def __init__(self, radius: float = 1, detail: int = 0) -> None:
-        args: list[Union[int, float, bool]] = [radius, detail]
+        args: list[int | float | bool] = [radius, detail]
         super().__init__(GeometryType.Tetrahedron, args)
 
 
@@ -169,7 +168,7 @@ class RingGeometry(SimpleGeometry):
                  phi_segments: int = 1,
                  theta_start: float = 0,
                  theta_length: float = np.pi * 2) -> None:
-        args: list[Union[int, float, bool]] = [
+        args: list[int | float | bool] = [
             inner_radius, outer_radius, theta_segments, phi_segments,
             theta_start, theta_length
         ]
@@ -186,7 +185,7 @@ class SphereGeometry(SimpleGeometry):
                  phi_length: float = np.pi * 2,
                  theta_start: float = 0,
                  theta_length: float = np.pi) -> None:
-        args: list[Union[int, float, bool]] = [
+        args: list[int | float | bool] = [
             radius, widthSegments, heightSegments, phi_start, phi_length,
             theta_start, theta_length
         ]
@@ -201,7 +200,7 @@ class TorusGeometry(SimpleGeometry):
                  radial_segments: int = 12,
                  tubular_segments: int = 48,
                  arc: float = np.pi * 2) -> None:
-        args: list[Union[int, float, bool]] = [
+        args: list[int | float | bool] = [
             radius, tube, radial_segments, tubular_segments, arc
         ]
         super().__init__(GeometryType.Torus, args)
@@ -216,7 +215,7 @@ class TorusKnotGeometry(SimpleGeometry):
                  radial_segments: int = 8,
                  p: int = 2,
                  q: int = 3) -> None:
-        args: list[Union[int, float, bool]] = [
+        args: list[int | float | bool] = [
             radius, tube, tubular_segments, radial_segments, p, q
         ]
         super().__init__(GeometryType.TorusKnot, args)
@@ -224,7 +223,7 @@ class TorusKnotGeometry(SimpleGeometry):
 class Shape:
 
     def __init__(self) -> None:
-        self.ops: list[tuple[int, list[Union[float, bool]]]] = []
+        self.ops: list[tuple[int, list[float | bool]]] = []
 
     def move_to(self, x: float, y: float):
         self.ops.append((PathOpType.Move.value, [x, y]))
@@ -259,7 +258,7 @@ class Shape:
     def quadratic_curve_to(self, cpX: float, cpY: float, x: float, y: float):
         self.ops.append((PathOpType.QuadraticCurve.value, [cpX, cpY, x, y]))
 
-    @classmethod 
+    @classmethod
     def from_aabb(cls, center_x: float, center_y: float, width: float, height: float):
         x = center_x - width / 2
         y = center_y - height / 2

@@ -216,8 +216,8 @@ async def download_file(url: str, chunk_size: int = 2**16):
 class EnvmapGroupdProjectionApp:
 
     def __init__(self) -> None:
-        self.hdr_content: Optional[bytes] = None
-        self.glb_content: Optional[bytes] = None
+        self.hdr_content: bytes | None = None
+        self.glb_content: bytes | None = None
 
     @mark_create_layout
     def my_layout(self):
@@ -226,7 +226,7 @@ class EnvmapGroupdProjectionApp:
         cam = three.PerspectiveCamera(fov=35,
                                       up=(0, 1, 0)).prop(position=(-30, 100,
                                                                    120))
-        
+
         car = three.URILoaderContext(
             three.URILoaderType.GLTF, "tensorpc://porsche-transformed.glb", [])
         cubecam = three.CubeCamera([]).prop(frames=1, position=(0.0, 1.5, 0), near=0.1,
@@ -647,10 +647,10 @@ varying float vZ;
 
 void main() {
   vec4 modelPosition = modelMatrix * vec4(position, 1.0);
-  
+
   modelPosition.y += sin(modelPosition.x * 5.0 + u_time * 3.0) * 0.1;
   modelPosition.y += sin(modelPosition.z * 6.0 + u_time * 2.0) * 0.1;
-  
+
   vZ = modelPosition.y;
 
   vec4 viewPosition = viewMatrix * modelPosition;
@@ -666,7 +666,7 @@ varying float vZ;
 
 
 void main() {
-  vec3 color = mix(u_colorA, u_colorB, vZ * 2.0 + 0.5); 
+  vec3 color = mix(u_colorA, u_colorB, vZ * 2.0 + 0.5);
   gl_FragColor = vec4(color, 1.0);
 }
                     """,
@@ -700,11 +700,11 @@ vec3 colorB = vec3(1.000,0.777,0.052);
 
 void main() {
   // "Normalizing" with an arbitrary value
-  // We'll see a cleaner technique later :)   
+  // We'll see a cleaner technique later :)
   vec3 color = mix(colorA, colorB, vUv.x);
 
   gl_FragColor = vec4(color,1.0);
-  
+
 }
                     """,
             # transparent=False,

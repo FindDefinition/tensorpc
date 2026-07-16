@@ -136,3 +136,5 @@ __version__.py
 tensorpc/apps/adv/managed
 
 tensorpc/apps/private_apps
+
+.DS_Store

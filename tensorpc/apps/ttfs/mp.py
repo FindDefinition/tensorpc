@@ -63,7 +63,7 @@ def all_fields_is_constexpr(obj, fields):
         res = getattr(obj, field)
         res_is_constexpr = isinstance(res, tl.constexpr)
         if not res_is_constexpr:
-            return False 
+            return False
 
     return True
 
@@ -179,7 +179,7 @@ def get_field_triton(obj, field: tl.constexpr) -> Any:
 
 
 @gluon_jit
-def get_field(obj, field: gl.constexpr) -> Union[TritonConstexprField, TritonField]:
+def get_field(obj, field: gl.constexpr) -> TritonConstexprField | TritonField:
     res_is_c: tl.constexpr = _get_field_is_constexpr(obj, field)
 
     if res_is_c:

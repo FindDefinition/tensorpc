@@ -33,17 +33,17 @@ class FrameObjTabType(enum.Enum):
 class FrameObjectPreviewState:
     frame_id: str
     frame_qualname: str
-    name: Optional[str] = None
+    name: str | None = None
     value: Any = None
 
-    @property 
+    @property
     def frame_object_id(self):
-        assert self.name is not None 
+        assert self.name is not None
         return f"{self.frame_id}_{self.name}"
 
-    @property 
+    @property
     def frame_object_path(self):
-        assert self.name is not None 
+        assert self.name is not None
         return f"{self.frame_id}_{self.name}.py"
 
 @dataclasses.dataclass
@@ -52,7 +52,7 @@ class FrameObjectMeta:
 
 @dataclasses.dataclass
 class _FrameHolder:
-    frame: Optional[FrameType]
+    frame: FrameType | None
 
 class FrameObjectPreview(ObjectPreviewBase):
 
@@ -107,9 +107,9 @@ class FrameObjectPreview(ObjectPreviewBase):
             ], tab_theme)
         ])
         self.prop(flex=1, flexFlow="column nowrap", alignItems="stretch", border="1px solid #e0e0e0", overflow="hidden")
-        self._cur_state: Optional[FrameObjectPreviewState] = None
+        self._cur_state: FrameObjectPreviewState | None = None
 
-        self._cur_fold_frame_holder: Optional[_FrameHolder] = None
+        self._cur_fold_frame_holder: _FrameHolder | None = None
 
     async def clear_preview_layout(self):
         await self._obj_preview.clear_preview_layout()
@@ -117,19 +117,19 @@ class FrameObjectPreview(ObjectPreviewBase):
     async def set_preview_layout(
             self,
             layout: mui.LayoutType,
-            header: Optional[str] = None):
+            header: str | None = None):
         return await self._obj_preview.set_preview_layout(layout, header)
 
     async def set_obj_preview_layout(
             self,
             obj: Any,
-            uid: Optional[str] = None,
-            root: Optional[UserObjTreeProtocol] = None,
-            header: Optional[str] = None): 
+            uid: str | None = None,
+            root: UserObjTreeProtocol | None = None,
+            header: str | None = None):
         if uid is not None and self._cur_state is not None:
             # TODO here we assume the inspector call this method.
             uid_obj = UniqueTreeIdForTree(uid)
-            parts = uid_obj.parts 
+            parts = uid_obj.parts
             if len(parts) == 2:
                 # we only check frame local variables
                 var_name = parts[1]
@@ -143,7 +143,7 @@ class FrameObjectPreview(ObjectPreviewBase):
         self._cur_state = FrameObjectPreviewState(frame_id, frame_qualname)
 
     async def set_frame_variable(self, var_name: str, value: Any):
-        assert self._cur_state is not None 
+        assert self._cur_state is not None
         self._cur_state.name = var_name
         self._cur_state.value = value
         # await self._obj_simple_tree.set_root_object_dict({
@@ -157,7 +157,7 @@ class FrameObjectPreview(ObjectPreviewBase):
     async def _fold_editor_sel(self, ev: mui.MonacoSelectionEvent, frame_holder: _FrameHolder):
         cur_frame = frame_holder.frame
         if cur_frame is None:
-            return 
+            return
         try:
             local_vars = cur_frame.f_locals
             global_vars = cur_frame.f_globals
@@ -169,7 +169,7 @@ class FrameObjectPreview(ObjectPreviewBase):
             LOGGER.info(f"Eval code segment failed. exception: {e}")
             return
 
-    async def set_folding_code(self, var_name: str, node: Union[ast.FunctionDef, ast.AsyncFunctionDef], var_frame: Optional[FrameType]):
+    async def set_folding_code(self, var_name: str, node: ast.FunctionDef | ast.AsyncFunctionDef, var_frame: FrameType | None):
         fold_code = funcid.fold_func_node_with_target_identifier_to_code(node, var_name, with_func=False)
         editor = mui.MonacoEditor(fold_code, "python", "").prop(readOnly=True, width="100%", height="100%")
         if var_frame is not None:
@@ -202,7 +202,7 @@ class FrameObjectPreview(ObjectPreviewBase):
     #                 # TODO handle doc string
     #                 # analysis function node body
     #                 if len(node.body) > 1:
-    #                     return True 
+    #                     return True
     #                 # one-line return stmt. check is  "return x"
     #                 if len(node.body) == 1 and isinstance(node.body[0], ast.Return):
     #                     if isinstance(node.body[0], ast.Name):

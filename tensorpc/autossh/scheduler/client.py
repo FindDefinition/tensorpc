@@ -1,11 +1,9 @@
 import dataclasses
-import time
-from typing import Dict, List, Set, Tuple
 import libtmux
 import asyncio
 from tensorpc.autossh.serv_names import serv_names
 from tensorpc.autossh.scheduler.constants import TMUX_SESSION_PREFIX, TMUX_SESSION_NAME_SPLIT
-from tensorpc.autossh.scheduler.core import ResourceType, SSHTarget, Task, TaskStatus, TaskType
+from tensorpc.autossh.scheduler.core import ResourceType, SSHTarget, Task, TaskStatus
 from tensorpc.core.asyncclient import shutdown_server_async, simple_remote_call_async
 from tensorpc.utils.wait_tools import get_free_ports
 from tensorpc.autossh.core import SSHClient
@@ -22,7 +20,7 @@ class SchedulerClient:
     def __init__(self, ssh_target: SSHTarget) -> None:
         assert isinstance(ssh_target, SSHTarget)
         self.ssh_target = dataclasses.replace(ssh_target)
-        self.tunnel_tasks: List[asyncio.Task] = []
+        self.tunnel_tasks: list[asyncio.Task] = []
         self.port = -1
 
     async def async_init(self):
@@ -81,7 +79,7 @@ class SchedulerClient:
         # fetch init task state
         async with AsyncRemoteManager(self.local_url) as robj:
             await robj.wait_for_channel_ready()
-            all_tasks: List[Task] = await robj.chunked_remote_call(
+            all_tasks: list[Task] = await robj.chunked_remote_call(
                 serv_names.SCHED_TASK_GET_ALL_TASK)
         self.tasks = {t.id: t for t in all_tasks}
 
@@ -96,7 +94,7 @@ class SchedulerClient:
             self.tasks.pop(uid, None)
         return updated, deleted_uids
 
-    async def query_tmux_panes(self, task_ids: List[str],
+    async def query_tmux_panes(self, task_ids: list[str],
                                tmux_pane_lines: int):
         return await simple_chunk_call_async(
             self.local_url, serv_names.SCHED_TASK_QUERY_TMUX_PANES, task_ids,
@@ -105,8 +103,8 @@ class SchedulerClient:
     async def get_resource_usage(self):
         idle_resources, occupied_resources = await simple_chunk_call_async(
             self.local_url, serv_names.SCHED_TASK_RESOURCE_USAGE)
-        idle_resources: Dict[ResourceType, Set[Tuple[ResourceType, int]]]
-        occupied_resources: Dict[ResourceType, Set[Tuple[ResourceType, int]]]
+        idle_resources: dict[ResourceType, set[tuple[ResourceType, int]]]
+        occupied_resources: dict[ResourceType, set[tuple[ResourceType, int]]]
         return idle_resources, occupied_resources
 
     async def submit_task(self, task: Task):

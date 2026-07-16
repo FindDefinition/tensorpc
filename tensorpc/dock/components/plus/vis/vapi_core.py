@@ -59,8 +59,8 @@ class Points(three.Points, _VapiObjects):
 
     def __init__(self, limit: int) -> None:
         super().__init__(limit)
-        self._points: List[three.Vector3Type] = []
-        self._points_arr: List[np.ndarray] = []
+        self._points: list[three.Vector3Type] = []
+        self._points_arr: list[np.ndarray] = []
         self.prop(layers=31)
 
     @property
@@ -109,11 +109,11 @@ class ColoredPoints(three.Points, _VapiObjects):
 
     def __init__(self, limit: int) -> None:
         super().__init__(limit)
-        self._points: List[three.Vector3Type] = []
-        self._colors: List[Tuple[int, int, int]] = []
+        self._points: list[three.Vector3Type] = []
+        self._colors: list[tuple[int, int, int]] = []
 
-        self._points_arr: List[np.ndarray] = []
-        self._colors_arr: List[np.ndarray] = []
+        self._points_arr: list[np.ndarray] = []
+        self._colors_arr: list[np.ndarray] = []
 
     @property
     def _count(self):
@@ -177,11 +177,11 @@ class Lines(three.Segments, _VapiObjects):
     def __init__(self,
                  limit: int,
                  line_width: float = 1.0,
-                 color: Union[str, mui.Undefined] = mui.undefined) -> None:
+                 color: str | mui.Undefined = mui.undefined) -> None:
         super().__init__(limit, line_width, color)
-        self._point_pairs: List[Tuple[three.Vector3Type,
+        self._point_pairs: list[tuple[three.Vector3Type,
                                       three.Vector3Type]] = []
-        self._lines_arr: List[np.ndarray] = []
+        self._lines_arr: list[np.ndarray] = []
         self.prop(layers=31)
 
     @property
@@ -258,14 +258,14 @@ class Image(three.Image, _VapiObjects):
 
 
 V_CONTEXT_VAR: contextvars.ContextVar[
-    Optional[VContext]] = contextvars.ContextVar("v_context", default=None)
+    VContext | None] = contextvars.ContextVar("v_context", default=None)
 
 GROUP_CONTEXT_VAR: contextvars.ContextVar[
-    Optional[GroupProxy]] = contextvars.ContextVar("group_context",
+    GroupProxy | None] = contextvars.ContextVar("group_context",
                                                    default=None)
 
 
-def get_v_context() -> Optional[VContext]:
+def get_v_context() -> VContext | None:
     return V_CONTEXT_VAR.get()
 
 
@@ -280,8 +280,8 @@ def enter_v_conetxt(robj: VContext):
 
 async def _draw_all_in_vctx(
         vctx: VContext,
-        detail_update_prefix: Optional[UniqueTreeId] = None,
-        app_event: Optional[AppEvent] = None,
+        detail_update_prefix: UniqueTreeId | None = None,
+        app_event: AppEvent | None = None,
         update_iff_change: bool = False):
     # import rich
     # rich.print("?", vctx._group_assigns)
@@ -360,7 +360,7 @@ async def _draw_all_in_vctx(
 #                 return fut.result()
 
 
-def get_group_context() -> Optional[GroupProxy]:
+def get_group_context() -> GroupProxy | None:
     return GROUP_CONTEXT_VAR.get()
 
 
@@ -381,12 +381,11 @@ T_container_proxy = TypeVar("T_container_proxy", bound=three.ContainerBase)
 
 @contextlib.contextmanager
 def group(name: str,
-          pos: Optional[three.Vector3Type] = None,
-          rot: Optional[three.Vector3Type] = None,
-          canvas: Optional[ComplexCanvas] = None,
-          variant: Optional[Literal["default", "faceToCamera",
-                                    "relativeToCamera"]] = None,
-          loop: Optional[asyncio.AbstractEventLoop] = None):
+          pos: three.Vector3Type | None = None,
+          rot: three.Vector3Type | None = None,
+          canvas: ComplexCanvas | None = None,
+          variant: Literal["default", "faceToCamera", "relativeToCamera"] | None = None,
+          loop: asyncio.AbstractEventLoop | None = None):
     if canvas is None:
         canvas = appctx.find_component(ComplexCanvas)
         assert canvas is not None, "you must add complex canvas before using vapi"
@@ -623,7 +622,7 @@ def _find_frame_self(*, _frame_cnt: int = 1):
 
 
 def _create_vapi_three_obj_pcfg(obj: three.Component,
-                                name: Optional[str],
+                                name: str | None,
                                 default_name_prefix: str,
                                 *,
                                 _frame_cnt: int = 1):
@@ -669,9 +668,9 @@ def lines(name: str, limit: int):
 
 
 def bounding_box(dim: three.Vector3Type,
-                 rot: Optional[three.Vector3Type] = None,
-                 pos: Optional[three.Vector3Type] = None,
-                 name: Optional[str] = None):
+                 rot: three.Vector3Type | None = None,
+                 pos: three.Vector3Type | None = None,
+                 name: str | None = None):
     obj = BoundingBox(dim)
     if rot is not None:
         obj.prop(rotation=rot)
@@ -683,9 +682,9 @@ def bounding_box(dim: three.Vector3Type,
 
 
 def text(text: str,
-         rot: Optional[three.Vector3Type] = None,
-         pos: Optional[three.Vector3Type] = None,
-         name: Optional[str] = None):
+         rot: three.Vector3Type | None = None,
+         pos: three.Vector3Type | None = None,
+         name: str | None = None):
     obj = three.Text(text)
     if rot is not None:
         obj.prop(rotation=rot)
@@ -697,9 +696,9 @@ def text(text: str,
 
 
 def image(img: np.ndarray,
-          rot: Optional[three.Vector3Type] = None,
-          pos: Optional[three.Vector3Type] = None,
-          name: Optional[str] = None,
+          rot: three.Vector3Type | None = None,
+          pos: three.Vector3Type | None = None,
+          name: str | None = None,
           use_datatex: bool = False):
     assert img.dtype == np.uint8 and (img.ndim == 3 or img.ndim == 2)
     obj = Image(img, use_datatex)
@@ -712,7 +711,7 @@ def image(img: np.ndarray,
     return obj
 
 
-def three_ui(comp: three.ThreeComponentType, name: Optional[str] = None):
+def three_ui(comp: three.ThreeComponentType, name: str | None = None):
     # FIXME better way to handle cast layer
     if isinstance(comp, (three.Points, three.Segments, three.BufferMesh,
                          three.InstancedMesh, three.VoxelMesh)):
@@ -721,7 +720,7 @@ def three_ui(comp: three.ThreeComponentType, name: Optional[str] = None):
     return
 
 
-def set_tdata(obj: three.Component, tdata: Dict[str, Any]):
+def set_tdata(obj: three.Component, tdata: dict[str, Any]):
     cfg = get_or_create_canvas_item_cfg(obj)
     cfg.tdata = tdata
 

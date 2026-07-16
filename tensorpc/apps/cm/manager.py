@@ -1,4 +1,4 @@
-import abc 
+import abc
 import contextlib
 from typing import TYPE_CHECKING, Any, AsyncGenerator, Generic, Optional, Self, TypeVar
 
@@ -13,21 +13,21 @@ class NodeSpec:
     id: str
     tags: list[mui.ChipGroupItem]
     resource_spec: ResourceInfo
-    # url inside cluster. we assume all nodes in same cluster can access each other 
+    # url inside cluster. we assume all nodes in same cluster can access each other
     # through this url. it can be ip:port or domain:port.
     # it can also be global url if we can access agent through localhost.
     local_url_with_port: str
-    # if local_url_with_port/external_url_with_port don't work, 
+    # if local_url_with_port/external_url_with_port don't work,
     # we first try tensorpc grpc servers to access it.
     # remote jump call (chunk) is enabled for all tensorpc grpc servers by default.
-    tensorpc_jump_urls: Optional[list[str]] = None
+    tensorpc_jump_urls: list[str] | None = None
     # use external_url_with_port in app client (not in cluster) if set.
-    external_url_with_port: Optional[str] = None  
+    external_url_with_port: str | None = None
     # you assign a unique id when you start NodeMaster server, this may
     # different with node id from provider. this will be set after scan_group.
-    server_id: Optional[str] = None
+    server_id: str | None = None
 
-    @property 
+    @property
     def client_url_with_port(self):
         if self.external_url_with_port is not None:
             return self.external_url_with_port
@@ -35,13 +35,13 @@ class NodeSpec:
 
 @dataclasses.dataclass
 class ClusterSpec:
-    id: str 
-    name: str 
+    id: str
+    name: str
     nodes: list[NodeSpec]
     # ssh jumps, we will create ssh tunnels before apply remote object
     # and tensorpc_jump_urls
     # all nodes in same cluster must share same ssh jumps.
-    ssh_jumps: Optional[list[SSHConnDesc]] = None
+    ssh_jumps: list[SSHConnDesc] | None = None
 
     def is_ssh_jump_equal(self, other: Self) -> bool:
         if self.ssh_jumps is None and other.ssh_jumps is None:
@@ -82,14 +82,14 @@ class ClusterProviderBase(abc.ABC):
     def support_creation(self) -> bool:
         # if we use fixed nodes, this function should return False
         # this should be fixed during the lifecycle of the App.
-        return True  
+        return True
 
     @abc.abstractmethod
     async def get_create_ui(self) -> mui.FlexBox:
-        pass 
+        pass
 
     async def get_tags(self) -> list[dict[str, Any]]:
-        return [] 
+        return []
 
 
     @abc.abstractmethod
@@ -134,7 +134,7 @@ class FixedClusterProvider(ClusterProviderBase):
         self._cluster_specs = cluster_specs
 
     def support_creation(self) -> bool:
-        return False 
+        return False
 
     async def get_create_ui(self) -> mui.FlexBox:
         raise NotImplementedError("FixedClusterProvider doesn't support creation.")

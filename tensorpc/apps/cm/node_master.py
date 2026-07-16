@@ -31,7 +31,7 @@ from tensorpc.utils.json_utils import json_load_from_bytes
 @dataclasses.dataclass
 class GroupSpec:
     id: str
-    leader_id: Optional[str]
+    leader_id: str | None
     raft_node_specs: list[GroupNodeSpec]
     compute_node_specs: list[GroupNodeSpec]
     # for ClusterManagePanel only, store frontend info index.
@@ -58,7 +58,7 @@ class NodeMasterConfig:
 @dataclasses.dataclass
 class NodeMasterUIState:
     groups: list[Any]
-    pass 
+    pass
 
 class NodeMaster:
 
@@ -78,8 +78,8 @@ class NodeMaster:
         self._uid = f"{self._uid}@{self_ip}:{self_port}"
         CM_LOGGER.warning(f"NodeMaster {self._uid}({self_ip}:{self_port}) initialized.")
 
-    async def internal_create_group(self, group_id: str, rank: int, world_size: int, peer_info: PeerInfo, raft_node_infos: list[PeerInfo], worker_cfg: Optional[SSHWorkerConfig] = None,
-            resource_info: Optional[ResourceInfo] = None,):
+    async def internal_create_group(self, group_id: str, rank: int, world_size: int, peer_info: PeerInfo, raft_node_infos: list[PeerInfo], worker_cfg: SSHWorkerConfig | None = None,
+            resource_info: ResourceInfo | None = None,):
         # TODO if group exists, check its newly created.
         assert group_id not in self._groups, f"group {group_id} already exists"
         comm = AsyncGRPCComm(self._cfg.master_comm_cfg)
@@ -117,7 +117,7 @@ class NodeMaster:
             )
             self._groups[group_id] = group
 
-    def _next_scan_partition(self, self_worker_info: Optional[WorkerInfo], all_worker_infos: list[WorkerInfo], num_partition: int) -> tuple[list[WorkerInfo], list[list[WorkerInfo]]]:
+    def _next_scan_partition(self, self_worker_info: WorkerInfo | None, all_worker_infos: list[WorkerInfo], num_partition: int) -> tuple[list[WorkerInfo], list[list[WorkerInfo]]]:
         if self_worker_info is not None:
             all_worker_infos = [w for w in all_worker_infos if w.peer_info.uid != self_worker_info.peer_info.uid]
         if not all_worker_infos:
@@ -131,10 +131,10 @@ class NodeMaster:
         return next_scan_masters, next_scan_partitions
 
     async def internal_tree_create_group(
-        self, group_id: str, world_size: int, self_worker_info: Optional[WorkerInfo], 
+        self, group_id: str, world_size: int, self_worker_info: WorkerInfo | None,
         compute_node_infos: list[WorkerInfo], raft_node_infos: list[PeerInfo],
-        num_partition: int, worker_cfg: Optional[SSHWorkerConfig] = None, 
-        scan_comm: Optional[AsyncGRPCComm] = None,
+        num_partition: int, worker_cfg: SSHWorkerConfig | None = None,
+        scan_comm: AsyncGRPCComm | None = None,
     ):
         is_ext_comm = scan_comm is not None
         if scan_comm is None:
@@ -142,8 +142,8 @@ class NodeMaster:
         try:
             if self_worker_info is not None:
                 await self.internal_create_group(
-                    group_id, self_worker_info.rank, world_size, 
-                    self_worker_info.peer_info, raft_node_infos, worker_cfg, 
+                    group_id, self_worker_info.rank, world_size,
+                    self_worker_info.peer_info, raft_node_infos, worker_cfg,
                     self_worker_info.resource,
                 )
             next_scan_masters, next_scan_partitions = self._next_scan_partition(self_worker_info, compute_node_infos, num_partition)
@@ -160,7 +160,7 @@ class NodeMaster:
                     "worker_cfg": worker_cfg,
                     "raft_node_infos": raft_node_infos,
                 }
-                remote_call_coros.append(scan_comm.remote_call(scan_master.peer_info.url, 
+                remote_call_coros.append(scan_comm.remote_call(scan_master.peer_info.url,
                     master_serv_names.INTERNAL_GROUP_TREE_CREATE_GROUP, **kwargs))
             await asyncio.gather(*remote_call_coros)
         finally:
@@ -168,8 +168,8 @@ class NodeMaster:
                 await scan_comm.close()
 
     async def master_create_group(
-        self, group_id: str, self_uid: str, compute_node_infos: list[WorkerInfo], 
-        raft_node_infos: list[PeerInfo], num_partition: int, worker_cfg: Optional[SSHWorkerConfig] = None, 
+        self, group_id: str, self_uid: str, compute_node_infos: list[WorkerInfo],
+        raft_node_infos: list[PeerInfo], num_partition: int, worker_cfg: SSHWorkerConfig | None = None,
     ):
         # WARNING: self_uid and uids in infos are **client uid** from provider, which may different from self._uid,
         # we only trust urls in infos.
@@ -180,7 +180,7 @@ class NodeMaster:
         cnode_urls = [node_info.peer_info.url for node_info in compute_node_infos if node_info.peer_info.uid != self_uid]
         raft_node_urls = [node_info.url for node_info in raft_node_infos if node_info.uid != self_uid]
         # extract possible self_url from all infos
-        self_url: Optional[str] = None
+        self_url: str | None = None
         for node_info in compute_node_infos:
             if node_info.peer_info.uid == self_uid:
                 self_url = node_info.peer_info.url
@@ -210,7 +210,7 @@ class NodeMaster:
             cnode_id_to_info = {node_info.peer_info.uid: node_info for node_info in compute_node_infos}
             for raft_info in raft_node_infos:
                 rank = -1
-                rc: Optional[ResourceInfo] = None
+                rc: ResourceInfo | None = None
                 if raft_info.uid in cnode_id_to_info:
                     rank = cnode_id_to_info[raft_info.uid].rank
                     rc = cnode_id_to_info[raft_info.uid].resource
@@ -226,11 +226,11 @@ class NodeMaster:
 
                 if raft_info.uid == self_uid:
                     await self.internal_create_group(**kwargs)
-                else: 
+                else:
                     await scan_comm.remote_call(raft_info.url, master_serv_names.INTERNAL_GROUP_CREATE_GROUP, **kwargs)
 
             # 3. create remain groups
-            self_info: Optional[WorkerInfo] = None
+            self_info: WorkerInfo | None = None
             remain_worker_infos: list[WorkerInfo] = []
             for node_info in compute_node_infos:
                 if node_info.peer_info.uid not in raft_node_uids:
@@ -239,14 +239,14 @@ class NodeMaster:
                     else:
                         self_info = node_info
             if not remain_worker_infos:
-                return 
+                return
             await self.internal_tree_create_group(
-                group_id, world_size, self_info, remain_worker_infos, raft_node_infos, num_partition, worker_cfg, 
+                group_id, world_size, self_info, remain_worker_infos, raft_node_infos, num_partition, worker_cfg,
                 scan_comm
             )
         finally:
             await scan_comm.close()
-    
+
     async def _remove_group(self, group_id: str, remove_stopped_group: bool = True):
         async with self._lock:
             if group_id in self._groups:
@@ -295,8 +295,8 @@ class NodeMaster:
         )
 
     async def tree_scan_groups(
-        self, self_url: Optional[str], all_node_urls: list[str], num_partition: int,
-        scan_comm: Optional[AsyncGRPCComm] = None,
+        self, self_url: str | None, all_node_urls: list[str], num_partition: int,
+        scan_comm: AsyncGRPCComm | None = None,
     ) -> ScanGroupResult:
         # TODO support retry in comm
         # we don't want to keep grpcs in whole cluster, so we create temp comm here.
@@ -319,7 +319,7 @@ class NodeMaster:
                     if cur_spec.flags & NodeFlags.IS_RAFT_LEADER:
                         res.group_specs[group_id].leader_id = cur_spec.peer_info.uid
                         res.group_specs[group_id].status = group_inst.worker.ssh_dm.model.group_ssh_status
-                        res.group_specs[group_id].worker_last_activity = group_inst.worker.ssh_dm.model.worker_last_activity    
+                        res.group_specs[group_id].worker_last_activity = group_inst.worker.ssh_dm.model.worker_last_activity
                 if not all_node_urls:
                     return res
                 all_node_urls = [url for url in all_node_urls if url != self_url]
@@ -331,7 +331,7 @@ class NodeMaster:
                     next_scan_partitions[i % num_partition].append(url)
                 remote_call_coros: list[Coroutine[None, None, ScanGroupResult]] = []
                 for scan_master, scan_partition in zip(next_scan_masters, next_scan_partitions):
-                    remote_call_coros.append(scan_comm.remote_call(scan_master, 
+                    remote_call_coros.append(scan_comm.remote_call(scan_master,
                         master_serv_names.GROUP_TREE_SCAN_GROUPS, scan_master, scan_partition,
                         num_partition))
                 remote_call_results = await asyncio.gather(*remote_call_coros)
@@ -353,8 +353,8 @@ class NodeMaster:
         return res
 
     async def tree_remove_group(
-        self, group_id: str, self_url: Optional[str], all_node_urls: list[str], num_partition: int,
-        scan_comm: Optional[AsyncGRPCComm] = None,
+        self, group_id: str, self_url: str | None, all_node_urls: list[str], num_partition: int,
+        scan_comm: AsyncGRPCComm | None = None,
         remove_stopped_group: bool = True,
     ) -> None:
         # TODO support retry in comm
@@ -376,9 +376,9 @@ class NodeMaster:
                 next_scan_partitions[i % num_partition].append(url)
             remote_call_coros: list[Coroutine[None, None, dict[str, GroupSpec]]] = []
             for scan_master, scan_partition in zip(next_scan_masters, next_scan_partitions):
-                remote_call_coros.append(scan_comm.remote_call(scan_master, 
+                remote_call_coros.append(scan_comm.remote_call(scan_master,
                     master_serv_names.GROUP_TREE_REMOVE_GROUP,
-                    group_id, 
+                    group_id,
                     scan_master, scan_partition,
                     num_partition,
                     remove_stopped_group=remove_stopped_group))
@@ -392,9 +392,9 @@ class NodeMaster:
         return
 
     async def tree_awake_worker(
-        self, group_id: str, self_worker_info: WorkerInfo, 
+        self, group_id: str, self_worker_info: WorkerInfo,
         worker_infos: list[WorkerInfo], num_partition: int,
-        scan_comm: Optional[AsyncGRPCComm] = None,
+        scan_comm: AsyncGRPCComm | None = None,
     ) -> None:
         """tell all workers to awake and check if master changed."""
         is_ext_comm = scan_comm is not None
@@ -409,8 +409,8 @@ class NodeMaster:
 
             remote_call_coros: list[Coroutine[None, None, dict[str, GroupSpec]]] = []
             for scan_master, scan_partition in zip(next_scan_masters, next_scan_partitions):
-                remote_call_coros.append(scan_comm.remote_call(scan_master.peer_info.url, 
-                    master_serv_names.GROUP_TREE_AWAKE_WORKER, group_id, 
+                remote_call_coros.append(scan_comm.remote_call(scan_master.peer_info.url,
+                    master_serv_names.GROUP_TREE_AWAKE_WORKER, group_id,
                     scan_master, scan_partition, num_partition))
             await asyncio.gather(*remote_call_coros)
         finally:
@@ -455,12 +455,12 @@ class NodeMaster:
 
     async def propose(
         self, group_id: str, cmd: UserCmd, sync_all_workers: bool = False,
-        run_iff_num_worker: Optional[int] = None,
+        run_iff_num_worker: int | None = None,
     ):
         group = self._groups[group_id]
         assert group.worker._raft_node is not None
         worker_states = group.worker.get_all_worker_states()
-        connected_cnt = 0 
+        connected_cnt = 0
         for worker_state in worker_states:
             if worker_state["is_connected"]:
                 connected_cnt += 1
@@ -468,7 +468,7 @@ class NodeMaster:
             raise RuntimeError(f"Current connected worker num {connected_cnt} doesn't match required num {run_iff_num_worker}, won't run cmd {cmd}")
         res = await group.worker._raft_node.propose(cmd)
         if not res.success:
-            return res 
+            return res
         if sync_all_workers:
             assert group.worker._raft_node.config.apply_sync, "sync_all_workers is only supported when apply_sync is True"
             all_worker_infos = [w["worker_info"] for w in worker_states]
@@ -479,11 +479,11 @@ class NodeMaster:
     async def _on_exit(self):
         for group in self._groups.values():
             await group.worker.stop()
-    
-    async def tree_fetch_pyspy_info(self, group_id: str, mode: PyspyTraceMode, 
-        self_worker_info: Optional[WorkerInfo], 
+
+    async def tree_fetch_pyspy_info(self, group_id: str, mode: PyspyTraceMode,
+        self_worker_info: WorkerInfo | None,
         worker_infos: list[WorkerInfo], num_partition: int,
-        scan_comm: Optional[AsyncGRPCComm] = None):
+        scan_comm: AsyncGRPCComm | None = None):
         is_ext_comm = scan_comm is not None
         if scan_comm is None:
             scan_comm = AsyncGRPCComm(self._cfg.master_comm_cfg)
@@ -498,7 +498,7 @@ class NodeMaster:
 
             remote_call_coros: list[Coroutine[None, None, dict[tuple[int, str], Any]]] = []
             for scan_master, scan_partition in zip(next_scan_masters, next_scan_partitions):
-                remote_call_coros.append(scan_comm.chunked_remote_call(scan_master.peer_info.url, 
+                remote_call_coros.append(scan_comm.chunked_remote_call(scan_master.peer_info.url,
                     master_serv_names.GROUP_TREE_FETCH_PYSPY_INFO, group_id, mode,
                     scan_master, scan_partition, num_partition))
             remote_call_results = await asyncio.gather(*remote_call_coros)
@@ -508,14 +508,14 @@ class NodeMaster:
         finally:
             if not is_ext_comm:
                 await scan_comm.close()
-        
+
     async def _fetch_pyspy_info(self, group_id: str, mode: PyspyTraceMode):
         if mode == PyspyTraceMode.SERVER_PROCESS or mode == PyspyTraceMode.LOCAL_AIO_TASKS:
-            pid = None 
+            pid = None
         else:
             group = self._groups[group_id]
             state = group.worker.get_terminal().get_current_state()
-            assert state is not None 
+            assert state is not None
             pid = state.pid
         try:
             return await fetch_pyspy_info(mode, parent_pid=pid)
@@ -536,7 +536,7 @@ class NodeMaster:
         for v in root_pyspy_info.values():
             for pid, info in v.items():
                 res[(group.worker.get_worker_info().rank, pid)] = info
-        return res 
+        return res
 
     async def _debug_panel_actions(self, group_id: str, key: str, *args: Any, **kwargs: Any):
         # pass
@@ -555,11 +555,11 @@ class NodeMaster:
         worker_infos = self._get_group_compute_worker_infos(group_id)
         await self.tree_do_debug_panel_action(group_id, key, args, kwargs, self_worker_info, worker_infos, num_partition=8)
 
-    async def tree_do_debug_panel_action(self, group_id: str, 
+    async def tree_do_debug_panel_action(self, group_id: str,
             key: str, args: Any, kwargs: Any,
-            self_worker_info: Optional[WorkerInfo], 
+            self_worker_info: WorkerInfo | None,
             worker_infos: list[WorkerInfo], num_partition: int,
-            scan_comm: Optional[AsyncGRPCComm] = None):
+            scan_comm: AsyncGRPCComm | None = None):
         is_ext_comm = scan_comm is not None
         if scan_comm is None:
             scan_comm = AsyncGRPCComm(self._cfg.master_comm_cfg)
@@ -568,10 +568,10 @@ class NodeMaster:
                 await self._debug_panel_actions(group_id, key, *args, **kwargs)
             next_scan_masters, next_scan_partitions = self._next_scan_partition(self_worker_info, worker_infos, num_partition)
             if not next_scan_masters:
-                return 
+                return
             remote_call_coros: list[Coroutine[None, None, dict[tuple[int, str], Any]]] = []
             for scan_master, scan_partition in zip(next_scan_masters, next_scan_partitions):
-                remote_call_coros.append(scan_comm.chunked_remote_call(scan_master.peer_info.url, 
+                remote_call_coros.append(scan_comm.chunked_remote_call(scan_master.peer_info.url,
                     master_serv_names.GROUP_TREE_DO_DEBUG_PANEL_ACTION, group_id, key, args, kwargs,
                     scan_master, scan_partition, num_partition))
             await asyncio.gather(*remote_call_coros)
@@ -580,11 +580,11 @@ class NodeMaster:
             if not is_ext_comm:
                 await scan_comm.close()
 
-    async def append_perfetto_data(self, group_id: str, 
+    async def append_perfetto_data(self, group_id: str,
             key: str, args: Any, kwargs: Any,
-            self_worker_info: Optional[WorkerInfo], 
+            self_worker_info: WorkerInfo | None,
             worker_infos: list[WorkerInfo], num_partition: int,
-            scan_comm: Optional[AsyncGRPCComm] = None):
+            scan_comm: AsyncGRPCComm | None = None):
         is_ext_comm = scan_comm is not None
         if scan_comm is None:
             scan_comm = AsyncGRPCComm(self._cfg.master_comm_cfg)
@@ -593,10 +593,10 @@ class NodeMaster:
                 await self._debug_panel_actions(group_id, key, *args, **kwargs)
             next_scan_masters, next_scan_partitions = self._next_scan_partition(self_worker_info, worker_infos, num_partition)
             if not next_scan_masters:
-                return 
+                return
             remote_call_coros: list[Coroutine[None, None, dict[tuple[int, str], Any]]] = []
             for scan_master, scan_partition in zip(next_scan_masters, next_scan_partitions):
-                remote_call_coros.append(scan_comm.chunked_remote_call(scan_master.peer_info.url, 
+                remote_call_coros.append(scan_comm.chunked_remote_call(scan_master.peer_info.url,
                     master_serv_names.GROUP_TREE_DO_DEBUG_PANEL_ACTION, group_id, key, args, kwargs,
                     scan_master, scan_partition, num_partition))
             await asyncio.gather(*remote_call_coros)
@@ -611,7 +611,7 @@ class NodeMaster:
         await group.worker._raft_mgr_panel.debug_panel.external_set_perfetto_data(data, all_timestamps, key)
 
     async def query_leader_ui_state(self, group_id: str) -> LeaderUIStateResult:
-        """pth control point will access this value and 
+        """pth control point will access this value and
         enter breakpoint when set.
         """
         group = self._groups[group_id]
@@ -644,15 +644,15 @@ class NodeMaster:
     def list_all_debug_servers(self):
         return list_all_dbg_server_in_machine()
 
-    async def _set_perf_data(self, group: GroupInstance, rpc_done_ev: Optional[asyncio.Event], step: int, data: Union[list[list[dict]], bytes], metadata: list[Any], scale: Optional[float] = None):
+    async def _set_perf_data(self, group: GroupInstance, rpc_done_ev: asyncio.Event | None, step: int, data: list[list[dict]] | bytes, metadata: list[Any], scale: float | None = None):
         if rpc_done_ev is not None:
             await rpc_done_ev.wait()
         if isinstance(data, bytes):
             data = json_load_from_bytes(data)
         return await group.worker._raft_mgr_panel.debug_panel.perf_monitor.append_perf_data(step, cast(Any, data), metadata, scale)
 
-    async def set_fast_perf_data(self, group_id: str, step: int, data: Union[list[list[dict]], bytes], 
-            metadata: list[Any], scale: Optional[float] = None) -> LeaderQueryResultBase:
+    async def set_fast_perf_data(self, group_id: str, step: int, data: list[list[dict]] | bytes,
+            metadata: list[Any], scale: float | None = None) -> LeaderQueryResultBase:
         group = self._groups[group_id]
         if group.worker.is_raft_leader():
             asyncio.create_task(self._set_perf_data(group, prim.get_async_rpc_done_event(), step, data, metadata, scale))

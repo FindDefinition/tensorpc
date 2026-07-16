@@ -15,7 +15,7 @@ def serve_in_terminal(*modules: str,
                       port=50051,
                       http_port=None,
                       length=-1,
-                      serv_def_file: Optional[str] = None,
+                      serv_def_file: str | None = None,
                       max_threads=10,
                       ssl_key_path: str = "",
                       ssl_crt_path: str = ""):

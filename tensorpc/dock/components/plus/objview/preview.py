@@ -22,9 +22,9 @@ class ObjectPreviewBase(mui.FlexBox, abc.ABC):
     async def set_obj_preview_layout(
             self,
             obj: Any,
-            uid: Optional[str] = None,
-            root: Optional[UserObjTreeProtocol] = None,
-            header: Optional[str] = None): ...
+            uid: str | None = None,
+            root: UserObjTreeProtocol | None = None,
+            header: str | None = None): ...
 
     @abc.abstractmethod
     async def set_preview_layout(
@@ -51,8 +51,8 @@ class ObjectPreview(ObjectPreviewBase):
                 height="100%")
 
         self._cached_preview_handler = ObjectPreviewLayoutHandleManager()
-        self._current_preview_layout: Optional[mui.FlexBox] = None
-        self._cached_preview_layouts: Dict[str, Tuple[mui.FlexBox, int]] = {}
+        self._current_preview_layout: mui.FlexBox | None = None
+        self._cached_preview_layouts: dict[str, tuple[mui.FlexBox, int]] = {}
         self._default_handler = DefaultHandler()
         self._enable_reload = enable_reload
 
@@ -62,12 +62,12 @@ class ObjectPreview(ObjectPreviewBase):
     async def set_obj_preview_layout(
             self,
             obj: Any,
-            uid: Optional[str] = None,
-            root: Optional[UserObjTreeProtocol] = None,
-            header: Optional[str] = None):
+            uid: str | None = None,
+            root: UserObjTreeProtocol | None = None,
+            header: str | None = None):
 
-        preview_layout: Optional[mui.FlexBox] = None
-        obj_type: Type = type(obj)
+        preview_layout: mui.FlexBox | None = None
+        obj_type: type = type(obj)
 
         # preview layout is checked firstly, then preview handler.
         if self._cached_preview_handler.is_in_cache(obj):
@@ -132,7 +132,7 @@ class ObjectPreview(ObjectPreviewBase):
     async def set_preview_layout(
             self,
             layout: mui.LayoutType,
-            header: Optional[str] = None):
+            header: str | None = None):
         await self.preview_container.set_new_layout(layout) # type: ignore
         if header is not None:
             await self.preview_header.write(header)

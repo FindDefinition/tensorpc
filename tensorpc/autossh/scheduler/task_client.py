@@ -1,6 +1,5 @@
 import contextvars
-from typing import Optional
-from tensorpc import simple_remote_call, RemoteManager
+from tensorpc import RemoteManager
 import contextlib
 from tensorpc.autossh.serv_names import serv_names
 
@@ -8,11 +7,11 @@ from tensorpc.autossh.scheduler.core import TaskOutput, TaskStatus
 from .constants import TmuxSchedulerEnvVariables
 
 TASK_CONTEXT_VAR: contextvars.ContextVar[
-    Optional[RemoteManager]] = contextvars.ContextVar(
+    RemoteManager | None] = contextvars.ContextVar(
         "tmux_sched_task_context", default=None)
 
 
-def get_task_context() -> Optional[RemoteManager]:
+def get_task_context() -> RemoteManager | None:
     return TASK_CONTEXT_VAR.get()
 
 
@@ -49,7 +48,7 @@ class TaskClient:
 
     def update_task(self,
                     progress: float,
-                    output: Optional[TaskOutput] = None):
+                    output: TaskOutput | None = None):
         if self.port is not None:
             with self._scheduler_robj() as robj:
                 robj.remote_call(serv_names.SCHED_TASK_UPDATE_TASK, self.uid,

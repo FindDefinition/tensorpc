@@ -1,6 +1,6 @@
 import ast
 import enum
-from typing import Optional 
+from typing import Optional
 
 class UserNodeType(enum.Enum):
     Compute = "Compute"
@@ -12,7 +12,7 @@ class UserNodeMeta:
         self.type = type
 
 def usernode_meta_decorator(func=None,
-                   meta: Optional[UserNodeMeta] = None):
+                   meta: UserNodeMeta | None = None):
     if meta is None:
         raise ValueError("this shouldn't happen")
 

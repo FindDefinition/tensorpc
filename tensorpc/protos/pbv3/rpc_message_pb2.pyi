@@ -21,25 +21,25 @@ class HealthCheckReply(_message.Message):
     __slots__ = ["data"]
     DATA_FIELD_NUMBER: _ClassVar[int]
     data: str
-    def __init__(self, data: _Optional[str] = ...) -> None: ...
+    def __init__(self, data: str | None = ...) -> None: ...
 
 class HealthCheckRequest(_message.Message):
     __slots__ = ["service"]
     SERVICE_FIELD_NUMBER: _ClassVar[int]
     service: str
-    def __init__(self, service: _Optional[str] = ...) -> None: ...
+    def __init__(self, service: str | None = ...) -> None: ...
 
 class HelloReply(_message.Message):
     __slots__ = ["data"]
     DATA_FIELD_NUMBER: _ClassVar[int]
     data: str
-    def __init__(self, data: _Optional[str] = ...) -> None: ...
+    def __init__(self, data: str | None = ...) -> None: ...
 
 class HelloRequest(_message.Message):
     __slots__ = ["data"]
     DATA_FIELD_NUMBER: _ClassVar[int]
     data: str
-    def __init__(self, data: _Optional[str] = ...) -> None: ...
+    def __init__(self, data: str | None = ...) -> None: ...
 
 class RemoteCallReply(_message.Message):
     __slots__ = ["arrays", "block_id", "exception", "flags"]
@@ -51,7 +51,7 @@ class RemoteCallReply(_message.Message):
     block_id: int
     exception: str
     flags: int
-    def __init__(self, arrays: _Optional[_Iterable[_Union[_arraybuf_pb2.ndarray, _Mapping]]] = ..., block_id: _Optional[int] = ..., flags: _Optional[int] = ..., exception: _Optional[str] = ...) -> None: ...
+    def __init__(self, arrays: _Iterable[_arraybuf_pb2.ndarray | _Mapping] | None = ..., block_id: int | None = ..., flags: int | None = ..., exception: str | None = ...) -> None: ...
 
 class RemoteCallRequest(_message.Message):
     __slots__ = ["arrays", "block_id", "callback", "flags", "service_key"]
@@ -65,7 +65,7 @@ class RemoteCallRequest(_message.Message):
     callback: str
     flags: int
     service_key: str
-    def __init__(self, arrays: _Optional[_Iterable[_Union[_arraybuf_pb2.ndarray, _Mapping]]] = ..., block_id: _Optional[int] = ..., flags: _Optional[int] = ..., callback: _Optional[str] = ..., service_key: _Optional[str] = ...) -> None: ...
+    def __init__(self, arrays: _Iterable[_arraybuf_pb2.ndarray | _Mapping] | None = ..., block_id: int | None = ..., flags: int | None = ..., callback: str | None = ..., service_key: str | None = ...) -> None: ...
 
 class RemoteCallStream(_message.Message):
     __slots__ = ["arg_id", "chunk_id", "chunked_data", "dtype", "exception", "flags", "func_key", "num_args", "num_chunk", "shape"]
@@ -89,7 +89,7 @@ class RemoteCallStream(_message.Message):
     num_args: int
     num_chunk: int
     shape: _containers.RepeatedScalarFieldContainer[int]
-    def __init__(self, num_chunk: _Optional[int] = ..., chunk_id: _Optional[int] = ..., num_args: _Optional[int] = ..., arg_id: _Optional[int] = ..., flags: _Optional[int] = ..., dtype: _Optional[_Union[_arraybuf_pb2.dtype, _Mapping]] = ..., chunked_data: _Optional[bytes] = ..., func_key: _Optional[str] = ..., shape: _Optional[_Iterable[int]] = ..., exception: _Optional[str] = ...) -> None: ...
+    def __init__(self, num_chunk: int | None = ..., chunk_id: int | None = ..., num_args: int | None = ..., arg_id: int | None = ..., flags: int | None = ..., dtype: _arraybuf_pb2.dtype | _Mapping | None = ..., chunked_data: bytes | None = ..., func_key: str | None = ..., shape: _Iterable[int] | None = ..., exception: str | None = ...) -> None: ...
 
 class RemoteJsonCallReply(_message.Message):
     __slots__ = ["arrays", "data", "exception", "flags"]
@@ -101,7 +101,7 @@ class RemoteJsonCallReply(_message.Message):
     data: str
     exception: str
     flags: int
-    def __init__(self, arrays: _Optional[_Iterable[_Union[_arraybuf_pb2.ndarray, _Mapping]]] = ..., data: _Optional[str] = ..., flags: _Optional[int] = ..., exception: _Optional[str] = ...) -> None: ...
+    def __init__(self, arrays: _Iterable[_arraybuf_pb2.ndarray | _Mapping] | None = ..., data: str | None = ..., flags: int | None = ..., exception: str | None = ...) -> None: ...
 
 class RemoteJsonCallRequest(_message.Message):
     __slots__ = ["arrays", "callback", "data", "flags", "service_key"]
@@ -115,7 +115,7 @@ class RemoteJsonCallRequest(_message.Message):
     data: str
     flags: int
     service_key: str
-    def __init__(self, arrays: _Optional[_Iterable[_Union[_arraybuf_pb2.ndarray, _Mapping]]] = ..., flags: _Optional[int] = ..., data: _Optional[str] = ..., service_key: _Optional[str] = ..., callback: _Optional[str] = ...) -> None: ...
+    def __init__(self, arrays: _Iterable[_arraybuf_pb2.ndarray | _Mapping] | None = ..., flags: int | None = ..., data: str | None = ..., service_key: str | None = ..., callback: str | None = ...) -> None: ...
 
 class SimpleReply(_message.Message):
     __slots__ = ["data", "exception"]
@@ -123,7 +123,7 @@ class SimpleReply(_message.Message):
     EXCEPTION_FIELD_NUMBER: _ClassVar[int]
     data: str
     exception: str
-    def __init__(self, data: _Optional[str] = ..., exception: _Optional[str] = ...) -> None: ...
+    def __init__(self, data: str | None = ..., exception: str | None = ...) -> None: ...
 
 class EncodeMethod(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = []

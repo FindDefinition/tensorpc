@@ -4,12 +4,12 @@ from tensorpc.core.annolib import Undefined, undefined
 from typing import Any, TypeAlias, Union, Optional
 from tensorpc.core.datamodel.typemetas import (NumberType, Vector2Type, Vector3Type, ColorRGB, ColorRGBA)
 from tensorpc.dock.components.mui.event import KeyboardEvent, KeyboardHoldEvent
-EulerTuple: TypeAlias = Union[tuple[float, float, float], tuple[float, float, float, str]]
+EulerTuple: TypeAlias = tuple[float, float, float] | tuple[float, float, float, str]
 
 @dataclasses.dataclass
 class Ray:
     origin: Vector3Type
-    direction: Vector3Type 
+    direction: Vector3Type
 
 @dataclasses.dataclass
 class Face:
@@ -17,7 +17,7 @@ class Face:
     b: NumberType
     c: NumberType
     normal: Vector3Type
-    materialIndex: int 
+    materialIndex: int
 
 @dataclasses.dataclass
 class PointerMissedEvent:
@@ -33,7 +33,7 @@ class _PointerWheel:
 
 @dataclasses.dataclass
 class PointerEvent:
-    distance: NumberType 
+    distance: NumberType
     pointer: Vector2Type
     unprojectedPoint: Vector3Type
     ray: Ray
@@ -41,17 +41,17 @@ class PointerEvent:
     point: Vector3Type
     pointLocal: Vector3Type
 
-    distanceToRay: Union[Undefined, NumberType] = undefined
-    index: Union[Undefined, int] = undefined
-    face: Optional[Union[Face, Undefined]] = undefined
-    faceIndex: Union[Undefined, int] = undefined
-    uv: Union[Undefined, Vector2Type] = undefined
-    instanceId: Union[Undefined, int] = undefined
-    userData: Union[Undefined, Any] = undefined
-    wheel: Union[Undefined, _PointerWheel] = undefined
+    distanceToRay: Undefined | NumberType = undefined
+    index: Undefined | int = undefined
+    face: Face | Undefined | None = undefined
+    faceIndex: Undefined | int = undefined
+    uv: Undefined | Vector2Type = undefined
+    instanceId: Undefined | int = undefined
+    userData: Undefined | Any = undefined
+    wheel: Undefined | _PointerWheel = undefined
     # for pointer capture
     numIntersections: int = 0
-    dataIndexes: Union[Undefined, list[int]] = undefined
+    dataIndexes: Undefined | list[int] = undefined
 
 
 @dataclasses.dataclass
@@ -60,8 +60,8 @@ class CameraEvent:
     rotation: Vector3Type
     matrixWorld: list[float]
     size: Vector2Type
-    fov: Union[Undefined, NumberType] = undefined
-    aspect: Union[Undefined, NumberType] = undefined
+    fov: Undefined | NumberType = undefined
+    aspect: Undefined | NumberType = undefined
 
 @dataclasses.dataclass
 class ViewportChangeEvent:
@@ -74,16 +74,16 @@ class ViewportChangeEvent:
 
 @dataclasses.dataclass
 class HudLayoutChangeEvent:
-    positionX: Optional[NumberType] = None 
-    positionY: Optional[NumberType] = None
-    scaleX: Optional[NumberType] = None
-    scaleY: Optional[NumberType] = None
+    positionX: NumberType | None = None
+    positionY: NumberType | None = None
+    scaleX: NumberType | None = None
+    scaleY: NumberType | None = None
     innerPositionX: NumberType = 0.0
     innerPositionY: NumberType = 0.0
     innerSizeX: NumberType = 1.0
     innerSizeY: NumberType = 1.0
-    scaledChildSizeX: Optional[NumberType] = None
-    scaledChildSizeY: Optional[NumberType] = None
+    scaledChildSizeX: NumberType | None = None
+    scaledChildSizeY: NumberType | None = None
     # container / child
     scrollFactorX: NumberType = 1.0
     scrollFactorY: NumberType = 1.0
@@ -97,4 +97,4 @@ class PoseChangeEvent:
     positionOffsetWorld: Vector3Type
     positionLocal: Vector3Type
     positionOffsetLocal: Vector3Type
-    rotation: Union[Undefined, EulerTuple] = undefined
+    rotation: Undefined | EulerTuple = undefined

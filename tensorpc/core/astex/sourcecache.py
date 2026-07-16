@@ -7,14 +7,14 @@ import os
 import tokenize
 import ast
 from typing import Dict, List, Optional, Tuple
-import linecache 
+import linecache
 
 
 class PythonSourceASTCache:
     """cached read whole python source ast.
     """
     def __init__(self):
-        self.cache: Dict[str, Tuple[int, float, str, str, ast.AST]] = {}
+        self.cache: dict[str, tuple[int, float, str, str, ast.AST]] = {}
 
     def clearcache(self):
         """Clear the cache entirely."""
@@ -271,9 +271,9 @@ class LineCache:
 @dataclasses.dataclass
 class SCDItem:
     size: int
-    mtime: Optional[float]
-    lines: List[str]
-    diff_opcodes_equal: Optional[List[Tuple[int, int, int, int]]]
+    mtime: float | None
+    lines: list[str]
+    diff_opcodes_equal: list[tuple[int, int, int, int]] | None
     fullname: str
 
     def bisect_mapped_lineno(self, lineno: int):
@@ -298,15 +298,15 @@ class SCDItem:
 class SourceChangeDiffCache:
 
     def __init__(self):
-        self.cache: Dict[str, SCDItem] = {}
-        self.original_lines: Dict[str, List[str]] = {}
+        self.cache: dict[str, SCDItem] = {}
+        self.original_lines: dict[str, list[str]] = {}
 
     def clearcache(self):
         """Clear the cache entirely."""
         self.cache.clear()
         self.original_lines.clear()
 
-    def _bisect_mapped_lineno(self, opcodes: List[Tuple[int, int, int, int]], lineno: int):
+    def _bisect_mapped_lineno(self, opcodes: list[tuple[int, int, int, int]], lineno: int):
         if not opcodes:
             return -1
         line_idx = lineno - 1
@@ -410,7 +410,7 @@ class SourceChangeDiffCache:
             return False
         if lines and not lines[-1].endswith('\n'):
             lines[-1] += '\n'
-        eq_opcodes: Optional[List[Tuple[int, int, int, int]]] = None
+        eq_opcodes: list[tuple[int, int, int, int]] | None = None
         if filename not in self.original_lines:
             self.original_lines[filename] = lines
         else:
@@ -430,8 +430,8 @@ class SourceChangeDiffCache:
         x_strip = x.strip()
         return len(x_strip) == 0 or x_strip.startswith("#")
 
-    @staticmethod 
-    def get_raw_item_for_mapping(old_lines: List[str], new_lines: List[str]):
+    @staticmethod
+    def get_raw_item_for_mapping(old_lines: list[str], new_lines: list[str]):
         eq_opcodes = []
         s = SequenceMatcher(SourceChangeDiffCache._is_junk, old_lines, new_lines)
         for tag, i1, i2, j1, j2 in s.get_opcodes():

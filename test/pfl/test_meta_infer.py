@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-import dataclasses 
+import dataclasses
 import inspect
 import math
 import random
@@ -8,7 +8,7 @@ from typing import Any, Optional, Union
 
 import rich
 from tensorpc.core.annolib import Undefined, undefined
-import numpy as np 
+import numpy as np
 from tensorpc.core import pfl
 from typing_extensions import Self
 
@@ -23,25 +23,25 @@ class TensorMeta:
 class NdArray:
     shape: list[int]
     dtype: int
-    @property 
-    def ndim(self) -> int: 
+    @property
+    def ndim(self) -> int:
         return len(self.shape)
-    @property 
+    @property
     def T(self) -> Self: ...
     def __getitem__(self, key: Any) -> Self: ...
     def tolist(self) -> list[Any]: ...
     def size(self) -> int: ...
 
-    def __add__(self, other: Union[Self, int, float]) -> Self: ...
-    def __sub__(self, other: Union[Self, int, float]) -> Self: ...
-    def __mul__(self, other: Union[Self, int, float]) -> Self: ...
-    def __truediv__(self, other: Union[Self, int, float]) -> Self: ...
-    def __floordiv__(self, other: Union[Self, int, float]) -> Self: ...
+    def __add__(self, other: Self | int | float) -> Self: ...
+    def __sub__(self, other: Self | int | float) -> Self: ...
+    def __mul__(self, other: Self | int | float) -> Self: ...
+    def __truediv__(self, other: Self | int | float) -> Self: ...
+    def __floordiv__(self, other: Self | int | float) -> Self: ...
 
 @pfl.mark_meta_infer(NdArray.__getitem__)
-def __getitem_infer(data: pfl.PFLExprInfo, slice_items: Union[tuple[pfl.PFLExprInfo, ...], pfl.PFLExprInfo]) -> Optional[pfl.PFLMetaInferResult]:
+def __getitem_infer(data: pfl.PFLExprInfo, slice_items: tuple[pfl.PFLExprInfo, ...] | pfl.PFLExprInfo) -> pfl.PFLMetaInferResult | None:
     if not data.has_metadata():
-        return None 
+        return None
     data_meta = data.get_metadata_checked(TensorMeta)
     if isinstance(slice_items, pfl.PFLExprInfo):
         if slice_items.type == pfl.PFLExprType.NONE_TYPE:
@@ -65,7 +65,7 @@ def __getitem_infer(data: pfl.PFLExprInfo, slice_items: Union[tuple[pfl.PFLExprI
                 dim += len(data_meta.shape) - specified_dims
             elif item.type == pfl.PFLExprType.SLICE:
                 if not item.has_metadata():
-                    return None 
+                    return None
                 slice_obj = item.get_metadata_checked(slice)
                 start = 0 if slice_obj.start is None else slice_obj.start
                 stop = data_meta.shape[dim] if slice_obj.stop is None else slice_obj.stop
@@ -75,7 +75,7 @@ def __getitem_infer(data: pfl.PFLExprInfo, slice_items: Union[tuple[pfl.PFLExprI
                     start += data_meta.shape[dim]
                 if (stop < 0):
                     stop += data_meta.shape[dim]
-                length = stop - start 
+                length = stop - start
                 res_dim = (length + step_abs - 1) // step_abs
                 res_shape[dim] = res_dim
                 dim += 1
@@ -89,7 +89,7 @@ def __getitem_infer(data: pfl.PFLExprInfo, slice_items: Union[tuple[pfl.PFLExprI
         return pfl.PFLMetaInferResult(TensorMeta(res_shape, data_meta.dtype))
 
 @pfl.mark_meta_infer(NdArray.T)
-def __T_infer(data: pfl.PFLExprInfo) -> Optional[pfl.PFLMetaInferResult]:
+def __T_infer(data: pfl.PFLExprInfo) -> pfl.PFLMetaInferResult | None:
     if data.has_metadata():
         meta = data.get_metadata_checked(TensorMeta)
         shape = meta.shape
@@ -104,7 +104,7 @@ def __T_infer(data: pfl.PFLExprInfo) -> Optional[pfl.PFLMetaInferResult]:
 @pfl.mark_meta_infer(NdArray.__mul__)
 @pfl.mark_meta_infer(NdArray.__truediv__)
 @pfl.mark_meta_infer(NdArray.__floordiv__)
-def __bin_op_infer(this: pfl.PFLExprInfo, data: pfl.PFLExprInfo) -> Optional[pfl.PFLMetaInferResult]:
+def __bin_op_infer(this: pfl.PFLExprInfo, data: pfl.PFLExprInfo) -> pfl.PFLMetaInferResult | None:
     if this.has_metadata():
         if not data.has_metadata() and data == this:
             return
@@ -137,18 +137,18 @@ class Numpy:
     uint32: int = 10
     uint64: int = 11
     bool_: int = 5
-    
+
     @staticmethod
-    def array(data: list[Any]) -> np.ndarray: 
+    def array(data: list[Any]) -> np.ndarray:
         return np.array(data)
 
     @staticmethod
-    def zeros(shape: list[int], dtype: int) -> np.ndarray: 
+    def zeros(shape: list[int], dtype: int) -> np.ndarray:
         return np.zeros(shape, dtype=_JS_DTYPE_TO_NP[dtype])
 
 
 @pfl.mark_meta_infer(Numpy.array)
-def __array_infer(data: pfl.PFLExprInfo) -> Optional[pfl.PFLMetaInferResult]:
+def __array_infer(data: pfl.PFLExprInfo) -> pfl.PFLMetaInferResult | None:
     res = np.array(data.metadata_checked)
     return pfl.PFLMetaInferResult(TensorMeta(
         shape=list(res.shape),

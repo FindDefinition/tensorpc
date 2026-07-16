@@ -5,8 +5,8 @@ from tensorpc.dock.jsonlike import JsonLikeNode, JsonLikeType, as_dict_no_undefi
 import re
 
 def build_depth_from_trace_events(
-    trace_events: List[Dict[str, Any]]):
-    duration_events: List[Dict[str, Any]] = []
+    trace_events: list[dict[str, Any]]):
+    duration_events: list[dict[str, Any]] = []
     cnt = 0
     tid_cnt_map = {}
     for event in trace_events:
@@ -57,13 +57,13 @@ def build_depth_from_trace_events(
     return duration_events
 
 def parse_viztracer_trace_events_to_raw_tree(
-    trace_events: List[Dict[str, Any]],
-    modify_events_func: Optional[Callable] = None,
+    trace_events: list[dict[str, Any]],
+    modify_events_func: Callable | None = None,
     add_depth_to_event: bool = False,
     parse_viztracer_name: bool = True,
-) -> Tuple[dict, List[Dict[str, Any]], mui.JsonLikeTreeFieldMap]:
+) -> tuple[dict, list[dict[str, Any]], mui.JsonLikeTreeFieldMap]:
     viz_pattern = re.compile(r"(.*)\((.*):([0-9]*)\)")
-    duration_events: List[Dict[str, Any]] = []
+    duration_events: list[dict[str, Any]] = []
     cnt = 0
     tid_cnt_map = {}
     for event in trace_events:
@@ -152,9 +152,9 @@ def parse_viztracer_trace_events_to_raw_tree(
         "dur": max_ts + 1e6,
     }
     stack = [root]
-    path_map: Dict[str, str] = {}
-    name_map: Dict[str, str] = {}
-    type_str_map: Dict[str, str] = {}
+    path_map: dict[str, str] = {}
+    name_map: dict[str, str] = {}
+    type_str_map: dict[str, str] = {}
     obj_type_node = JsonLikeType.Object.value
     instant_type_node = JsonLikeType.Constant.value
     for event in duration_events:

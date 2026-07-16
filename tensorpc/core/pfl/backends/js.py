@@ -1,4 +1,4 @@
-import dataclasses 
+import dataclasses
 import math
 import random
 import struct
@@ -6,8 +6,8 @@ import time
 from typing import Any, Callable, Optional, TypeVar, Union, overload
 from ..core import PFLCompileFuncMeta, mark_meta_infer, mark_pfl_compilable, register_backend, PFLParseConfig
 from ..pfl_reg import register_pfl_std
-import numpy as np 
-# implement all math func in javascript Math 
+import numpy as np
+# implement all math func in javascript Math
 from typing_extensions import Self
 from tensorpc.utils import perfetto_colors
 
@@ -49,25 +49,25 @@ def str_func(x: Any) -> str:
     return str(x)
 
 @register_pfl_std(mapped_name="range", backend="js", mapped=range)
-def range_func(start: int, stop: Optional[int] = None, step: Optional[int] = None) -> range:
+def range_func(start: int, stop: int | None = None, step: int | None = None) -> range:
     if stop is None and step is None:
         return range(start)
     elif step is None and stop is not None:
         return range(start, stop)
     else:
         assert stop is not None and step is not None, "stop and step must be provided together"
-        return range(start, stop, step) 
+        return range(start, stop, step)
 
 _T_math = TypeVar("_T_math", int, float)
 
 @register_pfl_std(mapped_name="Math", backend="js")
 @dataclasses.dataclass
 class Math:
-    @staticmethod 
+    @staticmethod
     def abs(x: float) -> float:
         return abs(x)
 
-    @staticmethod 
+    @staticmethod
     def acos(x: float) -> float:
         return math.acos(x)
 
@@ -233,7 +233,7 @@ class TypedArray:
     def __getitem__(self, key: int) -> float: ...
     def __setitem__(self, key: int, val: float) -> None: ...
 
-    @property 
+    @property
     def length(self) -> int: ...
 
 @register_pfl_std(mapped_name="BinpackResult", backend="js")
@@ -241,7 +241,7 @@ class TypedArray:
 class BinpackResult:
     result: list[tuple[float, float]]
     width: float
-    height: float 
+    height: float
     fill: float
 
 @register_pfl_std(mapped_name="PerfUtil", backend="js", mapped=time)
@@ -269,7 +269,7 @@ class MathUtil:
     def binpack(boxes: list[tuple[float, float]], containerWidth: float) -> BinpackResult: ...
 
     @staticmethod
-    def binpack(boxes: list[tuple[float, float]], containerWidth: Optional[float] = None) -> BinpackResult:
+    def binpack(boxes: list[tuple[float, float]], containerWidth: float | None = None) -> BinpackResult:
         raise NotImplementedError
 
 @register_pfl_std(mapped_name="PerfettoColor", backend="js")
@@ -295,7 +295,7 @@ class PerfettoColorScheme:
 @dataclasses.dataclass
 class ColorUtil:
     @staticmethod
-    def getPerfettoColorRGB(color: str) -> tuple[float, float, float]: 
+    def getPerfettoColorRGB(color: str) -> tuple[float, float, float]:
         res = perfetto_colors.perfetto_string_to_color(color).base.rgb
         return res[0], res[1], res[2]
 
@@ -315,7 +315,7 @@ class ColorUtil:
         return res[0], res[1], res[2]
 
     @staticmethod
-    def getPerfettoColor(color: str) -> PerfettoColorScheme: 
+    def getPerfettoColor(color: str) -> PerfettoColorScheme:
         res = perfetto_colors.perfetto_string_to_color(color)
         return PerfettoColorScheme(
             base=PerfettoColor(res.base.rgb, res.base.cssString),
@@ -343,7 +343,7 @@ class ColorUtil:
 @dataclasses.dataclass
 class Common:
     @staticmethod
-    def getItemPath(obj: Any, attrs: Optional[list[Any]]) -> Any:
+    def getItemPath(obj: Any, attrs: list[Any] | None) -> Any:
         if attrs is None:
             return None
         for attr in attrs:
@@ -375,33 +375,33 @@ class Numpy:
     uint32: int = 10
     uint64: int = 11
     bool_: int = 5
-    
+
     @staticmethod
-    def array(data: list[Any]) -> np.ndarray: 
+    def array(data: list[Any]) -> np.ndarray:
         return np.array(data)
 
     @staticmethod
-    def zeros(shape: list[int], dtype: int) -> np.ndarray: 
+    def zeros(shape: list[int], dtype: int) -> np.ndarray:
         return np.zeros(shape, dtype=_JS_DTYPE_TO_NP[dtype])
 
     @staticmethod
-    def ones(shape: list[int], dtype: int) -> np.ndarray: 
+    def ones(shape: list[int], dtype: int) -> np.ndarray:
         return np.ones(shape, dtype=_JS_DTYPE_TO_NP[dtype])
 
     @staticmethod
-    def empty(shape: list[int], dtype: int) -> np.ndarray: 
+    def empty(shape: list[int], dtype: int) -> np.ndarray:
         return np.zeros(shape, dtype=_JS_DTYPE_TO_NP[dtype])
 
     @staticmethod
-    def full(shape: list[int], val: Union[int, float], dtype: int) -> np.ndarray: 
+    def full(shape: list[int], val: int | float, dtype: int) -> np.ndarray:
         return np.full(shape, val, dtype=_JS_DTYPE_TO_NP[dtype])
 
     @staticmethod
-    def zeros_like(x: np.ndarray) -> np.ndarray: 
+    def zeros_like(x: np.ndarray) -> np.ndarray:
         return np.zeros_like(x)
 
     @staticmethod
-    def empty_like(x: np.ndarray) -> np.ndarray: 
+    def empty_like(x: np.ndarray) -> np.ndarray:
         return np.empty_like(x)
 
 _JS_DTYPE_TO_NP = {
@@ -424,12 +424,12 @@ T = TypeVar("T")
 def mark_js_compilable(fn: T) -> T: ...
 
 @overload
-def mark_js_compilable(fn: None = None, *, is_template: bool = False, 
-        always_inline: bool = False, meta: Optional[PFLCompileFuncMeta] = None) -> Callable[[T], T]: ...
+def mark_js_compilable(fn: None = None, *, is_template: bool = False,
+        always_inline: bool = False, meta: PFLCompileFuncMeta | None = None) -> Callable[[T], T]: ...
 
 @register_pfl_std(mapped_name="compiler_mark_js_compilable", backend=None, _internal_disable_type_check=True)
-def mark_js_compilable(fn: Optional[Any] = None, *, is_template: bool = False, 
-        always_inline: bool = False, meta: Optional[PFLCompileFuncMeta] = None) -> Union[Any, Callable[[Any], Any]]:
+def mark_js_compilable(fn: Any | None = None, *, is_template: bool = False,
+        always_inline: bool = False, meta: PFLCompileFuncMeta | None = None) -> Any | Callable[[Any], Any]:
     return mark_pfl_compilable(fn, backends=["js"], is_template=is_template,
         always_inline=always_inline, meta=meta)
 

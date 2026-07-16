@@ -75,8 +75,8 @@ def chehck_obj_is_pybind(obj):
     return "__dict__" not in obj_type_dir and "__weakref__" not in obj_type_dir
 
 
-def get_obj_userdefined_properties(obj: Any) -> Set[str]:
-    res: Set[str] = set()
+def get_obj_userdefined_properties(obj: Any) -> set[str]:
+    res: set[str] = set()
     is_pybind = chehck_obj_is_pybind(obj)
     if is_pybind:
         # all properties in pybind object is property object
@@ -112,7 +112,7 @@ def is_obj_builtin_or_module(v):
 
 
 def filter_local_vars(local_var: Mapping[str, Any]) -> Mapping[str, Any]:
-    new_local_vars: Dict[str, Any] = {}
+    new_local_vars: dict[str, Any] = {}
     for k, v in local_var.items():
         if not is_obj_builtin_or_module(v) and k != "__class__":
             new_local_vars[k] = v
@@ -131,7 +131,7 @@ def get_function_defined_type(func: Callable):
         return None
     func_qname = func.__qualname__
     func_qname_parts = func_qname.split(".")
-    res: Union[Type, types.ModuleType] = mod
+    res: type | types.ModuleType = mod
     cur_obj = mod.__dict__
     for part in func_qname_parts[:-1]:
         cur_obj = cur_obj[part]
@@ -145,14 +145,14 @@ def get_co_qualname_from_frame(frame: types.FrameType):
     else:
         if "self" in frame.f_locals:
             qname = type(frame.f_locals["self"]).__qualname__ + "." + qname
-    return qname 
+    return qname
 
 def unwrap_fn_static_cls_property(fn: Callable):
     fn = inspect.unwrap(fn)
     if isinstance(fn, (classmethod, staticmethod)):
         return fn.__func__
     elif isinstance(fn, property):
-        assert fn.fget is not None 
+        assert fn.fget is not None
         return fn.fget
     return fn
 

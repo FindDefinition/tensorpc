@@ -94,7 +94,7 @@ class MasterMeta:
         assert self._node_id is not None
         return self._node_id
 
-    def set_process_title(self, app_module_name: Optional[str] = None):
+    def set_process_title(self, app_module_name: str | None = None):
         gport = self.grpc_port if self.grpc_port else 0
         port = self.http_port if self.http_port else 0
         app_meta = AppLocalMeta()
@@ -104,7 +104,7 @@ class MasterMeta:
         args = [str(gport), str(port), str(app_gport), str(app_port), readable_id]
         if app_module_name is not None and app_module_name != "":
             args.append(app_module_name)
-        return set_tensorpc_server_process_title(BuiltinServiceProcType.DOCK_APP, 
+        return set_tensorpc_server_process_title(BuiltinServiceProcType.DOCK_APP,
             *args)
 
     def _get_lsp_prefix(self):
@@ -149,7 +149,7 @@ class AppProcessMeta:
 @dataclasses.dataclass
 class AppInRelayMeta:
     id: str
-    readable_id: str 
+    readable_id: str
     module_name: str
     relay_url: str
     master_url: str
@@ -161,7 +161,7 @@ class AppInRelayMeta:
         return RelayAppClient(self.master_url, self.relay_url)
 
 def list_all_app_in_machine():
-    res: List[AppProcessMeta] = []
+    res: list[AppProcessMeta] = []
     proc_metas = list_all_tensorpc_server_in_machine(BuiltinServiceProcType.DOCK_APP)
     for meta in proc_metas:
         gport = int(meta.args[0])
@@ -239,7 +239,7 @@ def update_node_status(content: str):
     return False
 
 
-def add_message(title: str, level: MessageLevel, items: List[MessageItem]):
+def add_message(title: str, level: MessageLevel, items: list[MessageItem]):
     timestamp = time.time_ns()
     gid, nid, nrid, url, grpc_url = _get_ids_and_url()
     if (gid is None or nid is None):
@@ -251,20 +251,20 @@ def add_message(title: str, level: MessageLevel, items: List[MessageItem]):
                                 [msg.to_dict_with_detail()])
 
 
-def add_info_message(title: str, items: List[MessageItem]):
+def add_info_message(title: str, items: list[MessageItem]):
     return add_message(title, MessageLevel.Info, items)
 
 
-def add_warning_message(title: str, items: List[MessageItem]):
+def add_warning_message(title: str, items: list[MessageItem]):
     return add_message(title, MessageLevel.Warning, items)
 
 
-def add_error_message(title: str, items: List[MessageItem]):
+def add_error_message(title: str, items: list[MessageItem]):
     return add_message(title, MessageLevel.Error, items)
 
 
 def query_app_urls(master_url: str, graph_id: str,
-                   node_id: str) -> Tuple[Tuple[str, str], str]:
+                   node_id: str) -> tuple[tuple[str, str], str]:
     master_addr, _ = get_url_port(master_url)
     res = tensorpc.simple_remote_call(master_url,
                                       serv_names.FLOW_QUERY_APP_NODE_URLS,
@@ -321,7 +321,7 @@ class AppClientBase(tensorpc.RemoteManager):
     def app_remote_call(self,
                         key: str,
                         *args,
-                        timeout: Optional[int] = None,
+                        timeout: int | None = None,
                         rpc_callback="",
                         rpc_flags: int = rpc_message_pb2.PickleArray,
                         **kwargs):
@@ -337,7 +337,7 @@ class AppClientBase(tensorpc.RemoteManager):
     def app_chunked_remote_call(self,
                                 key: str,
                                 *args,
-                                timeout: Optional[int] = None,
+                                timeout: int | None = None,
                                 rpc_callback="",
                                 rpc_flags: int = rpc_message_pb2.PickleArray,
                                 **kwargs):
@@ -351,7 +351,7 @@ class AppClientBase(tensorpc.RemoteManager):
     def app_remote_generator(self,
                              key: str,
                              *args,
-                             timeout: Optional[int] = None,
+                             timeout: int | None = None,
                              rpc_callback="",
                              rpc_flags: int = rpc_message_pb2.PickleArray,
                              **kwargs) -> Generator[Any, None, None]:
@@ -434,7 +434,7 @@ class AsyncAppClientBase(tensorpc.AsyncRemoteManager):
     async def app_remote_call(self,
                               key: str,
                               *args,
-                              timeout: Optional[int] = None,
+                              timeout: int | None = None,
                               rpc_callback="",
                               rpc_flags: int = rpc_message_pb2.PickleArray,
                               **kwargs):
@@ -452,7 +452,7 @@ class AsyncAppClientBase(tensorpc.AsyncRemoteManager):
             self,
             key: str,
             *args,
-            timeout: Optional[int] = None,
+            timeout: int | None = None,
             rpc_callback="",
             rpc_flags: int = rpc_message_pb2.PickleArray,
             **kwargs):
@@ -467,7 +467,7 @@ class AsyncAppClientBase(tensorpc.AsyncRemoteManager):
             self,
             key: str,
             *args,
-            timeout: Optional[int] = None,
+            timeout: int | None = None,
             rpc_callback="",
             rpc_flags: int = rpc_message_pb2.PickleArray,
             **kwargs) -> AsyncGenerator[Any, None]:
@@ -529,7 +529,7 @@ class RemoteCompRpcManager(tensorpc.AsyncRemoteManager):
     async def comp_remote_call(self,
                             app_key: str,
                             *args,
-                            timeout: Optional[int] = None,
+                            timeout: int | None = None,
                             rpc_callback="",
                             rpc_flags: int = rpc_message_pb2.PickleArray,
                             **kwargs):
@@ -563,7 +563,7 @@ class AsyncStandaloneAppClient(tensorpc.AsyncRemoteManager):
     async def app_remote_call(self,
                               key: str,
                               *args,
-                              timeout: Optional[int] = None,
+                              timeout: int | None = None,
                               rpc_callback="",
                               rpc_flags: int = rpc_message_pb2.PickleArray,
                               **kwargs):
@@ -580,7 +580,7 @@ class AsyncStandaloneAppClient(tensorpc.AsyncRemoteManager):
             self,
             key: str,
             *args,
-            timeout: Optional[int] = None,
+            timeout: int | None = None,
             rpc_callback="",
             rpc_flags: int = rpc_message_pb2.PickleArray,
             **kwargs):
@@ -595,7 +595,7 @@ class AsyncStandaloneAppClient(tensorpc.AsyncRemoteManager):
             self,
             key: str,
             *args,
-            timeout: Optional[int] = None,
+            timeout: int | None = None,
             rpc_callback="",
             rpc_flags: int = rpc_message_pb2.PickleArray,
             **kwargs) -> AsyncGenerator[Any, None]:
@@ -629,7 +629,7 @@ class StandaloneAppClient(tensorpc.RemoteManager):
     def app_remote_call(self,
                               key: str,
                               *args,
-                              timeout: Optional[int] = None,
+                              timeout: int | None = None,
                               rpc_callback="",
                               rpc_flags: int = rpc_message_pb2.PickleArray,
                               **kwargs):
@@ -646,7 +646,7 @@ class StandaloneAppClient(tensorpc.RemoteManager):
             self,
             key: str,
             *args,
-            timeout: Optional[int] = None,
+            timeout: int | None = None,
             rpc_callback="",
             rpc_flags: int = rpc_message_pb2.PickleArray,
             **kwargs):
@@ -661,7 +661,7 @@ class StandaloneAppClient(tensorpc.RemoteManager):
             self,
             key: str,
             *args,
-            timeout: Optional[int] = None,
+            timeout: int | None = None,
             rpc_callback="",
             rpc_flags: int = rpc_message_pb2.PickleArray,
             **kwargs) -> Generator[Any, None, None]:
@@ -683,7 +683,7 @@ class AsyncRelayAppClient(tensorpc.AsyncRemoteManager):
                  channel_options=None,
                  credentials=None,
                  print_stdout=True):
-        
+
         super().__init__(master_url,
                          name,
                          channel_options,
@@ -696,7 +696,7 @@ class AsyncRelayAppClient(tensorpc.AsyncRemoteManager):
     async def app_remote_call(self,
                               key: str,
                               *args,
-                              timeout: Optional[int] = None,
+                              timeout: int | None = None,
                               rpc_callback="",
                               rpc_flags: int = rpc_message_pb2.PickleArray,
                               **kwargs):
@@ -714,7 +714,7 @@ class AsyncRelayAppClient(tensorpc.AsyncRemoteManager):
             self,
             key: str,
             *args,
-            timeout: Optional[int] = None,
+            timeout: int | None = None,
             rpc_callback="",
             rpc_flags: int = rpc_message_pb2.PickleArray,
             **kwargs):
@@ -730,7 +730,7 @@ class AsyncRelayAppClient(tensorpc.AsyncRemoteManager):
             self,
             key: str,
             *args,
-            timeout: Optional[int] = None,
+            timeout: int | None = None,
             rpc_callback="",
             rpc_flags: int = rpc_message_pb2.PickleArray,
             **kwargs) -> AsyncGenerator[Any, None]:
@@ -753,7 +753,7 @@ class RelayAppClient(tensorpc.RemoteManager):
                  channel_options=None,
                  credentials=None,
                  print_stdout=True):
-        
+
         super().__init__(master_url,
                          name,
                          channel_options,
@@ -766,7 +766,7 @@ class RelayAppClient(tensorpc.RemoteManager):
     def app_remote_call(self,
                               key: str,
                               *args,
-                              timeout: Optional[int] = None,
+                              timeout: int | None = None,
                               rpc_callback="",
                               rpc_flags: int = rpc_message_pb2.PickleArray,
                               **kwargs):
@@ -784,7 +784,7 @@ class RelayAppClient(tensorpc.RemoteManager):
             self,
             key: str,
             *args,
-            timeout: Optional[int] = None,
+            timeout: int | None = None,
             rpc_callback="",
             rpc_flags: int = rpc_message_pb2.PickleArray,
             **kwargs):
@@ -800,7 +800,7 @@ class RelayAppClient(tensorpc.RemoteManager):
             self,
             key: str,
             *args,
-            timeout: Optional[int] = None,
+            timeout: int | None = None,
             rpc_callback="",
             rpc_flags: int = rpc_message_pb2.PickleArray,
             **kwargs) -> Generator[Any, None, None]:

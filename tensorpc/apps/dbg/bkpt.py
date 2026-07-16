@@ -83,8 +83,8 @@ def _extract_module_path(module: str):
 
 
 def _parse_record_filter(cfg: RecordFilterConfig):
-    include_files: List[str] = []
-    exclude_files: List[str] = []
+    include_files: list[str] = []
+    exclude_files: list[str] = []
     if cfg.include_files is not None:
         for f in cfg.include_files:
             include_files.append(f)
@@ -121,7 +121,7 @@ class _TargetTraceHandler:
         try:
             res = self._var_collected
             if self.is_dist:
-                import torch.distributed as dist 
+                import torch.distributed as dist
                 if dist.is_initialized():
                     res_list = [None] * dist.get_world_size()
                     dist.all_gather_object(res_list, self._var_collected)
@@ -136,7 +136,7 @@ class _TargetTraceHandler:
         try:
             res = eval(self.target_expr, frame.f_globals, frame.f_locals)
             if self.is_dist:
-                import torch.distributed as dist 
+                import torch.distributed as dist
                 if dist.is_initialized():
                     res_list = [None] * dist.get_world_size()
                     dist.all_gather_object(res_list, res)
@@ -147,7 +147,7 @@ class _TargetTraceHandler:
             LOGGER.error(f"Eval target expr {self.target_expr} error: {e}")
 
 
-def _get_viztracer(cfg: Optional[TracerConfig], name: Optional[str] = None):
+def _get_viztracer(cfg: TracerConfig | None, name: str | None = None):
     if cfg is not None and cfg.launch_type != TraceLaunchType.DEFAULT:
         # handle special trace.
         if (cfg.launch_type == TraceLaunchType.TARGET_VARIABLE
@@ -247,7 +247,7 @@ def should_enable_debug() -> bool:
     return enable
 
 
-def init(proc_name: Optional[str] = None, port: int = -1):
+def init(proc_name: str | None = None, port: int = -1):
     """Initialize the background server with the given process name
     if already started, this function does nothing.
     TODO setup pytorch extra
@@ -289,7 +289,7 @@ def init(proc_name: Optional[str] = None, port: int = -1):
     return True
 
 
-def _patch_events_for_pytorch_dist(events: List[Any]):
+def _patch_events_for_pytorch_dist(events: list[Any]):
     import torch.distributed as dist
     rank = dist.get_rank()
     for ev in events:
@@ -298,7 +298,7 @@ def _patch_events_for_pytorch_dist(events: List[Any]):
             ev["tid"] = rank
 
 
-def _patch_events_pid_for_pytorch_dist(events: List[Any]):
+def _patch_events_pid_for_pytorch_dist(events: list[Any]):
     import torch.distributed as dist
     rank = dist.get_rank()
     pid = os.getpid()
@@ -314,16 +314,16 @@ def force_stop_trace():
     _TRACER_WRAPPER.reset_tracer()
     BACKGROUND_SERVER.execute_service(serv_names.DBG_FORCE_TRACE_STOP)
 
-def breakpoint(name: Optional[str] = None,
-               timeout: Optional[float] = None,
+def breakpoint(name: str | None = None,
+               timeout: float | None = None,
                init_port: int = -1,
-               init_proc_name: Optional[str] = None,
+               init_proc_name: str | None = None,
                type: BreakpointType = BreakpointType.Normal,
                *,
                _frame_cnt: int = 1,
                pytorch_dist_extra: bool = False,
-               external_frame: Optional[FrameType] = None,
-               should_enter_fn: Optional[Callable[[Breakpoint], bool]] = None):
+               external_frame: FrameType | None = None,
+               should_enter_fn: Callable[[Breakpoint], bool] | None = None):
     """Enter a breakpoint in the background server.
     you must use specific UI or command tool to exit breakpoint.
     WARNING: currently don't support multi-thread
@@ -401,7 +401,7 @@ def breakpoint(name: Optional[str] = None,
                             single_res.external_events = events_all_rank
                 trace_res_obj = TraceResult(res)
             trace_cfg = _TRACER_WRAPPER._trace_cfg
-            assert trace_cfg is not None 
+            assert trace_cfg is not None
             LOGGER.warning(f"Record Stop.")
             if trace_res_obj is not None:
                 BACKGROUND_SERVER.execute_service(serv_names.DBG_SET_TRACE_DATA,
@@ -417,7 +417,7 @@ def breakpoint(name: Optional[str] = None,
         ev = event_q.get(timeout=timeout)
         if isinstance(ev, BkptLaunchTraceEvent):
             meta = BACKGROUND_SERVER.get_userdata_typed(DebugDistributedInfo)
-            tracer_name: Optional[str] = None
+            tracer_name: str | None = None
             if meta.backend is not None:
                 tracer_name = f"{meta.backend}|{meta.rank}/{meta.world_size}"
             else:
@@ -463,28 +463,28 @@ def manual_trace_scope(name: str):
     delayed_trace_ev = _TRACER_WRAPPER._delayed_trace_event
     if delayed_trace_ev is None:
         yield
-        return 
+        return
     scope = delayed_trace_ev.trace_cfg.manual_scope.strip()
     name = name.strip()
     if scope != name:
         LOGGER.warning(f"manual scope {name} mismatch with trace setting scope {scope}. skip")
-        yield 
-        return 
+        yield
+        return
     # TODO support multiple manual scopes
     # here we disable further manual scope.
-    _TRACER_WRAPPER._delayed_trace_event = None 
+    _TRACER_WRAPPER._delayed_trace_event = None
     try:
         _TRACER_WRAPPER.start()
         RECORDING = True
-        yield 
+        yield
     finally:
         RECORDING = False
         _TRACER_WRAPPER.stop()
 
-def breakpoint_dist_pth(name: Optional[str] = None,
-                        timeout: Optional[float] = None,
+def breakpoint_dist_pth(name: str | None = None,
+                        timeout: float | None = None,
                         init_port: int = -1,
-                        init_proc_name: Optional[str] = None):
+                        init_proc_name: str | None = None):
     """Enter a breakpoint in the background server.
     pytorch distributed sync may called in breakpoint (init and record),
     so user must ensure all breakpoint call is synchronized,
@@ -498,10 +498,10 @@ def breakpoint_dist_pth(name: Optional[str] = None,
                       pytorch_dist_extra=True)
 
 
-def vscode_breakpoint(name: Optional[str] = None,
-                      timeout: Optional[float] = None,
+def vscode_breakpoint(name: str | None = None,
+                      timeout: float | None = None,
                       init_port: int = -1,
-                      init_proc_name: Optional[str] = None):
+                      init_proc_name: str | None = None):
     """Enter a breakpoint in the background server.
     only triggered if a vscode breakpoint is set on the same line.
     you can use specific UI or command tool or just remove breakpoint
@@ -516,10 +516,10 @@ def vscode_breakpoint(name: Optional[str] = None,
                       _frame_cnt=2)
 
 
-def vscode_breakpoint_dist_pth(name: Optional[str] = None,
-                               timeout: Optional[float] = None,
+def vscode_breakpoint_dist_pth(name: str | None = None,
+                               timeout: float | None = None,
                                init_port: int = -1,
-                               init_proc_name: Optional[str] = None):
+                               init_proc_name: str | None = None):
     """Enter a vscode breakpoint in the background server.
     pytorch distributed sync may called in breakpoint (init and record),
     so user must ensure all breakpoint call is synchronized,
@@ -553,8 +553,8 @@ class Debugger:
         self._port = port
 
     def breakpoint(self,
-                   name: Optional[str] = None,
-                   timeout: Optional[float] = None):
+                   name: str | None = None,
+                   timeout: float | None = None):
         breakpoint(name, timeout, self._port, self._proc_name)
 
 
@@ -609,7 +609,7 @@ def record_duration(name: str,
                     *,
                     _frame_cnt: int = 1,
                     thread_id: int = 0,
-                    cat: Optional[str] = None):
+                    cat: str | None = None):
     if RECORDING:
         frame = inspect.currentframe()
         if frame is None:
@@ -635,18 +635,18 @@ def record_duration(name: str,
 
 @contextlib.contextmanager
 def exception_breakpoint():
-    """Enter a breakpoint when exception is captured by this context manager. 
+    """Enter a breakpoint when exception is captured by this context manager.
     do nothing otherwise.
     """
     try:
         yield
     except KeyboardInterrupt:
-        raise 
+        raise
     except Exception as e:
         _, _, exc_traceback = sys.exc_info()
         if exc_traceback is None:
             raise e
-        frame: Optional[FrameType] = None
+        frame: FrameType | None = None
         # walk to the innermost frame
         for frame, _ in traceback.walk_tb(exc_traceback):
             pass

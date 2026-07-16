@@ -72,9 +72,9 @@ class PendingReply:
                  rpc_id: int,
                  service_id: int,
                  is_event: bool,
-                 header: Optional[wsdef_pb2.Header] = None) -> None:
+                 header: wsdef_pb2.Header | None = None) -> None:
         self.num_chunk = -1
-        self.chunks: List[Optional[Any]] = []
+        self.chunks: list[Any | None] = []
         self.avail_cnt = 0
         self.rpc_id = rpc_id
         self.service_id = service_id
@@ -103,11 +103,11 @@ class WebsocketClient:
 
     def __init__(self, ws: aiohttp.ClientWebSocketResponse) -> None:
         self._ws = ws
-        self._name_to_serv_id: Dict[str, int] = {}
-        self._rpc_id_to_pending: Dict[int, PendingReply] = {}
-        self._event_id_to_pending: Dict[int, PendingReply] = {}
+        self._name_to_serv_id: dict[str, int] = {}
+        self._rpc_id_to_pending: dict[int, PendingReply] = {}
+        self._event_id_to_pending: dict[int, PendingReply] = {}
 
-        self._event_id_to_handler: Dict[int, Any] = {}
+        self._event_id_to_handler: dict[int, Any] = {}
 
         self._msg_max_size = 1 << 20
         self._loop_task = asyncio.create_task(self._loop())
@@ -257,7 +257,7 @@ class WebsocketClient:
     async def remote_json_call(self,
                                key: str,
                                *args,
-                               timeout: Optional[int] = None,
+                               timeout: int | None = None,
                                **kwargs):
         await self._loop_inited.wait()
         serv_id = self._name_to_serv_id[key]

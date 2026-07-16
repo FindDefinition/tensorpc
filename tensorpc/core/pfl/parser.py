@@ -24,7 +24,7 @@ from tensorpc.core.pfl.constants import (PFL_COMPILE_META_ATTR,
                                          PFL_STDLIB_FUNC_META_ATTR)
 from tensorpc.core.tree_id import UniqueTreeId
 
-from .core import (BACKEND_CONFIG_REGISTRY, BASE_ANNO_TYPE_TO_PFLSTATIC_TYPE, 
+from .core import (BACKEND_CONFIG_REGISTRY, BASE_ANNO_TYPE_TO_PFLSTATIC_TYPE,
                    PFLCompileConstant, PFLCompileConstantType,
                    PFLCompileFuncMeta, PFLCompileReq, PFLErrorFormatContext,
                    PFLExprFuncArgInfo, PFLExprFuncInfo, PFLExprInfo,
@@ -98,7 +98,7 @@ _ALLOWED_SPEC_AST_TYPES = set([PFLASTType.ARRAY, PFLASTType.TUPLE])
 class PFLLibrary:
 
     def __init__(self, modules: dict[str, PFLModule], check_empty: bool = True):
-        all_compiled_units: dict[str, Union[PFLFunc, PFLClass]] = {}
+        all_compiled_units: dict[str, PFLFunc | PFLClass] = {}
         all_func_uid_to_specs: dict[str, list[PFLFunc]] = {}
         all_func_uid_to_cls_specs: dict[str, list[PFLClass]] = {}
 
@@ -123,7 +123,7 @@ class PFLLibrary:
                 all_compiled_units[k1] = v1
         if check_empty:
             assert modules and all_compiled_units
-        self._stmt_finder: Optional[dict[str, PFLTreeNodeFinder]] = None
+        self._stmt_finder: dict[str, PFLTreeNodeFinder] | None = None
         self._modules = modules
         self._path_to_modules = {m.compile_info.path: m for m in modules.values()}
         assert len(self._path_to_modules) == len(modules), "module path duplicate, shouldn't happen"
@@ -133,16 +133,16 @@ class PFLLibrary:
         self._backend = backend
         self._inline_env_cache: dict[str, PFLInlineRunEnv] = {}
 
-    @staticmethod 
+    @staticmethod
     def split_pfl_func_uid(uid: str):
         parts = UniqueTreeId(uid).parts
         return parts
 
-    @staticmethod 
+    @staticmethod
     def extract_fn_uid_nospec(uid: str):
         return PFLLibrary.split_pfl_func_uid(uid)[0]
 
-    @staticmethod 
+    @staticmethod
     def extract_fn_name(uid: str):
         parts = PFLLibrary.split_pfl_func_uid(uid)
         qname = parts[0]
@@ -162,8 +162,7 @@ class PFLLibrary:
             res[k] = pfl_ast_to_dict(v)
         return res
 
-    def get_compiled_unit_specs(self, key: Union[str,
-                                                 Callable]) -> list[PFLFunc]:
+    def get_compiled_unit_specs(self, key: str | Callable) -> list[PFLFunc]:
         if not isinstance(key, str):
             key = get_module_id_of_type(key)
         if key not in self._func_uid_to_compiled_units:
@@ -173,7 +172,7 @@ class PFLLibrary:
         return self._func_uid_to_compiled_units[key]
 
     def get_compiled_unit_inline_env(
-            self, key: Union[str, Callable], kwargs: Optional[dict[str, Any]] = None) -> PFLInlineRunEnv:
+            self, key: str | Callable, kwargs: dict[str, Any] | None = None) -> PFLInlineRunEnv:
         if not isinstance(key, str):
             key = get_module_id_of_type(key)
         if kwargs is None and key in self._inline_env_cache:
@@ -218,7 +217,7 @@ class PFLLibrary:
         return self._modules
 
     @property
-    def all_compiled(self) -> dict[str, Union[PFLFunc, PFLClass]]:
+    def all_compiled(self) -> dict[str, PFLFunc | PFLClass]:
         return self._compiled_units
 
     @property
@@ -262,8 +261,8 @@ _SUPPORTED_PYTHON_BUILTINS = {
 }
 
 def default_pfl_var_proc(val: Any):
-    is_static = False 
-    is_classm = False 
+    is_static = False
+    is_classm = False
     is_property = False
 
     if isinstance(val, (classmethod, staticmethod)):
@@ -271,7 +270,7 @@ def default_pfl_var_proc(val: Any):
         is_static = isinstance(val, staticmethod)
         is_classm = isinstance(val, classmethod)
     elif isinstance(val, property):
-        assert val.fget is not None 
+        assert val.fget is not None
         res_fn =  val.fget
         is_property = True
     else:
@@ -280,7 +279,7 @@ def default_pfl_var_proc(val: Any):
     if inspect.isfunction(res_fn):
         res_fn = inspect.unwrap(res_fn)
         fn_meta = get_compilable_meta(res_fn)
-        return PFLProcessedVarMeta(value=res_fn, 
+        return PFLProcessedVarMeta(value=res_fn,
             is_static=is_static,
             is_classmethod=is_classm,
             is_property=is_property,
@@ -289,7 +288,7 @@ def default_pfl_var_proc(val: Any):
 
 class MapAstNodeToConstant(ast.NodeVisitor):
     """map every ast name/attribute to a stdlib item.
-    we don't map function args (annotations) because they will be 
+    we don't map function args (annotations) because they will be
     parsed after anno evaluation.
     """
 
@@ -325,7 +324,7 @@ class MapAstNodeToConstant(ast.NodeVisitor):
 
     def visit_arg(self, node: ast.arg):
         # avoid visit arg annotation
-        pass 
+        pass
 
     def visit_AnnAssign(self, node: ast.AnnAssign):
         # visit annassign without annotation
@@ -352,7 +351,7 @@ class MapAstNodeToConstant(ast.NodeVisitor):
                 break
         return parts, parts_node, name_found, is_external_name
 
-    def _visit_Attribute_or_name(self, node: Union[ast.Attribute, ast.Name]):
+    def _visit_Attribute_or_name(self, node: ast.Attribute | ast.Name):
         # TODO block nesetd function def support
         parts, parts_node, name_found, is_external_name = self._extract_attr_chain(
             node)
@@ -399,9 +398,9 @@ class MapAstNodeToConstant(ast.NodeVisitor):
             cur_obj = cur_obj.__func__
         # if self.var_preproc is not None:
         # used to handle custom wrappers. e.g. triton.jit or triton.aggregate
-        # for triton.aggregate, we can convert it to standard dataclass 
+        # for triton.aggregate, we can convert it to standard dataclass
         prep_res = self.var_preproc(cur_obj)
-        cur_obj = prep_res.value 
+        cur_obj = prep_res.value
         if cur_obj is partial:
             return None
 
@@ -472,7 +471,7 @@ class _CompileFuncCache:
     module_path: str
 
     module_code_lines: list[str]
-    code: str 
+    code: str
     first_lineno: int
     func_lines: list[str]
 
@@ -481,14 +480,11 @@ class PFLParser:
 
     def __init__(self,
                  backend: str = "js",
-                 parse_cfg: Optional[PFLParseConfig] = None,
-                 func_code_getter: Optional[Callable[[Any],
-                                                     tuple[list[str],
-                                                           int]]] = None,
-                 module_code_path_getter: Optional[Callable[[Any], tuple[str, str]]] = None,
-                 var_preproc: Optional[Callable[[Any], Any]] = None,
-                anno_transform: Optional[Callable[[PFLExprInfo, Any, Union[Undefined, Any]],
-                                PFLExprInfo]] = None):
+                 parse_cfg: PFLParseConfig | None = None,
+                 func_code_getter: Callable[[Any], tuple[list[str], int]] | None = None,
+                 module_code_path_getter: Callable[[Any], tuple[str, str]] | None = None,
+                 var_preproc: Callable[[Any], Any] | None = None,
+                anno_transform: Callable[[PFLExprInfo, Any, Undefined | Any], PFLExprInfo] | None = None):
         self._backend = backend
         if parse_cfg is None:
             assert backend in BACKEND_CONFIG_REGISTRY, "you must register backend config first if parse_cfg isn't provided."
@@ -508,7 +504,7 @@ class PFLParser:
         # also user can determine constexpr data based on annotation.
         self._anno_transform = anno_transform
 
-        self._all_compiled: dict[str, Union[PFLFunc, PFLClass]] = {}
+        self._all_compiled: dict[str, PFLFunc | PFLClass] = {}
         self._current_compiling: set[str] = set()
 
         self.func_node_to_meta: dict[ast.AST, PFLCompileFuncMeta] = {}
@@ -557,8 +553,7 @@ class PFLParser:
 
                             self_type = PFLExprInfo.from_annotype(
                                 self_annotype)
-                        meta: Optional[
-                            PFLCompileFuncMeta] = item.var_meta.compilable_meta
+                        meta: PFLCompileFuncMeta | None = item.var_meta.compilable_meta
                         new_st = parse_cache.cached_parse_func(item.value,
                                             is_bound_method=item.bound_self
                                             is not None,
@@ -676,7 +671,7 @@ class PFLParser:
                 res.check_and_infer_type()
             elif isinstance(expr, ast.Subscript):
                 value = self._parse_expr_to_pfl(expr.value, scope)
-                slice: Union[Sequence[PFLExpr], PFLExpr]
+                slice: Sequence[PFLExpr] | PFLExpr
                 if isinstance(expr.slice, ast.Tuple):
                     assert get_parse_context_checked(
                     ).cfg.allow_nd_slice, "nd slice is disabled in config"
@@ -734,7 +729,7 @@ class PFLParser:
                 format_spec = undefined
                 if expr.format_spec is not None:
                     assert isinstance(expr.format_spec, ast.JoinedStr)
-                    format_spec_must_be_constant = len(expr.format_spec.values) == 1 and isinstance(expr.format_spec.values[0], ast.Constant) 
+                    format_spec_must_be_constant = len(expr.format_spec.values) == 1 and isinstance(expr.format_spec.values[0], ast.Constant)
                     assert format_spec_must_be_constant, "only constant format spec is supported for now"
                     format_spec = self._parse_expr_to_pfl(expr.format_spec, scope)
                     assert isinstance(format_spec, PFLJoinedStr)
@@ -920,23 +915,23 @@ class PFLParser:
             raise PFLAstParseError(f"Unknown error {e}", expr) from e
         return res
 
-    def _get_plain_attribute_chain_qualname(self, expr: PFLExpr) -> Optional[str]:
+    def _get_plain_attribute_chain_qualname(self, expr: PFLExpr) -> str | None:
         if isinstance(expr, PFLAttribute):
             value_str = self._get_plain_attribute_chain_qualname(expr.value)
             return f"{value_str}.{expr.attr}"
         elif isinstance(expr, PFLName):
             return expr.id
         else:
-            return None 
+            return None
 
-    def _if_test_optional_removal(self, expr: PFLExpr) -> dict[str, Union[PFLAttribute, PFLName]]:
+    def _if_test_optional_removal(self, expr: PFLExpr) -> dict[str, PFLAttribute | PFLName]:
         # TODO better match
-        res: dict[str, Union[PFLAttribute, PFLName]] = {}
+        res: dict[str, PFLAttribute | PFLName] = {}
         # TODO add dataclass field support
         if isinstance(expr, PFLBoolOp):
             if expr.op == BoolOpType.AND:
                 for value in expr.values:
-                    res.update(self._if_test_optional_removal(value)) 
+                    res.update(self._if_test_optional_removal(value))
         elif isinstance(expr, PFLCompare):
             if expr.op == CompareType.IS_NOT:
                 if isinstance(expr.right, PFLConstant) and expr.right.value is None:
@@ -946,7 +941,7 @@ class PFLParser:
                     const_node = expr.left
                     tgt_node = expr.right
                 else:
-                    const_node = None 
+                    const_node = None
                     tgt_node = None
                 if const_node is not None and tgt_node is not None:
                     nested_name = self._get_plain_attribute_chain_qualname(tgt_node)
@@ -954,7 +949,7 @@ class PFLParser:
                         attr_expr = tgt_node
                         assert isinstance(attr_expr, (PFLAttribute, PFLName))
                         res[nested_name] = attr_expr
-        return res 
+        return res
 
     def _parse_block_to_pfl_ast(
             self, body: list[ast.stmt],
@@ -983,7 +978,7 @@ class PFLParser:
                     else:
                         value = None
                     if value is not None and req is not None and req.dcls_infer_field_type:
-                        attr_target: Optional[ast.Attribute] = None
+                        attr_target: ast.Attribute | None = None
                         if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Attribute):
                             attr_target = stmt.target
 
@@ -998,9 +993,9 @@ class PFLParser:
                                 dcls_info = val_in_scope.get_dcls_info_checked()
                                 dcls_info.delayed_init_set_field_type(attr_target.attr, value.st)
 
-                    anno_st: Optional[PFLExprInfo] = None
+                    anno_st: PFLExprInfo | None = None
                     if isinstance(stmt, ast.AnnAssign):
-                        assert value is not None 
+                        assert value is not None
                         anno_in_ast = evaluate_annotation_expr(stmt.annotation)
                         assert anno_in_ast is not None, "annotation must be evaluated to a valid type"
                         if self._anno_transform is not None:
@@ -1141,8 +1136,7 @@ class PFLParser:
                     return_info.all_return_stmts.extend(
                         orelse_rinfo.all_return_stmts)
                     common_vars = undefined
-                    common_vars_st: Union[dict[str, PFLExprInfo],
-                                          Undefined] = undefined
+                    common_vars_st: dict[str, PFLExprInfo] | Undefined = undefined
                     if get_parse_context_checked().cfg.allow_new_var_after_if:
                         # compare and merge scopes
                         # 1. get new variables in each scope
@@ -1318,13 +1312,11 @@ class PFLParser:
             self,
             stmt: ast.FunctionDef,
             scope: dict[str, PFLExprInfo],
-            external_annos: Optional[tuple[dict[str, Any], Any]] = None,
-            arg_infos_from_call: Optional[tuple[list[PFLExprInfo],
-                                                dict[str,
-                                                     PFLExprInfo]]] = None,
-            self_type: Optional[PFLExprInfo] = None,
+            external_annos: tuple[dict[str, Any], Any] | None = None,
+            arg_infos_from_call: tuple[list[PFLExprInfo], dict[str, PFLExprInfo]] | None = None,
+            self_type: PFLExprInfo | None = None,
             is_method: bool = False,
-            constexpr_args: Optional[dict[str, Any]] = None) -> PFLFunc:
+            constexpr_args: dict[str, Any] | None = None) -> PFLFunc:
         # external_annos only exists for main functions, depended functions won't use this.
         source_loc = (stmt.lineno, stmt.col_offset, stmt.end_lineno,
                       stmt.end_col_offset)
@@ -1334,12 +1326,12 @@ class PFLParser:
         assert not stmt.args.kwarg, "kwarg is not supported in PFL"
         args: list[PFLArg] = []
         private_scope = scope.copy()
-        external_arg_annos: Optional[dict[str, Any]] = None
-        external_ret_anno: Optional[Any] = None
+        external_arg_annos: dict[str, Any] | None = None
+        external_ret_anno: Any | None = None
         if external_annos is not None:
             external_arg_annos, external_ret_anno = external_annos
         num_arg_no_default = len(stmt.args.args) - len(stmt.args.defaults)
-        arg_dict_from_call: Optional[dict[str, PFLExprInfo]] = None
+        arg_dict_from_call: dict[str, PFLExprInfo] | None = None
         parse_ctx = get_parse_context_checked()
         compile_req = parse_ctx.get_compile_req_checked()
         if arg_infos_from_call is not None:
@@ -1399,7 +1391,7 @@ class PFLParser:
                                 anno_st = self._anno_transform(
                                     anno_st_from_call, anno_in_ast, default)
                             else:
-                                # if _anno_transform is None, we 
+                                # if _anno_transform is None, we
                                 # prefer annotation defined in function def
                                 # than anno from args.
                                 anno_in_ast_st = PFLExprInfo.from_annotype(
@@ -1443,7 +1435,7 @@ class PFLParser:
         #         f"default value of arg {pfl_arg.arg} must be constant, but got {default_pfl}"
         #     pfl_arg.default = default_pfl
         funbody, rinfo = self._parse_block_to_pfl_ast(stmt.body, private_scope)
-        
+
         if not rinfo.complete:
             ret_none_value = PFLConstant(PFLASTType.CONSTANT,
                                          (-1, -1, None, None),
@@ -1540,7 +1532,7 @@ class PFLParser:
         parse_cfg = self._parse_cfg
         backend = self._backend
         if partial_type_infer:
-            parse_cfg = dataclasses.replace(parse_cfg, 
+            parse_cfg = dataclasses.replace(parse_cfg,
                 allow_partial_type_infer=True)
         parse_ctx = PFLParseContext(
             func_code_lines,
@@ -1582,7 +1574,7 @@ class PFLParser:
             module_path = cache.module_path
             func_node = cache.tree
             func_code_lines = cache.func_lines
-            code = cache.code 
+            code = cache.code
             first_lineno = cache.first_lineno
             module_code_lines = cache.module_code_lines
         else:
@@ -1595,7 +1587,7 @@ class PFLParser:
             common_indent = determine_code_common_indent(code)
             code_no_common_indent = remove_common_indent_from_code(code)
             tree = ast.parse(code_no_common_indent)
-            func_node: Optional[ast.FunctionDef] = None
+            func_node: ast.FunctionDef | None = None
             for node in tree.body:
                 if isinstance(node,
                             ast.FunctionDef) and node.name == func.__name__:
@@ -1740,7 +1732,7 @@ class PFLParser:
                 fn_req.dcls_infer_field_type = True
                 compiled_func = self.parse_func_compile_req_to_pfl_ast(
                     fn_req, allow_inline_expand=allow_inline_expand)
-                # parse 
+                # parse
                 dcls_info = dcls_type.get_dcls_info_checked()
                 for field in dcls_info.args:
                     assert field.is_type_parsed, f"you must set all fields in init fn when your dcls is template, got {field.name} missing."
@@ -1765,7 +1757,7 @@ class PFLParser:
                     self_type=dcls_obj_type,
                     is_prop=False,
                     local_ids=req.info._locals_ids)
-                # parse 
+                # parse
                 cls_node.init_uid = creq.get_func_compile_uid()
                 # use func_info to store init function info
                 dcls_type.func_info = new_finfo
@@ -1777,7 +1769,7 @@ class PFLParser:
                 matched = dcls_info.match_args_to_sig(req.args_from_call)
                 for field_info, arg_st in matched.args:
                     if not is_undefined(arg_st):
-                        field_info.type = arg_st 
+                        field_info.type = arg_st
                         field_info.is_type_parsed = True
                     else:
                         assert not is_undefined(field_info.default_type), \
@@ -1797,7 +1789,7 @@ class PFLParser:
                 fn_req = ctx.get_compile_req(fn, None, req.meta, is_method_def=True, self_type=dcls_obj_type,
                     args_from_call=req.args_from_call,
                     local_ids=req.info._locals_ids)
-                # parse 
+                # parse
                 compiled_func = self.parse_func_compile_req_to_pfl_ast(
                     fn_req, allow_inline_expand=allow_inline_expand)
                 cls_node.post_init_uid = compiled_func.uid
@@ -1829,12 +1821,12 @@ class PFLParser:
             self._all_compiled[compilable_uid] = cls_node
         else:
             cls_node = cast(PFLClass, self._all_compiled[compilable_uid])
-        return cls_node 
+        return cls_node
 
     def parse_compile_req_to_pfl_ast(
             self,
             req: PFLCompileReq,
-            allow_inline_expand: bool = False) -> Union[PFLClass, PFLFunc]:
+            allow_inline_expand: bool = False) -> PFLClass | PFLFunc:
         if req.is_dcls:
             return self.parse_dcls_compile_req_to_pfl_ast(req,
                                                            allow_inline_expand)
@@ -1845,11 +1837,9 @@ class PFLParser:
     def _get_compile_req(
             self,
             func: Callable,
-            external_anno: Optional[tuple[dict[str, Any], Any]] = None,
-            arg_infos_from_call: Optional[tuple[list[PFLExprInfo],
-                                                dict[str,
-                                                     PFLExprInfo]]] = None,
-            constexpr_args: Optional[dict[str, Any]] = None) -> PFLCompileReq:
+            external_anno: tuple[dict[str, Any], Any] | None = None,
+            arg_infos_from_call: tuple[list[PFLExprInfo], dict[str, PFLExprInfo]] | None = None,
+            constexpr_args: dict[str, Any] | None = None) -> PFLCompileReq:
         is_bound_method = False
         bound_self = None
         if inspect.ismethod(func):
@@ -1900,9 +1890,9 @@ class PFLParser:
     def parse_func_to_pfl_ast(
             self,
             func: Callable,
-            scope: Optional[dict[str, PFLExprInfo]] = None,
-            external_anno: Optional[tuple[dict[str, Any], Any]] = None,
-            constexpr_args: Optional[dict[str, Any]] = None) -> PFLFunc:
+            scope: dict[str, PFLExprInfo] | None = None,
+            external_anno: tuple[dict[str, Any], Any] | None = None,
+            constexpr_args: dict[str, Any] | None = None) -> PFLFunc:
         req = self._get_compile_req(func,
                                     external_anno,
                                     constexpr_args=constexpr_args)
@@ -1924,7 +1914,7 @@ class PFLParser:
     def parse_funcs_to_pfl_ast(
             self,
             funcs: list[Callable],
-            external_annos: Optional[list[tuple[dict[str, Any], Any]]] = None):
+            external_annos: list[tuple[dict[str, Any], Any]] | None = None):
 
         outer_ctx = get_parse_context()
         assert outer_ctx is None, "must be root"
@@ -1947,7 +1937,7 @@ class PFLParser:
         return self._all_compiled_to_pfl_library(self._all_compiled)
 
     def _all_compiled_to_pfl_library(
-            self, all_compiled: dict[str, Union[PFLFunc, PFLClass]]) -> PFLLibrary:
+            self, all_compiled: dict[str, PFLFunc | PFLClass]) -> PFLLibrary:
         """Convert all compiled functions to a PFL library."""
 
         all_modules: dict[str, PFLModule] = {}
@@ -1966,18 +1956,16 @@ class PFLParser:
 
 def parse_func_to_pfl_ast(
         func: Callable,
-        scope: Optional[dict[str, PFLExprInfo]] = None,
+        scope: dict[str, PFLExprInfo] | None = None,
         backend: str = "js",
-        parse_cfg: Optional[PFLParseConfig] = None,
-        func_code_getter: Optional[Callable[[Any], tuple[list[str],
-                                                         int]]] = None,
-        module_code_path_getter: Optional[Callable[[Any], tuple[str, str]]] = None,
-        var_preproc: Optional[Callable[[Any], PFLProcessedVarMeta]] = None,
-        anno_transform: Optional[Callable[[PFLExprInfo, Any, Union[Undefined, Any]],
-                                          PFLExprInfo]] = None,
-        all_compiled: Optional[dict[str, Union[PFLFunc, PFLClass]]] = None,
-        external_anno: Optional[tuple[dict[str, Any], Any]] = None,
-        constexpr_args: Optional[dict[str, Any]] = None) -> PFLFunc:
+        parse_cfg: PFLParseConfig | None = None,
+        func_code_getter: Callable[[Any], tuple[list[str], int]] | None = None,
+        module_code_path_getter: Callable[[Any], tuple[str, str]] | None = None,
+        var_preproc: Callable[[Any], PFLProcessedVarMeta] | None = None,
+        anno_transform: Callable[[PFLExprInfo, Any, Undefined | Any], PFLExprInfo] | None = None,
+        all_compiled: dict[str, PFLFunc | PFLClass] | None = None,
+        external_anno: tuple[dict[str, Any], Any] | None = None,
+        constexpr_args: dict[str, Any] | None = None) -> PFLFunc:
     parser = PFLParser(backend, parse_cfg, func_code_getter,
                        module_code_path_getter, var_preproc,
                        anno_transform)
@@ -1989,19 +1977,17 @@ def parse_func_to_pfl_ast(
 
 def parse_func_to_pfl_library(
         func: Callable,
-        scope: Optional[dict[str, PFLExprInfo]] = None,
+        scope: dict[str, PFLExprInfo] | None = None,
         backend: str = "js",
-        parse_cfg: Optional[PFLParseConfig] = None,
-        func_code_getter: Optional[Callable[[Any], tuple[list[str],
-                                                         int]]] = None,
-        module_code_path_getter: Optional[Callable[[Any], tuple[str, str]]] = None,
-        var_preproc: Optional[Callable[[Any], PFLProcessedVarMeta]] = None,
-        anno_transform: Optional[Callable[[PFLExprInfo, Any, Union[Undefined, Any]],
-                                          PFLExprInfo]] = None,
-        external_anno: Optional[tuple[dict[str, Any], Any]] = None,
-        constexpr_args: Optional[dict[str, Any]] = None) -> PFLLibrary:
+        parse_cfg: PFLParseConfig | None = None,
+        func_code_getter: Callable[[Any], tuple[list[str], int]] | None = None,
+        module_code_path_getter: Callable[[Any], tuple[str, str]] | None = None,
+        var_preproc: Callable[[Any], PFLProcessedVarMeta] | None = None,
+        anno_transform: Callable[[PFLExprInfo, Any, Undefined | Any], PFLExprInfo] | None = None,
+        external_anno: tuple[dict[str, Any], Any] | None = None,
+        constexpr_args: dict[str, Any] | None = None) -> PFLLibrary:
     """Parse func and its dependencies to a PFL library.
-    this function will parse whole file instead of func code only to ast. 
+    this function will parse whole file instead of func code only to ast.
     if your func is dynamic generated, you need to use `tempfile_in_linecache` to add your dynamic code to linecache.
     """
     parser = PFLParser(backend, parse_cfg, func_code_getter,
@@ -2011,12 +1997,12 @@ def parse_func_to_pfl_library(
     return parser._all_compiled_to_pfl_library(parser._all_compiled)
 
 def parse_expr_string_to_pfl_ast(
-    expr_str: str, 
+    expr_str: str,
     constants: dict[str, Any],
     init_scope_types: dict[str, Any],
     partial_type_infer: bool = False,
     backend: str = "js",
-    parse_cfg: Optional[PFLParseConfig] = None
+    parse_cfg: PFLParseConfig | None = None
 ) -> PFLExpr:
     """Parse a expression string to PFL AST.
     """
@@ -2026,7 +2012,7 @@ def parse_expr_string_to_pfl_ast(
     )
 
 class _AstAsDict:
-    def __init__(self, exclude_fields: Optional[set[str]] = None, ignore_dcls_info: bool = False, ignore_func_info: bool = False):
+    def __init__(self, exclude_fields: set[str] | None = None, ignore_dcls_info: bool = False, ignore_func_info: bool = False):
         if exclude_fields is None:
             exclude_fields = set()
         exclude_fields.update([
@@ -2063,7 +2049,7 @@ class _AstAsDict:
                     res.pop("dcls_info")
                 if "func_info" in res and self._ignore_func_info:
                     res.pop("func_info")
-                return res 
+                return res
             return obj
 
 

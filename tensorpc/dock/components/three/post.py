@@ -9,18 +9,18 @@ from .base import BlendFunction, NumberType, ThreeBasicProps, ToneMapppingMode, 
 
 @dataclasses.dataclass
 class EffectComposerProps(ContainerBaseProps):
-    enabled: Union[bool, Undefined] = undefined
-    depthBuffer: Union[bool, Undefined] = undefined
-    disableNormalPass: Union[bool, Undefined] = undefined
-    stencilBuffer: Union[bool, Undefined] = undefined
-    autoClear: Union[bool, Undefined] = undefined
-    multisampling: Union[int, Undefined] = undefined
-    resolutionScale: Union[NumberType, Undefined] = undefined
-    renderPriority: Union[int, Undefined] = undefined
+    enabled: bool | Undefined = undefined
+    depthBuffer: bool | Undefined = undefined
+    disableNormalPass: bool | Undefined = undefined
+    stencilBuffer: bool | Undefined = undefined
+    autoClear: bool | Undefined = undefined
+    multisampling: int | Undefined = undefined
+    resolutionScale: NumberType | Undefined = undefined
+    renderPriority: int | Undefined = undefined
 
 
 class EffectComposer(ThreeContainerBase[EffectComposerProps, ThreeEffectBase]):
-    """when you use postprocessing, you need to set flat=False in canvas (disable default tonemapping) and 
+    """when you use postprocessing, you need to set flat=False in canvas (disable default tonemapping) and
     use ToneMapping effect in postprocessing.
     high-precision frame buffer is enabled by default.
     """
@@ -49,16 +49,16 @@ class EffectComposer(ThreeContainerBase[EffectComposerProps, ThreeEffectBase]):
 
 @dataclasses.dataclass
 class ToneMappingProps(ThreeBasicProps):
-    blendFunction: Union[BlendFunction, Undefined] = undefined
-    mode: Union[ToneMapppingMode, Undefined] = undefined
-    adaptive: Union[bool, Undefined] = undefined
-    resolution: Union[NumberType, Undefined] = undefined
-    maxLuminance: Union[NumberType, Undefined] = undefined
-    whitePoint: Union[NumberType, Undefined] = undefined
-    middleGrey: Union[NumberType, Undefined] = undefined
-    minLuminance: Union[NumberType, Undefined] = undefined
-    averageLuminance: Union[NumberType, Undefined] = undefined
-    adaptationRate: Union[NumberType, Undefined] = undefined
+    blendFunction: BlendFunction | Undefined = undefined
+    mode: ToneMapppingMode | Undefined = undefined
+    adaptive: bool | Undefined = undefined
+    resolution: NumberType | Undefined = undefined
+    maxLuminance: NumberType | Undefined = undefined
+    whitePoint: NumberType | Undefined = undefined
+    middleGrey: NumberType | Undefined = undefined
+    minLuminance: NumberType | Undefined = undefined
+    averageLuminance: NumberType | Undefined = undefined
+    adaptationRate: NumberType | Undefined = undefined
 
 
 class ToneMapping(ThreeEffectBase[ToneMappingProps]):
@@ -79,17 +79,17 @@ class ToneMapping(ThreeEffectBase[ToneMappingProps]):
 
 @dataclasses.dataclass
 class OutlineProps(ThreeBasicProps):
-    selectionLayer: Union[int, Undefined] = undefined
-    edgeStrength: Union[NumberType, Undefined] = undefined
-    pulseSpeed: Union[NumberType, Undefined] = undefined
-    visibleEdgeColor: Union[NumberType, Undefined] = undefined
-    hiddenEdgeColor: Union[NumberType, Undefined] = undefined
-    width: Union[NumberType, Undefined] = undefined
-    height: Union[NumberType, Undefined] = undefined
-    kernelSize: Union[NumberType, Undefined] = undefined
-    blur: Union[bool, Undefined] = undefined
-    xRay: Union[bool, Undefined] = undefined
-    blendFunction: Union[BlendFunction, Undefined] = undefined
+    selectionLayer: int | Undefined = undefined
+    edgeStrength: NumberType | Undefined = undefined
+    pulseSpeed: NumberType | Undefined = undefined
+    visibleEdgeColor: NumberType | Undefined = undefined
+    hiddenEdgeColor: NumberType | Undefined = undefined
+    width: NumberType | Undefined = undefined
+    height: NumberType | Undefined = undefined
+    kernelSize: NumberType | Undefined = undefined
+    blur: bool | Undefined = undefined
+    xRay: bool | Undefined = undefined
+    blendFunction: BlendFunction | Undefined = undefined
 
 
 class Outline(ThreeEffectBase[OutlineProps]):
@@ -110,14 +110,14 @@ class Outline(ThreeEffectBase[OutlineProps]):
 
 @dataclasses.dataclass
 class BloomProps(ThreeBasicProps):
-    luminanceThreshold: Union[NumberType, Undefined] = undefined
-    luminanceSmoothing: Union[NumberType, Undefined] = undefined
-    blendFunction: Union[BlendFunction, Undefined] = undefined
-    intensity: Union[NumberType, Undefined] = undefined
-    resolutionX: Union[NumberType, Undefined] = undefined
-    resolutionY: Union[NumberType, Undefined] = undefined
-    kernelSize: Union[NumberType, Undefined] = undefined
-    mipMap: Union[bool, Undefined] = undefined
+    luminanceThreshold: NumberType | Undefined = undefined
+    luminanceSmoothing: NumberType | Undefined = undefined
+    blendFunction: BlendFunction | Undefined = undefined
+    intensity: NumberType | Undefined = undefined
+    resolutionX: NumberType | Undefined = undefined
+    resolutionY: NumberType | Undefined = undefined
+    kernelSize: NumberType | Undefined = undefined
+    mipMap: bool | Undefined = undefined
 
 
 class Bloom(ThreeEffectBase[BloomProps]):
@@ -138,12 +138,12 @@ class Bloom(ThreeEffectBase[BloomProps]):
 
 @dataclasses.dataclass
 class DepthOfFieldProps(ThreeBasicProps):
-    focusDistance: Union[NumberType, Undefined] = undefined
-    focalLength: Union[NumberType, Undefined] = undefined
-    bokehScale: Union[NumberType, Undefined] = undefined
-    height: Union[NumberType, Undefined] = undefined
-    width: Union[NumberType, Undefined] = undefined
-    blendFunction: Union[BlendFunction, Undefined] = undefined
+    focusDistance: NumberType | Undefined = undefined
+    focalLength: NumberType | Undefined = undefined
+    bokehScale: NumberType | Undefined = undefined
+    height: NumberType | Undefined = undefined
+    width: NumberType | Undefined = undefined
+    blendFunction: BlendFunction | Undefined = undefined
 
 
 class DepthOfField(ThreeEffectBase[DepthOfFieldProps]):

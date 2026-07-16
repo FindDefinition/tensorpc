@@ -12,7 +12,7 @@ from sys import stderr
 import sys
 import time
 import traceback
-from typing import Any, Callable, Optional, TypeVar, Union
+from typing import Any, Callable, TypeVar
 from typing_extensions import ParamSpec
 import setproctitle
 import os
@@ -87,11 +87,11 @@ class ExtendSSHEventType(enum.Enum):
 class TaskWrapper:
 
     def __init__(self,
-                 config: Optional[Union[dict, TaskWrapperArgs]] = None,
-                 msg_callback: Optional[Callable[[Event], Any]] = None,
+                 config: dict | TaskWrapperArgs | None = None,
+                 msg_callback: Callable[[Event], Any] | None = None,
                  default_url: str = "localhost:22",
-                 exit_callback: Optional[Callable[[], Any]] = None,
-                 key: Optional[str] = None) -> None:
+                 exit_callback: Callable[[], Any] | None = None,
+                 key: str | None = None) -> None:
         self.enabled = False
         self._cur_inp_queue = None
         self._is_standalone = key is None
@@ -108,24 +108,23 @@ class TaskWrapper:
             self.config = TaskWrapperArgs.empty()
         self.client = SSHClient(default_url, self.config.username,
                                 self.config.password)
-        self._ssh_task: Optional[asyncio.Task] = None
+        self._ssh_task: asyncio.Task | None = None
         self._cur_inp_queue = asyncio.Queue()
         self._shutdown_ev = asyncio.Event()
         self.init_terminal_size: tuple[int, int] = (80, 40)
         self._ssh_inited = False
         self._ssh_current_cmd = ""
         self._all_events: list[Event] = []
-        self._msg_func_task: Optional[asyncio.Task] = None
-        self._error_msg_task: Optional[asyncio.Task] = None
-        self._msg_handler_func: Optional[Callable[[list[Event], str],
-                                                  Any]] = None
+        self._msg_func_task: asyncio.Task | None = None
+        self._error_msg_task: asyncio.Task | None = None
+        self._msg_handler_func: Callable[[list[Event], str], Any] | None = None
         self.event_logger = None
         self._state = TaskWrapperWorkerState("idle", "")
         self._all_worker_addrs: dict[str, TaskWrapperWorkerState] = {}
         self._is_dist_inited: bool = False
         self._prevent_env_log: bool = False
         self._init_info: Any = None
-        self._pyspy_period_task: Optional[PeriodicTask] = None
+        self._pyspy_period_task: PeriodicTask | None = None
 
         self._msg_callback = msg_callback
         self._exit_callback = exit_callback
@@ -414,8 +413,8 @@ class TaskWrapper:
 
     async def worker_msg_command_end(self,
                                      addr: str,
-                                     return_code: Optional[int] = None,
-                                     error_lines: Optional[list[str]] = None):
+                                     return_code: int | None = None,
+                                     error_lines: list[str] | None = None):
         if return_code is not None and return_code != 0:
             if error_lines is None:
                 error_lines = []
@@ -543,7 +542,7 @@ class TaskWrapper:
                     log_func(f"Cmd completed with return code: {return_code}.")
                     log_func(f"CompletedCmd: {self._ssh_current_cmd}")
                 if self._ssh_inited and TENSORPC_ASYNCSSH_INIT_SUCCESS not in self._ssh_current_cmd:
-                    error_lines: Optional[list[str]] = None
+                    error_lines: list[str] | None = None
                     if return_code is not None and return_code != 0:
                         error_lines = self._get_last_stderr_lines()
                     if self._is_dist_inited:
@@ -615,10 +614,9 @@ class TaskManager:
     def __init__(self):
         self._running_sshs: dict[str, TaskWrapper] = {}
 
-    async def _run_ssh_rpc_base(self, key: str, user: str, password: str, 
-            args, kwargs, func_id, is_code: bool, need_result: bool = True, addi_cmd: Optional[str] = None,
-            default_url: str = "localhost:22", msg_callback: Optional[Callable[[Event],
-                                                          Any]] = None):
+    async def _run_ssh_rpc_base(self, key: str, user: str, password: str,
+            args, kwargs, func_id, is_code: bool, need_result: bool = True, addi_cmd: str | None = None,
+            default_url: str = "localhost:22", msg_callback: Callable[[Event], Any] | None = None):
         if key in self._running_sshs:
             raise ValueError(f"Task {key} already running.")
         port = prim.get_server_grpc_port()
@@ -643,7 +641,7 @@ class TaskManager:
         finally:
             SubprocessRpcClient.remove_args_to_argserver(arg_event_id, ret_event_id, False)
 
-    async def call_local_ssh(self, key: str, user: str, password: str, func_id: Union[str, Callable[P, _T_ret]], *args: P.args, **kwargs: P.kwargs) -> _T_ret:
+    async def call_local_ssh(self, key: str, user: str, password: str, func_id: str | Callable[P, _T_ret], *args: P.args, **kwargs: P.kwargs) -> _T_ret:
         if not isinstance(func_id, str):
             func_id = get_module_id_of_type(func_id)
         return await self._run_ssh_rpc_base(key, user, password, args, kwargs, func_id, False)
@@ -654,9 +652,8 @@ class TaskManager:
     async def launch_task(self,
                           key: str,
                           config: TaskWrapperArgs,
-                          msg_callback: Optional[Callable[[Event],
-                                                          Any]] = None,
-                          exit_callback: Optional[Callable[[], Any]] = None,
+                          msg_callback: Callable[[Event], Any] | None = None,
+                          exit_callback: Callable[[], Any] | None = None,
                           default_url: str = "localhost:22") -> bool:
         if key in self._running_sshs:
             return False
@@ -670,7 +667,7 @@ class TaskManager:
         self._running_sshs[key] = task
         return True
 
-    async def stop_task(self, key: str, user_exit_callback: Optional[Callable[[], Any]] = None):
+    async def stop_task(self, key: str, user_exit_callback: Callable[[], Any] | None = None):
         if key in self._running_sshs:
             task = self._running_sshs.pop(key)
             await task.exit_async()

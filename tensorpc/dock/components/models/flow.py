@@ -22,12 +22,12 @@ from tensorpc.dock.jsonlike import Undefined
 from tensorpc.dock.components.flowui import FlowInternals, XYPosition, NodeBase, EdgeBase, Node, Edge, Flow, EventSelection, NodeData
 from tensorpc.core.annolib import undefined
 from tensorpc.dock.core.datamodel import DataModel
-from tensorpc.dock.components import mui 
+from tensorpc.dock.components import mui
 
 @dataclasses.dataclass
 class BaseNodeModel(NodeBase):
-    width: Union[Undefined, Union[int, float]] = undefined
-    height: Union[Undefined, Union[int, float]] = undefined
+    width: Undefined | int | float = undefined
+    height: Undefined | int | float = undefined
     position: XYPosition = dataclasses.field(
         default_factory=lambda: XYPosition(0, 0))
 
@@ -50,7 +50,7 @@ class BaseFlowModel(Generic[T_node_model, T_edge_model]):
             self.runtime.set_from_nodes_edges(list(self.nodes.values()), list(self.edges.values()))
         except:
             traceback.print_exc()
-            raise 
+            raise
 
 T_flow_model = TypeVar("T_flow_model", bound=BaseFlowModel)
 
@@ -68,12 +68,12 @@ class FlowBinderEventType(enum.IntEnum):
     NODE_DELETE = enum.auto()
 
 class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
-    def __init__(self, flow_comp: Flow, model_getter: Callable[[], Any], draft: Any, 
-            to_ui_node: Callable[[T_flow_model, str], Node], to_ui_edge: Optional[Callable[[T_edge_model], Edge]] = None,
-            to_model_edge: Optional[Callable[[Edge], T_edge_model]] = None,
-            flow_uid_getter: Optional[Callable[[], str]] = None,
+    def __init__(self, flow_comp: Flow, model_getter: Callable[[], Any], draft: Any,
+            to_ui_node: Callable[[T_flow_model, str], Node], to_ui_edge: Callable[[T_edge_model], Edge] | None = None,
+            to_model_edge: Callable[[Edge], T_edge_model] | None = None,
+            flow_uid_getter: Callable[[], str] | None = None,
             debug_id: str = "flow",
-            lock: Optional[asyncio.Lock] = None) -> None:
+            lock: asyncio.Lock | None = None) -> None:
         """
         Args:
             flow_comp (Flow): flow component instance.
@@ -85,7 +85,7 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
             to_model_edge (Optional[Callable[[Edge], T_edge_model]], optional): a function to convert ui edge to model edge. Defaults to None.
                 if not provided, your edge model must be BaseEdgeModel, no subclass.
         """
-        
+
         assert isinstance(draft, DraftClass), f"draft must be DraftClass, but got {type(draft)}"
         draft_type = get_draft_anno_type(draft)
         assert draft_type is not None and draft_type.is_dataclass_type()
@@ -102,11 +102,11 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
             to_ui_edge = _default_to_ui_edge
         if to_model_edge is None:
             to_model_edge = cast(Callable[[Edge], T_edge_model], _default_to_model_edge)
-        self._to_ui_edge = to_ui_edge 
+        self._to_ui_edge = to_ui_edge
         self._flow_comp = flow_comp
         self._to_model_edge = to_model_edge
         self._flow_uid_getter = flow_uid_getter
-        self._flow_change_handler: Optional[DraftChangeEventHandler] = None
+        self._flow_change_handler: DraftChangeEventHandler | None = None
 
         self._is_binded = False
 
@@ -130,7 +130,7 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
 
     @contextlib.asynccontextmanager
     async def _disable_draft_handler_ctx(self):
-        assert self._flow_change_handler is not None 
+        assert self._flow_change_handler is not None
         with DataModel.disable_draft_handler_ctx([self._flow_change_handler]):
             yield
 
@@ -138,7 +138,7 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
         root_model = self._model_getter()
         # print(root_model, self._draft)
         cur_model = evaluate_draft_ast_noexcept(get_draft_ast_node(self._draft), root_model)
-        return cast(Optional[T_flow_model], cur_model)
+        return cast(T_flow_model | None, cur_model)
 
     async def _sync_ui_edges_to_model(self, override: bool = False):
         """Do basic sync between model and flow ui state. ui data is sync to data model.
@@ -160,7 +160,7 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
             except:
                 # rich.print(as_dict_no_undefined(cur_model))
                 CFLOW_LOGGER.error("Flow %s set failed.", self._debug_id)
-                raise 
+                raise
 
 
     async def _sync_ui_nodes_to_model(self):
@@ -182,7 +182,7 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
             if ui_new_nodes:
                 await self._flow_comp.set_nodes(ui_new_nodes)
 
-    async def _switch_flow(self, nodes: dict[str, T_node_model], edges: dict[str, T_edge_model], flow_user_uid: Optional[str] = None):
+    async def _switch_flow(self, nodes: dict[str, T_node_model], edges: dict[str, T_edge_model], flow_user_uid: str | None = None):
         """Do basic sync between model and flow ui state. ui data is sync to data model.
         usually used to deal with rare race condition that cause flow-level out-of-sync.
         """
@@ -225,7 +225,7 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
                                 deleted_node_ids.append(n_id)
                 if deleted_node_ids:
                     APP_LOGGER.debug("Flow %s nodes deleted: %s", self._debug_id, str(deleted_node_ids))
-                    await self._event_emitter.emit_async(FlowBinderEventType.NODE_DELETE, 
+                    await self._event_emitter.emit_async(FlowBinderEventType.NODE_DELETE,
                         mui.Event(FlowBinderEventType.NODE_DELETE, deleted_node_ids))
 
     async def _handle_edge_delete(self, data: dict):
@@ -251,7 +251,7 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
                                 self._draft.edges.pop(n_id)
                 if removed_edge_ids:
                     APP_LOGGER.debug("Flow %s edges deleted: %s", self._debug_id, str(removed_edge_ids))
-                    await self._event_emitter.emit_async(FlowBinderEventType.EDGE_DELETE, 
+                    await self._event_emitter.emit_async(FlowBinderEventType.EDGE_DELETE,
                         mui.Event(FlowBinderEventType.EDGE_DELETE, removed_edge_ids))
 
     async def _handle_edge_connection(self, data: dict[str, Any]):
@@ -277,7 +277,7 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
                                 self._draft.edges[new_edge.id] = new_edge
                 if new_edge_ids:
                     APP_LOGGER.debug("Flow %s edges new: %s", self._debug_id, str(new_edge_ids))
-                    await self._event_emitter.emit_async(FlowBinderEventType.EDGE_NEW, 
+                    await self._event_emitter.emit_async(FlowBinderEventType.EDGE_NEW,
                         mui.Event(FlowBinderEventType.EDGE_NEW, new_edge_ids))
 
     async def _handle_vis_change(self, change: dict):
@@ -309,7 +309,7 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
                                     self._draft.nodes[ui_node.id].height = ui_node.height
                                 self._draft.nodes[ui_node.id].position = ui_node.position
                                 if ui_node.position.x != cur_model_node.position.x or ui_node.position.y != cur_model_node.position.y:
-                                    pos_changes[ui_node.id] = ui_node.position 
+                                    pos_changes[ui_node.id] = ui_node.position
                     if pos_changes:
                         APP_LOGGER.debug("Flow %s nodes position changed: %s", self._debug_id, str(pos_changes.keys()))
                         await self._event_emitter.emit_async(FlowBinderEventType.POSITION_CHANGE, mui.Event(FlowBinderEventType.POSITION_CHANGE, pos_changes))
@@ -337,7 +337,7 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
             # draft is list[str]
             insert_assign_draft_op(draft, selection.nodes)
 
-    def _is_flow_user_uid_same(self, event_flow_uid: Optional[str]):
+    def _is_flow_user_uid_same(self, event_flow_uid: str | None):
         if self._flow_uid_getter is None or event_flow_uid is None:
             return True
         flow_user_uid = self._flow_uid_getter()
@@ -388,7 +388,7 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
                 cur_model.runtime.set_from_nodes_edges(list(cur_model.nodes.values()), list(cur_model.edges.values()))
 
 
-    def bind_flow_comp_with_base_model(self, dm_comp: DataModel, selected_node_draft: Optional[Any] = None):
+    def bind_flow_comp_with_base_model(self, dm_comp: DataModel, selected_node_draft: Any | None = None):
         if self._is_binded:
             raise ValueError("Already binded")
         # bind flow event handlers
@@ -404,7 +404,7 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
         }, self._handle_draft_change)
         if selected_node_draft is not None:
             draft_type = get_draft_anno_type(selected_node_draft)
-            assert draft_type is not None 
+            assert draft_type is not None
             if issubclass(draft_type.origin_type, str):
                 assert draft_type.is_optional, "selected node must be Optional[str]"
             elif draft_type.is_sequence_type():
@@ -413,4 +413,4 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
             else:
                 raise ValueError("selected node must be Optional[str] or List[str]")
             self._flow_comp.event_selection_change.on(partial(self._handle_node_selection, draft=selected_node_draft))
-        self._is_binded = True 
+        self._is_binded = True

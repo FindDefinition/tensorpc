@@ -63,7 +63,7 @@ def _check_is_basic_type(tp):
 
 @dataclasses.dataclass
 class ConfigMeta:
-    alias: Optional[str]
+    alias: str | None
 
 
 @dataclasses.dataclass
@@ -83,7 +83,7 @@ class InputMeta(ConfigMeta):
 class SliderMeta(ConfigMeta):
     begin: mui.NumberType
     end: mui.NumberType
-    step: Optional[mui.NumberType] = None
+    step: mui.NumberType | None = None
 
 
 @dataclasses.dataclass
@@ -96,7 +96,7 @@ class ControlItemMeta:
 _BUILTIN_DCLS_TYPE = set([mui.ControlColorRGB, mui.ControlColorRGBA])
 
 
-def setattr_single(val, obj, name, mapper: Optional[Callable] = None):
+def setattr_single(val, obj, name, mapper: Callable | None = None):
     if mapper is not None:
         setattr(obj, name, mapper(val))
     else:
@@ -114,7 +114,7 @@ def setattr_vector_n_tuple(val,
                            obj,
                            name,
                            count: int,
-                           default: Optional[Tuple] = None):
+                           default: tuple | None = None):
     # val: [axis, value]
     prev_val = getattr(obj, name)
     if isinstance(prev_val, mui.Undefined):
@@ -131,7 +131,7 @@ def getattr_single(obj, name):
     return getattr(obj, name)
 
 
-def compare_single(value, obj, name, mapper: Optional[Callable] = None):
+def compare_single(value, obj, name, mapper: Callable | None = None):
     if mapper is not None:
         return getattr(obj, name) == mapper(value)
     else:
@@ -151,8 +151,8 @@ def compare_vector_n_tuple(value, obj, name):
     return getattr(obj, name)[value[0]] == value[1]
 
 
-def _parse_base_type(ty: Type, current_obj, field_name: str,
-                     child_node: Union[mui.ControlNode, mui.SimpleControlsItem]) -> Optional[ControlItemMeta]:
+def _parse_base_type(ty: type, current_obj, field_name: str,
+                     child_node: mui.ControlNode | mui.SimpleControlsItem) -> ControlItemMeta | None:
     getter = partial(getattr_single, obj=current_obj, name=field_name)
     comparer = partial(compare_single, obj=current_obj, name=field_name)
     if ty is bool:
@@ -271,7 +271,7 @@ def _parse_base_type(ty: Type, current_obj, field_name: str,
 
 
 def _check_union_is_valid_subset_ignore_undefined(ty, ty_origin,
-                                                  target_set: Set[Type]):
+                                                  target_set: set[type]):
     if ty_origin is Union:
         # handle "Union[..., Undefined]" in component props
         union_args = get_args(ty)
@@ -285,9 +285,9 @@ def _check_union_is_valid_subset_ignore_undefined(ty, ty_origin,
 def parse_to_control_nodes(origin_obj,
                            current_obj,
                            current_name: str,
-                           obj_uid_to_meta: Dict[str, ControlItemMeta],
-                           ignored_field_names: Optional[Set[str]] = None,
-                           dynamic_enum_dict: Optional[dict[str, Any]] = None) -> mui.JsonLikeNode:
+                           obj_uid_to_meta: dict[str, ControlItemMeta],
+                           ignored_field_names: set[str] | None = None,
+                           dynamic_enum_dict: dict[str, Any] | None = None) -> mui.JsonLikeNode:
     # res_node = mui.ControlNode(id=current_name,
     #                            name=current_name.split(".")[-1],
     #                            type=mui.ControlNodeType.Folder.value)
@@ -468,7 +468,7 @@ def parse_to_control_nodes(origin_obj,
                     continue
 
             elif isinstance(first_anno_meta, (typemetas.DynamicEnum)):
-                assert dynamic_enum_dict is not None 
+                assert dynamic_enum_dict is not None
                 selects = dynamic_enum_dict[next_name]
                 assert issubclass(ty, str)
                 res = _parse_base_type(ty, current_obj, f.name, child_node_item)
@@ -500,9 +500,9 @@ def parse_to_control_nodes(origin_obj,
 
 def control_nodes_v1_to_v2(
         ctrl_node_v1: mui.ControlNode,
-        uid_to_json_like_node: Dict[str,
+        uid_to_json_like_node: dict[str,
                                     mui.JsonLikeNode]) -> mui.JsonLikeNode:
-    childs: List[mui.JsonLikeNode] = [
+    childs: list[mui.JsonLikeNode] = [
         control_nodes_v1_to_v2(c, uid_to_json_like_node)
         for c in ctrl_node_v1.children
     ]
@@ -531,9 +531,8 @@ class ConfigPanel(mui.SimpleControls):
 
     def __init__(self,
                  config_obj: Any,
-                 callback: Optional[Callable[[str, Any],
-                                             mui.CORO_NONE]] = None,
-                 dynamic_enum_dict: Optional[dict[str, Any]] = None):
+                 callback: Callable[[str, Any], mui.CORO_NONE] | None = None,
+                 dynamic_enum_dict: dict[str, Any] | None = None):
         assert dataclasses.is_dataclass(config_obj)
         # parse config dataclass.
         items, self._obj_to_ctrl_meta, self.uid_to_json_like_node = self._get_controls_tree(
@@ -547,7 +546,7 @@ class ConfigPanel(mui.SimpleControls):
                                         callback,
                                         backend_only=True)
 
-    def _get_controls_tree(self, cfg: Any, dynamic_enum_dict: Optional[dict[str, Any]] = None):
+    def _get_controls_tree(self, cfg: Any, dynamic_enum_dict: dict[str, Any] | None = None):
         # parse config dataclass.
         _obj_to_ctrl_meta = {}
         node_v2 = parse_to_control_nodes(cfg, cfg, "", _obj_to_ctrl_meta, dynamic_enum_dict=dynamic_enum_dict)
@@ -556,7 +555,7 @@ class ConfigPanel(mui.SimpleControls):
         uid_to_json_like_node = node_v2.get_uid_to_node()
         return node_v2.children, _obj_to_ctrl_meta, uid_to_json_like_node
 
-    async def callback(self, value: Tuple[str, Any]):
+    async def callback(self, value: tuple[str, Any]):
         uid = value[0]
         uid_obj = UniqueTreeIdForTree(uid)
         uid_dot_split = ".".join(uid_obj.parts)
@@ -580,7 +579,7 @@ class ConfigPanel(mui.SimpleControls):
                     if inspect.iscoroutine(coro):
                         await coro
 
-    async def set_config_object(self, cfg: Any, dynamic_enum_dict: Optional[dict[str, Any]] = None):
+    async def set_config_object(self, cfg: Any, dynamic_enum_dict: dict[str, Any] | None = None):
         if not isinstance(self.props.controlled, mui.Undefined) and not self.props.controlled:
             raise ValueError("you must use controlled simple control to use set_config_object")
         items, self._obj_to_ctrl_meta, self.uid_to_json_like_node = self._get_controls_tree(
@@ -592,11 +591,11 @@ class ConfigPanel(mui.SimpleControls):
         return self.__config_obj
 
     @staticmethod
-    def base_meta(alias: Optional[str] = None):
+    def base_meta(alias: str | None = None):
         return {_CONFIG_META_KEY: ConfigMeta(alias)}
 
     @staticmethod
-    def switch_meta(alias: Optional[str] = None):
+    def switch_meta(alias: str | None = None):
         return {_CONFIG_META_KEY: SwitchMeta(alias)}
 
     @staticmethod
@@ -604,7 +603,7 @@ class ConfigPanel(mui.SimpleControls):
                    rows: int,
                    font_size: mui.ValueType,
                    font_family: str,
-                   alias: Optional[str] = None):
+                   alias: str | None = None):
         return {
             _CONFIG_META_KEY:
             InputMeta(alias=alias,
@@ -617,8 +616,8 @@ class ConfigPanel(mui.SimpleControls):
     @staticmethod
     def slider_meta(begin: mui.NumberType,
                     end: mui.NumberType,
-                    step: Optional[mui.NumberType] = None,
-                    alias: Optional[str] = None):
+                    step: mui.NumberType | None = None,
+                    alias: str | None = None):
         return {
             _CONFIG_META_KEY:
             SliderMeta(begin=begin, end=end, step=step, alias=alias)
@@ -626,16 +625,16 @@ class ConfigPanel(mui.SimpleControls):
 
 @dataclasses.dataclass
 class ConfigDialogEvent(Generic[T]):
-    cfg: T 
+    cfg: T
     userdata: Any = None
 
 
 class ConfigPanelDialog(mui.Dialog, Generic[T]):
-    def __init__(self, callback: Callable[[ConfigDialogEvent[T]], mui.CORO_NONE], children: Optional[mui.LayoutType] = None):
+    def __init__(self, callback: Callable[[ConfigDialogEvent[T]], mui.CORO_NONE], children: mui.LayoutType | None = None):
         self._content = mui.VBox([
 
         ]).prop(flex=1)
-        
+
         super().__init__([] if children is None else children, self._on_dialog_close)
         # save callback to standard flow event handlers to enable reload for user callback
         self.__callback_key = "_config_panel_dialog_ev_handler"
@@ -644,11 +643,11 @@ class ConfigPanelDialog(mui.Dialog, Generic[T]):
                                     callback,
                                     backend_only=True)
 
-        self._cur_cfg: Optional[T] = None
+        self._cur_cfg: T | None = None
         self._cur_user_data: Any = None
 
-    async def open_config_dialog(self, config_obj: T, userdata: Any = None, dynamic_enum_dict: Optional[dict[str, Any]] = None,
-            root_exclude_ids: Optional[list[str]] = None):
+    async def open_config_dialog(self, config_obj: T, userdata: Any = None, dynamic_enum_dict: dict[str, Any] | None = None,
+            root_exclude_ids: list[str] | None = None):
         assert dataclasses.is_dataclass(config_obj) and not isinstance(config_obj, type), "config_obj should be a dataclass"
         config_obj = dataclasses.replace(config_obj)
         self._cur_cfg = config_obj
@@ -658,7 +657,7 @@ class ConfigPanelDialog(mui.Dialog, Generic[T]):
             panel.prop(rootExcludedIds=root_exclude_ids)
         await self.update_childs({
             self.__layout_key: panel,
-        }, post_ev_creator=lambda: self.update_event(open=True)) 
+        }, post_ev_creator=lambda: self.update_event(open=True))
 
     async def _on_dialog_close(self, ev: mui.DialogCloseEvent):
         assert self._cur_cfg is not None, "shouldn't happen"
@@ -675,7 +674,7 @@ class ConfigPanelDialog(mui.Dialog, Generic[T]):
             await self.remove_childs_by_keys([self.__layout_key])
 
 class ConfigPanelDialogPersist(mui.Dialog, Generic[T]):
-    def __init__(self, cfg: T, callback: Callable[[ConfigDialogEvent[T]], mui.CORO_NONE], children: Optional[mui.LayoutType] = None,
+    def __init__(self, cfg: T, callback: Callable[[ConfigDialogEvent[T]], mui.CORO_NONE], children: mui.LayoutType | None = None,
             dynamic_enum_dict: dict[str, Any] | None = None):
         self._config = ConfigPanel(cfg, dynamic_enum_dict=dynamic_enum_dict)
         super().__init__([

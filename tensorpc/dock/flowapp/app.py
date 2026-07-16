@@ -127,12 +127,12 @@ class AppEditor:
         self._value: str = init_value
         self.__freeze_language = False
         self._init_line_number = 1
-        self._monaco_state: Optional[Any] = None
+        self._monaco_state: Any | None = None
         self._queue = queue
 
         # for object inspector only
         # TODO better way to implement
-        self.external_path: Optional[str] = None
+        self.external_path: str | None = None
 
     def set_init_line_number(self, val: int):
         self._init_line_number = val
@@ -189,36 +189,33 @@ T = TypeVar("T")
 @dataclasses.dataclass
 class _LayoutObserveMeta:
     # one type (base class) may related to multiple layouts
-    layouts: Dict[Union[mui.FlexBox, "App"],
-                  Optional[Callable[[mui.FlexBox, ServFunctionMeta],
-                                    Coroutine[None, None,
-                                              Optional[mui.FlexBox]]]]]
+    layouts: dict["mui.FlexBox | App",
+                  Callable[[mui.FlexBox, ServFunctionMeta], Coroutine[None, None, mui.FlexBox | None]] | None]
     qualname_prefix: str
     # if type is None, it means they are defined in global scope.
-    type: Type
+    type: type
     is_leaf: bool
-    metas: List[ServFunctionMeta]
+    metas: list[ServFunctionMeta]
     # callback: Optional[Callable[[mui.FlexBox, ServFunctionMeta],
     #                             Coroutine[None, None, Optional[mui.FlexBox]]]]
 
 
 @dataclasses.dataclass
 class _WatchDogWatchEntry:
-    obmetas: Dict[ObjectReloadManager.TypeUID, _LayoutObserveMeta]
-    watch: Optional[ObservedWatch]
+    obmetas: dict[ObjectReloadManager.TypeUID, _LayoutObserveMeta]
+    watch: ObservedWatch | None
 
 
 class _FlowAppObserveContext:
 
     def __init__(self) -> None:
-        self._removed_layouts: List[mui.FlexBox] = []
-        self._added_layouts_and_cbs: Dict[mui.FlexBox, Optional[Callable[
-            [mui.FlexBox, ServFunctionMeta], Coroutine]]] = {}
-        self._reloaded_layout_pairs: List[Tuple[mui.FlexBox, mui.FlexBox]] = []
+        self._removed_layouts: list[mui.FlexBox] = []
+        self._added_layouts_and_cbs: dict[mui.FlexBox, Callable[[mui.FlexBox, ServFunctionMeta], Coroutine] | None] = {}
+        self._reloaded_layout_pairs: list[tuple[mui.FlexBox, mui.FlexBox]] = []
 
 
 _FLOWAPP_OBSERVE_CONTEXT: contextvars.ContextVar[
-    Optional[_FlowAppObserveContext]] = contextvars.ContextVar(
+    _FlowAppObserveContext | None] = contextvars.ContextVar(
         "_FLOWAPP_OBSERVE_CONTEXT", default=None)
 
 
@@ -234,7 +231,7 @@ def _enter_flowapp_observe_context(ctx: _FlowAppObserveContext):
     finally:
         _FLOWAPP_OBSERVE_CONTEXT.reset(token)
 
-def _component_rpc_runner(args_kwargs: Tuple[tuple, Dict[str, Any]], fn: Callable):
+def _component_rpc_runner(args_kwargs: tuple[tuple, dict[str, Any]], fn: Callable):
     return fn(*args_kwargs[0], **args_kwargs[1])
 
 class App:
@@ -245,12 +242,12 @@ class App:
     """
 
     def __init__(self,
-                 flex_flow: Union[str, Undefined] = "column nowrap",
+                 flex_flow: str | Undefined = "column nowrap",
                  maxqsize: int = 10,
                  enable_value_cache: bool = False,
-                 external_root: Optional[mui.FlexBox] = None,
-                 external_wrapped_obj: Optional[Any] = None,
-                 reload_manager: Optional[AppReloadManager] = None,
+                 external_root: mui.FlexBox | None = None,
+                 external_wrapped_obj: Any | None = None,
+                 reload_manager: AppReloadManager | None = None,
                  disable_auto_reload: bool = False,
                  is_remote_comp: bool = False) -> None:
         # self._uid_to_comp: Dict[str, Component] = {}
@@ -262,9 +259,7 @@ class App:
         self._disable_auto_reload = disable_auto_reload
         self._flow_app_comp_core = AppComponentCore(self._queue,
                                                     reload_manager)
-        self._send_callback: Optional[Callable[[AppEvent],
-                                               Coroutine[None, None,
-                                                         None]]] = None
+        self._send_callback: Callable[[AppEvent], Coroutine[None, None, None]] | None = None
         self._is_external_root = False
         self._use_app_editor = False
         # self.__flowapp_external_wrapped_obj = external_wrapped_obj
@@ -294,7 +289,7 @@ class App:
         # self._uid_to_comp[_ROOT] = root
         self.root = root.prop(minHeight=0, minWidth=0)
         self._enable_editor = False
-        self._dialog_z_index: Optional[int] = None
+        self._dialog_z_index: int | None = None
         self._flowapp_special_eemitter: AsyncIOEventEmitter[
             AppSpecialEventType, Any] = AsyncIOEventEmitter()
         self._flowapp_component_rpc_eemitter: AsyncIOEventEmitter[
@@ -303,16 +298,16 @@ class App:
         self._flowapp_enable_exception_inspect: bool = False
 
         self.code_editor = AppEditor("", "python", self._queue)
-        self._app_dynamic_cls: Optional[ReloadableDynamicClass] = None
+        self._app_dynamic_cls: ReloadableDynamicClass | None = None
         # other app can call app methods via service_unit
-        self._app_service_unit: Optional[ServiceUnit] = None
-        self._flowapp_vscode_workspace_root: Optional[str] = None 
+        self._app_service_unit: ServiceUnit | None = None
+        self._flowapp_vscode_workspace_root: str | None = None
         # loaded if you connect app node with a full data storage
-        self._data_storage: Dict[str, Any] = {}
+        self._data_storage: dict[str, Any] = {}
 
         self._force_special_layout_method = False
 
-        self.__persist_storage: Dict[str, Any] = {}
+        self.__persist_storage: dict[str, Any] = {}
 
         self.__previous_error_sync_props = {}
         self.__previous_error_persist_state = {}
@@ -323,18 +318,17 @@ class App:
         # self.__flowapp_storage_cache: Dict[str, StorageDataItem] = {}
         self.app_storage = AppStorage(self.__flowapp_master_meta, is_remote_comp)
         # for app and dynamic layout in AnyFlexLayout
-        self._flowapp_change_observers: Dict[str, _WatchDogWatchEntry] = {}
-        self._flowapp_vscode_storage: Optional[AppDataStorageForVscode] = None
+        self._flowapp_change_observers: dict[str, _WatchDogWatchEntry] = {}
+        self._flowapp_vscode_storage: AppDataStorageForVscode | None = None
         self._flowapp_vscode_state = AppVscodeState()
         self._flowapp_is_inited: bool = False
-        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._loop: asyncio.AbstractEventLoop | None = None
         self._flowapp_enable_lsp: bool = False
         self._flowapp_internal_lsp_config: LanguageServerConfig = LanguageServerConfig(
         )
         self._flowapp_internal_lsp_config.python.analysis.pythonPath = sys.executable
-        self._flowapp_observed_func_registry: Optional[
-            ObservedFunctionRegistryProtocol] = None
-        self._flowapp_file_resource_handlers: SimpleRPCHandler[Callable[[FileResourceRequest], Union[FileResource, Coroutine[None, None, FileResource]]]] = SimpleRPCHandler()
+        self._flowapp_observed_func_registry: ObservedFunctionRegistryProtocol | None = None
+        self._flowapp_file_resource_handlers: SimpleRPCHandler[Callable[[FileResourceRequest], FileResource | Coroutine[None, None, FileResource]]] = SimpleRPCHandler()
         self._flowapp_simple_rpc_handlers: SimpleRPCHandler = SimpleRPCHandler()
         self._flowapp_registered_rtc_tracks: dict[str, list[RTCTrackInfo]] = {}
 
@@ -344,7 +338,7 @@ class App:
 
     def add_file_resource(
         self, key: str,
-        handler: Callable[[FileResourceRequest], Union[FileResource, Coroutine[None, None, FileResource]]]):
+        handler: Callable[[FileResourceRequest], FileResource | Coroutine[None, None, FileResource]]):
         self._flowapp_file_resource_handlers.on(key, handler)
 
     def remove_file_resource(
@@ -406,15 +400,15 @@ class App:
         # used to filter all vscode query.
         app_root_path = self._flowapp_vscode_workspace_root
         if app_root_path is None and self._app_service_unit is not None:
-            app_root_path = self._app_service_unit.file_path 
+            app_root_path = self._app_service_unit.file_path
             if app_root_path == "":
-                return False 
+                return False
             try:
                 Path(app_root_path).relative_to(vscode_root)
             except ValueError:
                 return False
-            return True 
-        return False 
+            return True
+        return False
 
     def register_app_simple_rpc_handler(self, type: str,
                                            handler: Callable[[Any],
@@ -472,8 +466,8 @@ class App:
     def _get_simple_app_state(self):
         """get state of Input/Switch/Radio/Slider/Select
         """
-        state: Dict[str, Any] = {}
-        user_state: Dict[str, Any] = {}
+        state: dict[str, Any] = {}
+        user_state: dict[str, Any] = {}
 
         for comp in self.root._get_all_nested_childs():
             # automatic simple state store
@@ -504,7 +498,7 @@ class App:
             "userstate": user_state,
         }
 
-    async def _restore_simple_app_state(self, state: Dict[str, Any]):
+    async def _restore_simple_app_state(self, state: dict[str, Any]):
         """try to restore state of Input/Switch/Radio/Slider/Select
         no exception if fail.
         """
@@ -545,8 +539,7 @@ class App:
         send_layout_ev: bool = False,
         with_code_editor: bool = True,
         reload: bool = False,
-        decorator_fn: Optional[Callable[[], Union[mui.LayoutType,
-                                                  mui.FlexBox]]] = None,
+        decorator_fn: Callable[[], mui.LayoutType | mui.FlexBox] | None = None,
         raise_on_fail: bool = False):
         self.root._prevent_add_layout = False
         prev_comps = self.__previous_error_sync_props.copy()
@@ -580,7 +573,7 @@ class App:
         new_is_flex = False
         res: mui.LayoutType = {}
         wrapped_obj = self.root._wrapped_obj
-        attached: Dict[UniqueTreeIdForComp, Component] = {}
+        attached: dict[UniqueTreeIdForComp, Component] = {}
         try:
             with _enter_app_conetxt(self):
                 if decorator_fn is not None:
@@ -714,13 +707,13 @@ class App:
         """
         return {}
 
-    def app_create_node_layout(self) -> Optional[mui.LayoutType]:
+    def app_create_node_layout(self) -> mui.LayoutType | None:
         """override this in EditableApp to support layout without fullscreen
         if not provided, will use fullscreen layout
         """
         return None
 
-    def app_create_side_layout(self) -> Optional[mui.LayoutType]:
+    def app_create_side_layout(self) -> mui.LayoutType | None:
         """override this in EditableApp to support side layout when selected
         if not provided, will use fullscreen layout
         """
@@ -787,13 +780,13 @@ class App:
     def init_enable_editor(self):
         self._enable_editor = True
 
-    def set_init_window_size(self, size: List[Union[int, Undefined]]):
+    def set_init_window_size(self, size: list[int | Undefined]):
         self.root.props.width = size[0]
         self.root.props.height = size[1]
 
     async def headless_main(self):
         """override this method to support headless mode.
-        you can use headless methods for control UIs such as 
+        you can use headless methods for control UIs such as
         btn.headless_click and inp.headless_write to trigger
         callbacks.
         """
@@ -802,7 +795,7 @@ class App:
             "override headless_main to run in headless mode.")
 
     async def flow_run(self, event: ScheduleEvent):
-        """override this method to support flow. output data will be 
+        """override this method to support flow. output data will be
         sent to all child nodes if not None.
         """
         return None
@@ -828,11 +821,11 @@ class App:
     def set_editor_value_event(self,
                                value: str,
                                language: str = "",
-                               lineno: Optional[int] = None):
+                               lineno: int | None = None):
         self.code_editor.value = value
         if language:
             self.code_editor.language = language
-        res: Dict[str, Any] = {
+        res: dict[str, Any] = {
             "value": self.code_editor.value,
             "language": self.code_editor.language,
         }
@@ -844,7 +837,7 @@ class App:
     async def set_editor_value(self,
                                value: str,
                                language: str = "",
-                               lineno: Optional[int] = None):
+                               lineno: int | None = None):
         """use this method to set editor value and language.
         """
         await self._send_editor_event(
@@ -864,8 +857,8 @@ class App:
         assert isinstance(self, EditableApp)
         return self
 
-    def _create_event_object(self, uid: str, ev_type: Any, ev_data: Any, indexes_raw: Optional[str] = None):
-        keys: Union[Undefined, List[str]] = undefined
+    def _create_event_object(self, uid: str, ev_type: Any, ev_data: Any, indexes_raw: str | None = None):
+        keys: Undefined | list[str] = undefined
         if TENSORPC_FLOW_COMP_UID_TEMPLATE_SPLIT in uid:
             split_idx = uid.find(TENSORPC_FLOW_COMP_UID_TEMPLATE_SPLIT)
             keys_str = uid[split_idx + len(TENSORPC_FLOW_COMP_UID_TEMPLATE_SPLIT):]
@@ -875,10 +868,10 @@ class App:
         if indexes_raw is not None:
             indexes = list(map(int, indexes_raw.split(".")))
         event = Event(ev_type, ev_data, keys, indexes)
-        return uid, event 
+        return uid, event
 
     async def handle_event(self, ev: UIEvent, is_sync: bool = False):
-        res: Dict[str, Any] = {}
+        res: dict[str, Any] = {}
         for uid, data in ev.uid_to_data.items():
             uid_original = uid
             uid, event = self._create_event_object(uid, data[0], data[1], data[2] if len(data) > 2 else None)
@@ -896,7 +889,7 @@ class App:
                     # src_event = Event(FrontendEventType.DragCollect.value,
                     #                 src_data, keys, indexes)
                     uievent_for_remote = UIEvent({
-                        src_uid: ((FrontendEventType.DragCollect.value, src_event) if src_indexes_raw is None 
+                        src_uid: ((FrontendEventType.DragCollect.value, src_event) if src_indexes_raw is None
                                     else (FrontendEventType.DragCollect.value, src_event, src_indexes_raw))
                     })
                     # shortcut for internal dnd
@@ -904,7 +897,7 @@ class App:
                         if src_comp is last_comp:
                             # internal dnd inside remote comp
                             res[uid_original] = await last_comp.handle_remote_event((uid_original, data), is_sync)
-                            continue 
+                            continue
                     if isinstance(src_comp, RemoteComponentBase):
                         # collect drag data from remote comp
                         # TODO if collect_drag_source_data fail, should we call drop handler?
@@ -931,7 +924,7 @@ class App:
                     else:
                         ev_data = (FrontendEventType.DropFromRemoteComp.value, collect_res, event.indexes)
                         res[uid_original] = await last_comp.handle_remote_event((uid_original, ev_data), is_sync)
-                    continue 
+                    continue
                 else:
                     # handle another remote event here.
                     res[uid_original] = await last_comp.handle_remote_event((uid_original, data), is_sync)
@@ -946,7 +939,7 @@ class App:
                 if event.type == FrontendEventType.DragCollect.value:
                     # WARNING: only used in remote comp dnd
                     # frontend shouldn't send this event.
-                    src_uid = uid 
+                    src_uid = uid
                     src_event = data[1]
                     assert isinstance(src_event, Event)
                     src_comp = self.root._get_comp_by_uid(src_uid)
@@ -960,7 +953,7 @@ class App:
                                                         change_status=False)
                         collect_res = collect_res_lst[0]
                     else:
-                        collect_res = None 
+                        collect_res = None
                     # print("WTF2", collect_res)
 
                     res[uid_original] = collect_res
@@ -1000,7 +993,7 @@ class App:
                             ev_res = dataclasses.replace(event, data=collect_res)
                         res[uid_original] = await comp.handle_event(
                             ev_res, is_sync=is_sync)
-                        continue 
+                        continue
                     collect_handlers = src_comp.get_event_handlers(
                         FrontendEventType.DragCollect.value)
                     handlers = comp.get_event_handlers(data[0])
@@ -1040,7 +1033,7 @@ class App:
         # TODO run control from other component
         with _enter_app_conetxt(self):
             res = await self.handle_event(ev, is_sync)
-        return res 
+        return res
 
     @contextlib.contextmanager
     def _enter_app_conetxt(self):
@@ -1066,13 +1059,13 @@ class App:
             return await self._flowapp_special_eemitter.emit_async(
                 AppSpecialEventType.VscodeTensorpcMessage, data)
 
-    async def handle_vscode_query(self, event: VscodeTensorpcQuery) -> Optional[dict]:
+    async def handle_vscode_query(self, event: VscodeTensorpcQuery) -> dict | None:
         # print("VSCODE QUERY", event)
         with _enter_app_conetxt(self):
             try:
                 workspace = event.get_workspace_path()
                 if workspace is None:
-                    return None 
+                    return None
                 if event.type == VscodeTensorpcQueryType.SyncBreakpoints:
                     self._flowapp_vscode_state.set_workspace_breakpoints(event.workspaceUri, [VscodeBreakpoint(**d) for d in event.data])
                     return None
@@ -1088,14 +1081,14 @@ class App:
                 if event.type == VscodeTensorpcQueryType.TraceTrees:
                     queries = VscodeTraceQueries(**event.data)
                     res = as_dict_no_undefined(storage.handle_vscode_trace_query(queries))
-                    return res 
+                    return res
                 elif event.type == VscodeTensorpcQueryType.DeleteTraceTree:
                     await storage.remove_trace_tree_with_update(event.data)
                     return None
             except:
                 traceback.print_exc()
                 raise
-        return None 
+        return None
 
     async def _run_autorun(self, cb: Callable):
         try:
@@ -1134,11 +1127,11 @@ class App:
 
     def find_component(
             self,
-            type: Type[T],
-            validator: Optional[Callable[[T], bool]] = None) -> Optional[T]:
+            type: type[T],
+            validator: Callable[[T], bool] | None = None) -> T | None:
         """find component in comp tree. breath-first.
         """
-        res: List[Optional[T]] = [None]
+        res: list[T | None] = [None]
 
         def handler(name, comp):
             if loose_isinstance(comp, (type, )):
@@ -1160,10 +1153,10 @@ class App:
 
     def find_all_components(
             self,
-            type: Type[T],
+            type: type[T],
             check_nested: bool = False,
-            validator: Optional[Callable[[T], bool]] = None) -> List[T]:
-        res: List[T] = []
+            validator: Callable[[T], bool] | None = None) -> list[T]:
+        res: list[T] = []
 
         def handler(name, comp):
             if isinstance(comp, type):
@@ -1184,8 +1177,7 @@ class App:
             await self.set_editor_value(value="".join(lines), lineno=lineno)
 
 
-_WATCHDOG_MODIFY_EVENT_TYPES = Union[watchdog.events.DirModifiedEvent,
-                                     watchdog.events.FileModifiedEvent]
+_WATCHDOG_MODIFY_EVENT_TYPES = watchdog.events.DirModifiedEvent | watchdog.events.FileModifiedEvent
 
 
 class _WatchDogForAppFile(watchdog.events.FileSystemEventHandler):
@@ -1206,12 +1198,12 @@ class EditableApp(App):
     def __init__(self,
                  reloadable_layout: bool = False,
                  use_app_editor: bool = True,
-                 flex_flow: Union[str, Undefined] = "column nowrap",
+                 flex_flow: str | Undefined = "column nowrap",
                  maxqsize: int = 10,
-                 observed_files: Optional[List[str]] = None,
-                 external_root: Optional[mui.FlexBox] = None,
-                 external_wrapped_obj: Optional[Any] = None,
-                 reload_manager: Optional[AppReloadManager] = None,
+                 observed_files: list[str] | None = None,
+                 external_root: mui.FlexBox | None = None,
+                 external_wrapped_obj: Any | None = None,
+                 reload_manager: AppReloadManager | None = None,
                  disable_auto_reload: bool = False,
                  is_remote_comp: bool = False) -> None:
         super().__init__(flex_flow,
@@ -1234,7 +1226,7 @@ class EditableApp(App):
         if reloadable_layout:
             self._app_force_use_layout_function()
         self._flow_observed_files = observed_files
-        self._init_observe_paths: Set[str] = set()
+        self._init_observe_paths: set[str] = set()
         self._protect_app_observe_call: bool = False
         # some network based fs modify event may trigger multiple times
         # during write, so we need to debounce it to avoid incomplete write.
@@ -1252,7 +1244,7 @@ class EditableApp(App):
     def _is_dynamic_code(self):
         dcls = self._app_dynamic_cls
         if dcls is None:
-            return True 
+            return True
         return dcls.is_dynamic_code
 
     def app_initialize(self):
@@ -1317,16 +1309,14 @@ class EditableApp(App):
     def __observe_layout_effect(
         self,
         obj: mui.FlexBox,
-        callback: Optional[Callable[[mui.FlexBox, ServFunctionMeta],
-                                    Coroutine]] = None):
+        callback: Callable[[mui.FlexBox, ServFunctionMeta], Coroutine] | None = None):
         self._flowapp_observe(obj, callback)
         return partial(self._flowapp_remove_observer, obj)
 
     def observe_layout(
         self,
         obj: mui.FlexBox,
-        callback: Optional[Callable[[mui.FlexBox, ServFunctionMeta],
-                                    Coroutine]] = None):
+        callback: Callable[[mui.FlexBox, ServFunctionMeta], Coroutine] | None = None):
         if not obj.effects.has_effect_key(TENSORPC_FLOW_EFFECTS_OBSERVE):
             # already observed
             obj.effects.use_effect(partial(self.__observe_layout_effect, obj,
@@ -1342,8 +1332,7 @@ class EditableApp(App):
     def _flowapp_observe(
         self,
         obj: mui.FlexBox,
-        callback: Optional[Callable[[mui.FlexBox, ServFunctionMeta],
-                                    Coroutine]] = None):
+        callback: Callable[[mui.FlexBox, ServFunctionMeta], Coroutine] | None = None):
         ctx = _get_flowapp_observe_context()
         if ctx is not None:
             ctx._added_layouts_and_cbs[obj] = callback
@@ -1398,7 +1387,7 @@ class EditableApp(App):
         # self._flowapp_code_mgr._remove_path(path)
         if path_resolved in self._flowapp_change_observers:
             obentry = self._flowapp_change_observers[path_resolved]
-            types_to_remove: List[ObjectReloadManager.TypeUID] = []
+            types_to_remove: list[ObjectReloadManager.TypeUID] = []
             for k, v in obentry.obmetas.items():
                 if obj in v.layouts:
                     v.layouts.pop(obj)
@@ -1417,7 +1406,7 @@ class EditableApp(App):
 
     def __get_default_observe_paths(self):
         uid_to_comp = self.root._get_uid_encoded_to_comp_dict()
-        res: Set[str] = set()
+        res: set[str] = set()
         for k, v in uid_to_comp.items():
             v_file = v._flow_comp_def_path
             if not v_file:
@@ -1444,7 +1433,7 @@ class EditableApp(App):
 
     async def _reload_object_with_new_code(self,
                                            path: str,
-                                           new_code: Optional[str] = None):
+                                           new_code: str | None = None):
         """reload order:
         for leaf type, we will support new method. if code change, we will replace all method with reloaded methods.
         for base types, we don't support new method. if code change, only reload method with same name. if the method
@@ -1473,7 +1462,7 @@ class EditableApp(App):
         new_data = self._flowapp_code_mgr.get_code(resolved_path)
         is_reload = False
         is_callback_change = False
-        callbacks_of_this_file: Optional[List[_CompReloadMeta]] = None
+        callbacks_of_this_file: list[_CompReloadMeta] | None = None
         observe_ctx = _FlowAppObserveContext()
         try:
             with self._flowapp_protect_app_observe_call(observe_ctx):
@@ -1485,19 +1474,19 @@ class EditableApp(App):
                     obmetas_items.sort(key=lambda x: len(x[1].type.mro()),
                                        reverse=True)
                     # store accessed metas in inheritance tree
-                    resolved_metas: Dict[ObjectReloadManager.TypeUID,
-                                         Set[str]] = {}
+                    resolved_metas: dict[ObjectReloadManager.TypeUID,
+                                         set[str]] = {}
                     # print("len(obmetas)", resolved_path, len(obmetas))
                     for type_uid, obmeta in obmetas_items:
                         # get changed metas for special methods
                         # print(new, change)
                         if type_uid not in resolved_metas:
                             resolved_metas[type_uid] = set()
-                        changed_metas: List[ServFunctionMeta] = []
+                        changed_metas: list[ServFunctionMeta] = []
                         for m in obmeta.metas:
                             if m.qualname in change:
                                 changed_metas.append(m)
-                        new_method_names: List[str] = [
+                        new_method_names: list[str] = [
                             x for x in new
                             if x.startswith(obmeta.qualname_prefix)
                             and x != obmeta.qualname_prefix
@@ -1594,7 +1583,7 @@ class EditableApp(App):
                                             lambda x: x.qualname in
                                             prev_meta_names, changed_metas))
                                 changed_metas_candidate = changed_metas
-                                new_changed_metas: List[ServFunctionMeta] = []
+                                new_changed_metas: list[ServFunctionMeta] = []
                                 # if meta already reloaded in child type, ignore it.
                                 for c in changed_metas_candidate:
                                     if c.name not in resolved_metas[type_uid]:
@@ -1784,11 +1773,11 @@ class EditableLayoutApp(EditableApp):
 
     def __init__(self,
                  use_app_editor: bool = True,
-                 flex_flow: Union[str, Undefined] = "column nowrap",
+                 flex_flow: str | Undefined = "column nowrap",
                  maxqsize: int = 10,
-                 observed_files: Optional[List[str]] = None,
-                 external_root: Optional[mui.FlexBox] = None,
-                 reload_manager: Optional[AppReloadManager] = None) -> None:
+                 observed_files: list[str] | None = None,
+                 external_root: mui.FlexBox | None = None,
+                 reload_manager: AppReloadManager | None = None) -> None:
         super().__init__(True,
                          use_app_editor,
                          flex_flow,
@@ -1796,4 +1785,3 @@ class EditableLayoutApp(EditableApp):
                          observed_files,
                          external_root=external_root,
                          reload_manager=reload_manager)
-

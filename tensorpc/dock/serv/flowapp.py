@@ -70,9 +70,9 @@ class FlowApp:
 
     def __init__(self,
                  module_name: str,
-                 config: Dict[str, Any],
+                 config: dict[str, Any],
                  headless: bool = False,
-                 external_argv: Optional[List[str]] = None,
+                 external_argv: list[str] | None = None,
                  init_code: str = "") -> None:
         # print(module_name, config)
         module_name = module_name.strip()
@@ -101,8 +101,8 @@ class FlowApp:
         if not headless:
             assert self.master_meta.is_inside_devflow, "this service must run inside devflow"
             # assert self.master_meta.is_http_valid
-        self._send_loop_task: Optional[asyncio.Task] = None
-        self._need_to_send_env: Optional[AppEvent] = None
+        self._send_loop_task: asyncio.Task | None = None
+        self._need_to_send_env: AppEvent | None = None
         self.shutdown_ev.clear()
         if not headless:
             self._uid = get_unique_node_id(self.master_meta.graph_id,
@@ -150,7 +150,7 @@ class FlowApp:
         self._send_loop_task = asyncio.create_task(self._send_loop_v2())
         self.fwd_http_port = self.master_meta.fwd_http_port
         self.external_argv = external_argv
-        self._external_argv_task: Optional[asyncio.Future] = None
+        self._external_argv_task: asyncio.Future | None = None
 
 
     @marker.mark_server_event(event_type=marker.ServiceEventType.Init)
@@ -212,7 +212,7 @@ class FlowApp:
         self.app.app_initialize()
         await self.app.app_initialize_async()
 
-    def _run_app_script(self, argv: List[str]):
+    def _run_app_script(self, argv: list[str]):
         argv_bkp = sys.argv
         sys.argv = argv
         print("???", argv)
@@ -300,7 +300,7 @@ class FlowApp:
             }
         return None
 
-    async def handle_vscode_queries(self, datas: List[dict]):
+    async def handle_vscode_queries(self, datas: list[dict]):
         """run event come from vscode, you need to install vscode-tensorpc-bridge extension first,
         then enable it in machine which run this app.
         """
@@ -316,10 +316,10 @@ class FlowApp:
     def get_vscode_breakpoints(self):
         state = self.app.get_vscode_state()
         if not state.is_init:
-            return None 
+            return None
         return state.get_all_breakpoints()
 
-    async def relay_app_event_from_remote_component(self, app_event_dict: Dict[str, Any]):
+    async def relay_app_event_from_remote_component(self, app_event_dict: dict[str, Any]):
         assert "remotePrefixes" in app_event_dict
         prefixes = app_event_dict["remotePrefixes"]
         uid = UniqueTreeIdForComp.from_parts(prefixes)
@@ -339,7 +339,7 @@ class FlowApp:
         return await simple_chunk_call_async(self.master_meta.grpc_url,
                                              serv_name, *args, **kwargs)
 
-    async def remote_comp_shutdown(self, prefixes: List[str]):
+    async def remote_comp_shutdown(self, prefixes: list[str]):
         uid = UniqueTreeIdForComp.from_parts(prefixes)
         remote_comp = self.app.root._get_comp_by_uid(uid.uid_encoded)
         assert isinstance(remote_comp, RemoteComponentBase)
@@ -368,7 +368,7 @@ class FlowApp:
         """
         return Path(path).stat()
 
-    async def get_file_metadata(self, file_key: str, comp_uid: Optional[str] = None):
+    async def get_file_metadata(self, file_key: str, comp_uid: str | None = None):
         url = parse.urlparse(file_key)
         base = url.path
         file_key_qparams = parse.parse_qs(url.query)
@@ -409,14 +409,14 @@ class FlowApp:
                                 res.modify_timestamp_ns = time.time_ns()
                     msg = "file metadata must return stat or length if not path"
                     assert res.stat is not None or res.length is not None, msg
-                return res  
+                return res
             except:
                 traceback.print_exc()
                 raise
         else:
             raise KeyError(f"File key {file_key} not found.")
 
-    async def get_file(self, file_key: str, offset: int, count: Optional[int] = None, chunk_size=2**16, comp_uid: Optional[str] = None):
+    async def get_file(self, file_key: str, offset: int, count: int | None = None, chunk_size=2**16, comp_uid: str | None = None):
         url = parse.urlparse(file_key)
         base = url.path
         file_key_qparams = parse.parse_qs(url.query)
@@ -425,7 +425,7 @@ class FlowApp:
             if isinstance(comp, RemoteComponentBase):
                 async for x in comp.get_file(file_key, offset, count, chunk_size):
                     yield x
-                return 
+                return
         if self.app._flowapp_file_resource_handlers.has_event_handler(base):
             # we only use first value
             if len(file_key_qparams) > 0:
@@ -482,7 +482,7 @@ class FlowApp:
         # so we should just use retry here.
         shut_task = asyncio.create_task(self.shutdown_ev.wait(), name="app-shutdown-wait")
         send_task = asyncio.create_task(self._send_loop_queue.get(), name="app-send_loop_queue-get")
-        wait_tasks: List[asyncio.Task] = [shut_task, send_task]
+        wait_tasks: list[asyncio.Task] = [shut_task, send_task]
         previous_event = AppEvent(self._uid, [])
         try:
             while True:
@@ -500,13 +500,13 @@ class FlowApp:
                             await self.app._handle_event_with_ctx(v)
                     send_task = asyncio.create_task(
                         self._send_loop_queue.get(), name="app-send_loop_queue-get")
-                    wait_tasks: List[asyncio.Task] = [shut_task, send_task]
+                    wait_tasks: list[asyncio.Task] = [shut_task, send_task]
                     continue
                 # assign uid here.
                 ev.uid = self._uid
                 send_task = asyncio.create_task(self._send_loop_queue.get(), name="app-send_loop_queue-get")
-                wait_tasks: List[asyncio.Task] = [shut_task, send_task]
-                # this is stream remote call, will use stream data to call a remote function, 
+                wait_tasks: list[asyncio.Task] = [shut_task, send_task]
+                # this is stream remote call, will use stream data to call a remote function,
                 # so we must yield (args, kwargs) instead of data.
                 try:
                     yield [ev.to_dict()], {}
@@ -536,7 +536,7 @@ class FlowApp:
                     pass
         finally:
             traceback.print_exc()
-            self._send_loop_task = None 
+            self._send_loop_task = None
 
     @marker.mark_server_event(event_type=ServiceEventType.Exit)
     async def on_exit(self):
@@ -572,13 +572,13 @@ class FlowApp:
         with open(fspath, "wb") as f:
             f.write(content)
 
-    def fs_read_file(self, fspath: str) -> Optional[bytes]:
+    def fs_read_file(self, fspath: str) -> bytes | None:
         try:
             with open(fspath, "rb") as f:
                 return f.read()
         except Exception as e:
             APP_SERV_LOGGER.error(f"Failed to read file {fspath}: {e}")
-            return None 
+            return None
 
     def fs_get_file_stats(self, fspath: str):
         try:
@@ -592,7 +592,7 @@ class FlowApp:
             }
         except Exception as e:
             APP_SERV_LOGGER.error(f"Failed to read file stat {fspath}: {e}")
-            return None 
+            return None
 
 
     def fs_list_files(self, fspath: str) -> list[tuple[str, bool]]:

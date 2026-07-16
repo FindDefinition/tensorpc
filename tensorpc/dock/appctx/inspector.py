@@ -21,7 +21,7 @@ T = TypeVar('T')
 
 async def update_locals(*,
                         exclude_self: bool = False,
-                        key: Optional[str] = None):
+                        key: str | None = None):
     comp = find_component(plus.ObjectInspector)
     if comp is None:
         return
@@ -36,7 +36,7 @@ async def update_locals(*,
 
 def update_locals_sync(*,
                        exclude_self: bool = False,
-                       key: Optional[str] = None):
+                       key: str | None = None):
     comp = find_component(plus.ObjectInspector)
     if comp is None:
         return
@@ -53,11 +53,11 @@ def update_locals_sync(*,
 
 
 @contextlib.contextmanager
-def trace_sync(traced_locs: List[Union[str, Path, types.ModuleType]],
+def trace_sync(traced_locs: list[str | Path | types.ModuleType],
                key: str = "trace",
-               traced_types: Optional[Tuple[Type]] = None,
-               traced_names: Optional[Set[str]] = None,
-               traced_folders: Optional[Set[str]] = None,
+               traced_types: tuple[type] | None = None,
+               traced_names: set[str] | None = None,
+               traced_folders: set[str] | None = None,
                trace_return: bool = True,
                depth: int = 5,
                use_return_locals: bool = False,
@@ -86,11 +86,11 @@ def trace_sync(traced_locs: List[Union[str, Path, types.ModuleType]],
 
 
 @contextlib.contextmanager
-def trace_sync_return(traced_locs: List[Union[str, Path, types.ModuleType]],
+def trace_sync_return(traced_locs: list[str | Path | types.ModuleType],
                       key: str = "trace",
-                      traced_types: Optional[Tuple[Type]] = None,
-                      traced_names: Optional[Set[str]] = None,
-                      traced_folders: Optional[Set[str]] = None,
+                      traced_types: tuple[type] | None = None,
+                      traced_names: set[str] | None = None,
+                      traced_folders: set[str] | None = None,
                       trace_return: bool = True,
                       depth: int = 5,
                       use_profile: bool = False,
@@ -118,11 +118,11 @@ def trace_sync_return(traced_locs: List[Union[str, Path, types.ModuleType]],
 
 
 @contextlib.asynccontextmanager
-async def trace(traced_locs: List[Union[str, Path, types.ModuleType]],
+async def trace(traced_locs: list[str | Path | types.ModuleType],
                 key: str = "trace",
-                traced_types: Optional[Tuple[Type]] = None,
-                traced_names: Optional[Set[str]] = None,
-                traced_folders: Optional[Set[str]] = None,
+                traced_types: tuple[type] | None = None,
+                traced_names: set[str] | None = None,
+                traced_folders: set[str] | None = None,
                 trace_return: bool = True,
                 depth: int = 5,
                 use_return_locals: bool = False,

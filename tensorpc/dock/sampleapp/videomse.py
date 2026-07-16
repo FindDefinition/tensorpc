@@ -11,7 +11,7 @@ from tensorpc.dock import mark_create_layout, mark_did_mount
 
 from tensorpc.dock.marker import mark_will_unmount
 from aiortc import VideoStreamTrack
-import cv2 
+import cv2
 from av import VideoFrame
 from av.container.output import OutputContainer
 from av.video.stream import VideoStream
@@ -20,7 +20,7 @@ VIDEO_CLOCK_RATE = 90000
 VIDEO_PTIME = 1 / 30  # 30fps
 VIDEO_TIME_BASE = fractions.Fraction(1, VIDEO_CLOCK_RATE)
 
-import numpy as np 
+import numpy as np
 
 def draw_heart(image, center, size, color, thickness=2):
     """
@@ -72,7 +72,7 @@ class SimpleVideoStreamTrack(VideoStreamTrack):
         self.fps = fps
         self._mouse_move_center: tuple[float, float] = (width // 2, height // 2)
         self._keyboard_move_center = (width // 2, height // 2)
-        self._cur_mouse_event: Optional[mui.PointerEvent] = None
+        self._cur_mouse_event: mui.PointerEvent | None = None
         # self._cur_mouse_events: dict[str, Optional[mui.PointerEvent]] = {
         self._cur_mouse_btn_state = {
             0: False,  # left
@@ -81,7 +81,7 @@ class SimpleVideoStreamTrack(VideoStreamTrack):
         }
 
         # }
-        self._cur_keyboard_events: dict[str, Optional[mui.KeyboardHoldEvent]] = {
+        self._cur_keyboard_events: dict[str, mui.KeyboardHoldEvent | None] = {
             "KeyW": None,
             "KeyA": None,
             "KeyS": None,
@@ -91,7 +91,7 @@ class SimpleVideoStreamTrack(VideoStreamTrack):
 
 
     def _heavy_compute(self, device):
-        import torch 
+        import torch
         # to avoid video generation block ui, we need to run model in thread.
         torch.cuda.set_device(device)
         pass
@@ -138,10 +138,10 @@ class SimpleVideoStreamTrack(VideoStreamTrack):
                 self._cur_keyboard_events[k] = None
         # draw keyboard heart
         draw_heart(
-            frame, 
-            center=self._keyboard_move_center, 
-            size=3, 
-            color=(0, 0, 255), 
+            frame,
+            center=self._keyboard_move_center,
+            size=3,
+            color=(0, 0, 255),
             thickness=2
         )
         text_to_write = [
@@ -161,30 +161,30 @@ class SimpleVideoStreamTrack(VideoStreamTrack):
 
 class FragmentMP4Encoder:
     def __init__(self):
-        self._cur_container: Optional[OutputContainer] = None
-        self._cur_stream: Optional[VideoStream] = None
-        self._output_buffer: Optional[io.BytesIO] = None
+        self._cur_container: OutputContainer | None = None
+        self._cur_stream: VideoStream | None = None
+        self._output_buffer: io.BytesIO | None = None
 
     def _setup_container_and_stream(self, width: int, height: int):
         output_buffer = io.BytesIO()
         # Key options: 'format', 'flush_packets', and 'movflags'
         output_container = av.open(
-            output_buffer, 
-            mode='w', 
-            format='mp4', 
+            output_buffer,
+            mode='w',
+            format='mp4',
             options={
-                'flush_packets': '1', 
+                'flush_packets': '1',
                 'movflags': 'frag_keyframe+empty_moov+default_base_moof'}
         )
         fps = 30 # example frame rate
         # Set keyint_min and g options to ensure regular keyframes
         stream = output_container.add_stream(
-            'libx264', 
-            rate=fps, 
+            'libx264',
+            rate=fps,
             options={
-                'keyint_min': str(fps), 
-                'g': str(fps), 
-                'sc_threshold': '0', 
+                'keyint_min': str(fps),
+                'g': str(fps),
+                'sc_threshold': '0',
                 'tune': 'zerolatency'
             }
         )
@@ -197,10 +197,10 @@ class FragmentMP4Encoder:
         self._output_buffer = output_buffer
         self.start_ts = time.time()
 
-    def encode(self, frame: av.VideoFrame) -> Optional[bytes]:
+    def encode(self, frame: av.VideoFrame) -> bytes | None:
         if self._cur_container is None:
             self._setup_container_and_stream(frame.width, frame.height)
-        assert self._cur_stream is not None 
+        assert self._cur_stream is not None
         assert self._cur_container is not None
         assert self._output_buffer is not None
         should_stop = False
@@ -222,10 +222,10 @@ class FragmentMP4Encoder:
             return data
         return None
 
-    def close(self) -> Optional[bytes]:
+    def close(self) -> bytes | None:
         if self._cur_container is None:
-            return None 
-        assert self._cur_stream is not None 
+            return None
+        assert self._cur_stream is not None
         assert self._cur_container is not None
         assert self._output_buffer is not None
         for packet in self._cur_stream.encode(None):
@@ -237,7 +237,7 @@ class FragmentMP4Encoder:
         self._output_buffer = None
         return data
 
-USE_IMAGE = False 
+USE_IMAGE = False
 class VideoRTCStreamApp:
     @mark_create_layout
     def my_layout(self):
@@ -296,20 +296,20 @@ class VideoRTCStreamApp:
         # output_buffer = io.BytesIO()
         # # Key options: 'format', 'flush_packets', and 'movflags'
         # output_container = av.open(
-        #     output_buffer, 
-        #     mode='w', 
-        #     format='mp4', 
+        #     output_buffer,
+        #     mode='w',
+        #     format='mp4',
         #     options={'flush_packets': '1', 'movflags': 'frag_keyframe+empty_moov+default_base_moof'}
         # )
         # fps = 30 # example frame rate
         # # Set keyint_min and g options to ensure regular keyframes
         # stream = output_container.add_stream(
-        #     'libx264', 
-        #     rate=fps, 
+        #     'libx264',
+        #     rate=fps,
         #     options={
-        #         'keyint_min': str(fps), 
-        #         'g': str(fps), 
-        #         'sc_threshold': '0', 
+        #         'keyint_min': str(fps),
+        #         'g': str(fps),
+        #         'sc_threshold': '0',
         #         'tune': 'zerolatency'
         #     }
         # )
@@ -320,7 +320,7 @@ class VideoRTCStreamApp:
 
         # while True:
         #     if ev.is_set():
-        #         break 
+        #         break
         #     frame = await self.track.recv()
         #     # img = frame.to_ndarray(format="rgb24")
         #     # await self.image.show(img)
@@ -336,7 +336,7 @@ class VideoRTCStreamApp:
         encoder = FragmentMP4Encoder()
         while True:
             if ev.is_set():
-                break 
+                break
             frame = await self.track.recv()
             data = encoder.encode(frame)
             if data is not None:
@@ -391,16 +391,16 @@ def main():
     output_buffer = io.BytesIO()
     # Key options: 'format', 'flush_packets', and 'movflags'
     output_container = av.open(
-        "/mnt/personal/yanyan/tensorpc/debug.mp4", 
-        mode='w', 
-        format='mp4', 
+        "/mnt/personal/yanyan/tensorpc/debug.mp4",
+        mode='w',
+        format='mp4',
         options={'flush_packets': '1', 'movflags': 'frag_keyframe+empty_moov'}
     )
     fps = 30 # example frame rate
     # Set keyint_min and g options to ensure regular keyframes
     stream = output_container.add_stream(
-        'libx264', 
-        rate=fps, 
+        'libx264',
+        rate=fps,
         options={'keyint_min': str(fps), 'g': str(fps), 'sc_threshold': '0', 'tune': 'zerolatency'}
     )
     stream.width = 640  # example width
@@ -413,14 +413,14 @@ def main():
 
     for frame_i in range(total_frames):
         # Create a dummy frame (replace with actual frame data)
-        img = np.zeros((480, 640, 3), dtype=np.uint8) 
+        img = np.zeros((480, 640, 3), dtype=np.uint8)
         # ... modify img ...
 
         frame = av.VideoFrame.from_ndarray(img, format='rgb24')
 
         # Set PTS (Presentation Time Stamp) manually
         # The time base of the stream should be used for PTS calculation
-        frame.pts = frame_i 
+        frame.pts = frame_i
 
         for packet in stream.encode(frame):
             output_container.mux(packet)

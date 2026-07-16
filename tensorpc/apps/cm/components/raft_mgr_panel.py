@@ -14,7 +14,7 @@ from tensorpc.utils.pyspyutil import PyspyTraceMode, fetch_pyspy_info
 
 
 def _get_terminal_menus(term: terminal.AsyncSSHTerminal):
-    
+
     return mui.MenuList([
         mui.MenuItem("Clear", "Clear", iconSize="small", iconFontSize="small")
     ], term).prop(
@@ -24,11 +24,11 @@ def _get_terminal_menus(term: terminal.AsyncSSHTerminal):
 
 class RaftManagerPanel(mui.FlexBox):
 
-    def __init__(self, is_raft_node: bool, group_id: str, uid: str, dm: mui.DataModel, 
+    def __init__(self, is_raft_node: bool, group_id: str, uid: str, dm: mui.DataModel,
                 master_action_fn: Callable[[RaftMgrActions], mui.CORO_ANY],
-                debug_panel_fn: Optional[Callable[..., Awaitable[None]]],
-                fetch_pyspy_info_fn: Optional[Callable[[PyspyTraceMode, bool], Awaitable[None]]],
-                draft: WorkerUISSHState, term: Optional[terminal.AsyncSSHTerminal], default_path: str = "default"):
+                debug_panel_fn: Callable[..., Awaitable[None]] | None,
+                fetch_pyspy_info_fn: Callable[[PyspyTraceMode, bool], Awaitable[None]] | None,
+                draft: WorkerUISSHState, term: terminal.AsyncSSHTerminal | None, default_path: str = "default"):
         self._uid = uid
         self._draft = draft
         self._remote_term_key = UniqueTreeId.from_parts([group_id, WorkerUIType.TERMINAL.value]).uid_encoded
@@ -57,8 +57,8 @@ class RaftManagerPanel(mui.FlexBox):
         cared_menu_acts = [RaftMgrActions.RECONNECT_ALL_CLIENT, RaftMgrActions.CLEAR_ALL_TERMINALS]
         for action in RaftMgrActions:
             if action in cared_menu_acts:
-                menu_items.append(mui.MenuItem(action.value, action.value, 
-                    confirmMessage="Are You Sure?", 
+                menu_items.append(mui.MenuItem(action.value, action.value,
+                    confirmMessage="Are You Sure?",
                     confirmTitle=f"Dangerous Operation ({action.value})"))
         menu_items.extend([
             mui.MenuItem("divider1", divider=True),
@@ -187,7 +187,7 @@ class RaftManagerPanel(mui.FlexBox):
         # self.dm.event_storage_fetched.on(self._init_fields_when_fetch_model)
         master_draft = draft
         if is_raft_node:
-            start_or_cancel_btn.bind_pfl_query(dm, 
+            start_or_cancel_btn.bind_pfl_query(dm,
                 icon=(WorkerUISSHState.get_common_query, "start_or_cancel_icon"),
                 disabled=(WorkerUISSHState.get_common_query, "not_leader_disabled"))
             kill_btn.bind_pfl_query(dm, disabled=(WorkerUISSHState.get_common_query, "stop_btn_disabled"))
@@ -210,7 +210,7 @@ class RaftManagerPanel(mui.FlexBox):
 
     async def _on_term_menu(self, item_id: str):
         if self._terminal is None:
-            return 
+            return
         if item_id == "Clear":
             await self._terminal.clear()
         else:
@@ -249,11 +249,11 @@ class RaftManagerPanel(mui.FlexBox):
 
     async def _fetch_pyspy_local(self, mode: PyspyTraceMode):
         if mode == PyspyTraceMode.SERVER_PROCESS or mode == PyspyTraceMode.LOCAL_AIO_TASKS:
-            pid = None 
+            pid = None
         else:
-            assert self._terminal is not None 
+            assert self._terminal is not None
             state = self._terminal.get_current_state()
-            assert state is not None 
+            assert state is not None
             pid = state.pid
         try:
             return await fetch_pyspy_info(mode, parent_pid=pid)

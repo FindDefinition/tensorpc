@@ -23,7 +23,7 @@ from tensorpc.dock.components import chart
 from tensorpc.dock.core.component import as_dict_no_undefined
 
 
-def get_args(t: Any) -> Tuple[Any, ...]:
+def get_args(t: Any) -> tuple[Any, ...]:
     return getattr(t, "__args__", None) or ()
 
 
@@ -62,13 +62,13 @@ class TestEnum(enum.Enum):
 @dataclasses.dataclass
 class WTF1:
     d: int
-    e: List[Tuple[int, Dict[str, int]]]
+    e: list[tuple[int, dict[str, int]]]
 
 
 @dataclasses.dataclass
 class WTF:
     a: int
-    b: Union[int, float]
+    b: int | float
     x: Literal["WTF", "WTF1"]
     c: bool = False
     e: str = "RTX"

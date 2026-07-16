@@ -22,8 +22,8 @@ from typing import List, Tuple
 
 
 def layout_rectangles_with_priority(
-        rectangles: List[Tuple[int, int, int]],
-        bounding_width: int) -> List[Tuple[int, int, Tuple[int, int]]]:
+        rectangles: list[tuple[int, int, int]],
+        bounding_width: int) -> list[tuple[int, int, tuple[int, int]]]:
     # author: copilot
     # Sort rectangles by height
     rectangles_with_index = [(i, x) for i, x in enumerate(rectangles)]
@@ -31,8 +31,8 @@ def layout_rectangles_with_priority(
 
     # Initialize variables
     x, y, row_height = 0, 0, 0
-    layout: List[Tuple[int, int,
-                       Tuple[int, int]]] = [(0, 0, (0, 0))
+    layout: list[tuple[int, int,
+                       tuple[int, int]]] = [(0, 0, (0, 0))
                                             for _ in range(len(rectangles))]
 
     # Layout rectangles
@@ -59,9 +59,7 @@ class GridPreviewContainer(mui.FlexBox):
     def __init__(self,
                  preview_layout: mui.FlexBox,
                  name: str,
-                 close_callback: Optional[Callable[[],
-                                                   Coroutine[None, None,
-                                                             None]]] = None):
+                 close_callback: Callable[[], Coroutine[None, None, None]] | None = None):
         super().__init__({
             "header":
             mui.HBox([
@@ -102,20 +100,20 @@ class _GridLayoutedItem:
 class GridPreviewLayout(mui.FlexBox):
 
     def __init__(self,
-                 init_children: Dict[str, Any],
-                 tree_root: Optional[UserObjTreeProtocol] = None,
+                 init_children: dict[str, Any],
+                 tree_root: UserObjTreeProtocol | None = None,
                  max_cols: int = 4,
                  width_rate: int = 4,
                  height_rate: int = 4,
                  use_typename_as_title: bool = False) -> None:
         self._init_children = init_children
         self._tree_root = tree_root
-        self._type_to_handler_object: Dict[Type[Any], ObjectLayoutHandler] = {}
+        self._type_to_handler_object: dict[type[Any], ObjectLayoutHandler] = {}
         # self._default_handler = DefaultHandler()
         self.max_cols = max_cols
         self.width_rate = width_rate
         self.height_rate = height_rate
-        self.grid_items: List[_GridLayoutedItem] = []
+        self.grid_items: list[_GridLayoutedItem] = []
         self.use_typename_as_title = use_typename_as_title
         super().__init__()
         self.init_add_layout([*self._layout_func()])
@@ -126,7 +124,7 @@ class GridPreviewLayout(mui.FlexBox):
                 return x.layout_item.obj
         raise KeyError(name)
 
-    def _check_type_support_preview(self, type: Type) -> bool:
+    def _check_type_support_preview(self, type: type) -> bool:
         if type in self._type_to_handler_object:
             return True
         reload_mgr = self.flow_app_comp_core.reload_mgr
@@ -147,10 +145,10 @@ class GridPreviewLayout(mui.FlexBox):
 
         reload_mgr = appctx.get_reload_manager()
         is_dcls = dataclasses.is_dataclass(obj)
-        preview_layout: Optional[mui.FlexBox] = None
+        preview_layout: mui.FlexBox | None = None
         metas = reload_mgr.query_type_method_meta(obj_type, True, True)
         special_methods = FlowSpecialMethods(metas)
-        handler: Optional[ObjectLayoutHandler] = None
+        handler: ObjectLayoutHandler | None = None
         if obj_type in self._type_to_handler_object:
             handler = self._type_to_handler_object[obj_type]
         elif is_dcls and DataClassesType in self._type_to_handler_object:
@@ -166,7 +164,7 @@ class GridPreviewLayout(mui.FlexBox):
                             obj, metas, reload_mgr)
             else:
                 obj_qualname = get_qualname_of_type(type(obj))
-                handler_type: Optional[Type[ObjectLayoutHandler]] = None
+                handler_type: type[ObjectLayoutHandler] | None = None
                 if obj is not None:
                     # check standard type first, if not found, check datasetclass type.
                     if obj_type in ALL_OBJECT_LAYOUT_HANDLERS:
@@ -199,11 +197,11 @@ class GridPreviewLayout(mui.FlexBox):
         else:
             return None
 
-    def _layout_items_inplace(self, items: Dict[str, _GridLayoutItem]):
+    def _layout_items_inplace(self, items: dict[str, _GridLayoutItem]):
         cols = self.width_rate * self.max_cols
 
-        preview_layouts_before_packing: List[Tuple[str, mui.FlexBox,
-                                                   Tuple[int, int,
+        preview_layouts_before_packing: list[tuple[str, mui.FlexBox,
+                                                   tuple[int, int,
                                                          int], bool]] = []
         for name, grid_item in items.items():
             layout_w = int(round(grid_item.item_cfg.width * self.width_rate))
@@ -226,9 +224,9 @@ class GridPreviewLayout(mui.FlexBox):
             item.item_cfg.h = layout_h
 
     def _grid_layout_items_to_ui_items(
-            self, name_to_grid_items: Dict[str, _GridLayoutItem],
+            self, name_to_grid_items: dict[str, _GridLayoutItem],
             use_typename_as_title: bool):
-        grid_items: List[_GridLayoutedItem] = []
+        grid_items: list[_GridLayoutedItem] = []
         for name, grid_layout_item in name_to_grid_items.items():
             obj = grid_layout_item.obj
             obj_type = type(obj)
@@ -259,14 +257,14 @@ class GridPreviewLayout(mui.FlexBox):
             self.set_flow_event_context_creator(
                 lambda: init_root.enter_context(init_root))
         cols = self.width_rate * self.max_cols
-        name_to_grid_item: Dict[str, _GridLayoutItem] = {}
+        name_to_grid_item: dict[str, _GridLayoutItem] = {}
         for name, obj in self._init_children.items():
             grid_item = self._parse_obj_to_grid_item(obj)
             if grid_item is None:
                 continue
             name_to_grid_item[name] = grid_item
         self._layout_items_inplace(name_to_grid_item)
-        grid_items: List[
+        grid_items: list[
             _GridLayoutedItem] = self._grid_layout_items_to_ui_items(
                 name_to_grid_item, self.use_typename_as_title)
         # res.init_add_layout([
@@ -305,15 +303,15 @@ class GridPreviewLayout(mui.FlexBox):
         self.set_flow_event_context_creator(
             lambda: tree_root.enter_context(tree_root))
 
-    async def set_new_items(self, item: Dict[str, Any]):
-        name_to_grid_item: Dict[str, _GridLayoutItem] = {}
+    async def set_new_items(self, item: dict[str, Any]):
+        name_to_grid_item: dict[str, _GridLayoutItem] = {}
         for name, obj in item.items():
             grid_item = self._parse_obj_to_grid_item(obj)
             if grid_item is None:
                 continue
             name_to_grid_item[name] = grid_item
         self._layout_items_inplace(name_to_grid_item)
-        grid_items: List[
+        grid_items: list[
             _GridLayoutedItem] = self._grid_layout_items_to_ui_items(
                 name_to_grid_item, self.use_typename_as_title)
         self.grid_items = grid_items
@@ -326,8 +324,8 @@ class GridPreviewLayout(mui.FlexBox):
                                     rowHeight=50)
         ])
 
-    async def update_items(self, item: Dict[str, Any]):
-        name_to_grid_item: Dict[str, _GridLayoutItem] = {}
+    async def update_items(self, item: dict[str, Any]):
+        name_to_grid_item: dict[str, _GridLayoutItem] = {}
         prev_layouted_items = self.grid_items.copy()
         name_to_prev_layouted_items = {
             x.grid_item.name: x
@@ -345,7 +343,7 @@ class GridPreviewLayout(mui.FlexBox):
             for x in name_to_prev_layouted_items.values()
         })
         self._layout_items_inplace(name_to_grid_item)
-        grid_items: List[
+        grid_items: list[
             _GridLayoutedItem] = self._grid_layout_items_to_ui_items(
                 name_to_grid_item, self.use_typename_as_title)
         cols = self.width_rate * self.max_cols
@@ -357,8 +355,8 @@ class GridPreviewLayout(mui.FlexBox):
                                     rowHeight=50)
         ])
 
-    async def delete_items(self, item: List[str]):
-        name_to_grid_item: Dict[str, _GridLayoutItem] = {}
+    async def delete_items(self, item: list[str]):
+        name_to_grid_item: dict[str, _GridLayoutItem] = {}
         prev_layouted_items = self.grid_items.copy()
         name_to_prev_layouted_items = {
             x.grid_item.name: x
@@ -372,7 +370,7 @@ class GridPreviewLayout(mui.FlexBox):
             for x in name_to_prev_layouted_items.values()
         })
         self._layout_items_inplace(name_to_grid_item)
-        grid_items: List[
+        grid_items: list[
             _GridLayoutedItem] = self._grid_layout_items_to_ui_items(
                 name_to_grid_item, self.use_typename_as_title)
         cols = self.width_rate * self.max_cols

@@ -33,14 +33,14 @@ class EventEmitter(Generic[KT, Unpack[VTs]]):
     this class.
 
     Most events are registered with an emitter via the `on` and `once`
-    methods, and fired with the `emit` method. 
+    methods, and fired with the `emit` method.
 
     All callbacks are handled in a synchronous, blocking manner. As in node.js,
     raised exceptions are not automatically handled for you---you must catch
     your own exceptions, and treat them accordingly.
     """
     def __init__(self) -> None:
-        self._events: Dict[
+        self._events: dict[
             KT,
             "OrderedDict[Callable[[Unpack[VTs]], Any], Callable[[Unpack[VTs]], Any]]",
         ] = dict()
@@ -61,10 +61,9 @@ class EventEmitter(Generic[KT, Unpack[VTs]]):
     def on(
         self,
         event: KT,
-        f: Optional[Callable[[Unpack[VTs]], Any]] = None,
-        f_key: Optional[Callable[..., Any]] = None,
-    ) -> Union[Callable[[Unpack[VTs]], Any], Callable[
-        [Callable[[Unpack[VTs]], Any]], Callable[[Unpack[VTs]], Any]]]:
+        f: Callable[[Unpack[VTs]], Any] | None = None,
+        f_key: Callable[..., Any] | None = None,
+    ) -> Callable[[Unpack[VTs]], Any] | Callable[[Callable[[Unpack[VTs]], Any]], Callable[[Unpack[VTs]], Any]]:
         """Registers the function `f` to the event name `event`, if provided.
 
         If `f` isn't provided, this method calls `EventEmitter#listens_to`, and
@@ -114,7 +113,7 @@ class EventEmitter(Generic[KT, Unpack[VTs]]):
         """
         def on(
             f: Callable[[Unpack[VTs]], Any],
-            f_key: Optional[Callable[..., Any]] = None,
+            f_key: Callable[..., Any] | None = None,
         ) -> Callable[[Unpack[VTs]], Any]:
             self._add_event_handler(event, f if f_key is None else f_key, f)
             return f
@@ -125,7 +124,7 @@ class EventEmitter(Generic[KT, Unpack[VTs]]):
         self,
         event: KT,
         f: Callable[[Unpack[VTs]], Any],
-        f_key: Optional[Callable[..., Any]] = None
+        f_key: Callable[..., Any] | None = None
     ) -> Callable[[Unpack[VTs]], Any]:
         """Register the function `f` to the event name `event`:
 
@@ -191,7 +190,7 @@ class EventEmitter(Generic[KT, Unpack[VTs]]):
                 return bool(self._events[event])
             else:
                 return False
-                
+
     def _add_event_handler(self, event: KT, k: Callable[[Unpack[VTs]], Any],
                            v: Callable[[Unpack[VTs]], Any]):
         # Fire 'new_listener' *before* adding the new listener!
@@ -218,14 +217,14 @@ class EventEmitter(Generic[KT, Unpack[VTs]]):
     def _emit_run(
         self,
         f: Callable[[Unpack[VTs]], Any],
-        args: Tuple[Unpack[VTs]],
+        args: tuple[Unpack[VTs]],
     ) -> None:
         f(*args)
 
     async def _emit_run_async(
         self,
         f: Callable[[Unpack[VTs]], Any],
-        args: Tuple[Unpack[VTs]],
+        args: tuple[Unpack[VTs]],
     ) -> None:
         coro = f(*args)
         if inspect.iscoroutine(coro):
@@ -233,7 +232,7 @@ class EventEmitter(Generic[KT, Unpack[VTs]]):
         else:
             return coro
 
-    def event_names(self) -> Set[KT]:
+    def event_names(self) -> set[KT]:
         """Get a set of events that this emitter is listening to."""
         return set(self._events.keys())
 
@@ -294,7 +293,7 @@ class EventEmitter(Generic[KT, Unpack[VTs]]):
                 type(args.exc), args.exc, args.exc.__traceback__)
             print("Uncaught exception in event emitter:")
             print("".join(tb))
-            return False 
+            return False
         else:
             for f in funcs:
                 self._emit_exc_run(f, args)
@@ -377,7 +376,7 @@ class EventEmitter(Generic[KT, Unpack[VTs]]):
     def once(
         self,
         event: KT,
-        f: Optional[Callable[[Unpack[VTs]], Any]] = None,
+        f: Callable[[Unpack[VTs]], Any] | None = None,
     ) -> Callable:
         """The same as `ee.on`, except that the listener is automatically
         removed after being called.
@@ -418,7 +417,7 @@ class EventEmitter(Generic[KT, Unpack[VTs]]):
         with self._lock:
             self._remove_listener(event, f)
 
-    def remove_all_listeners(self, event: Optional[KT] = None) -> None:
+    def remove_all_listeners(self, event: KT | None = None) -> None:
         """Remove all listeners attached to `event`.
         If `event` is `None`, remove all listeners on all events.
         """
@@ -428,7 +427,7 @@ class EventEmitter(Generic[KT, Unpack[VTs]]):
             else:
                 self._events = dict()
 
-    def listeners(self, event: KT) -> List[Callable[[Unpack[VTs]], Any]]:
+    def listeners(self, event: KT) -> list[Callable[[Unpack[VTs]], Any]]:
         """Returns a list of all listeners registered to the `event`."""
         return list(self._events.get(event, OrderedDict()).keys())
 

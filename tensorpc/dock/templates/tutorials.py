@@ -7,7 +7,7 @@ class App:
     @mark_create_layout
     def my_layout(self):
         tutorials_path = PACKAGE_ROOT / "examples" / "tutorials"
-        tutorials: Dict[str, Any] = {}
+        tutorials: dict[str, Any] = {}
         paths = list(tutorials_path.rglob("*.md"))
         paths.sort(key=lambda p: list(map(int,
                                           p.stem.split("-")[0].split("."))))

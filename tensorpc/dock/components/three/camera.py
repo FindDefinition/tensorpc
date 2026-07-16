@@ -1,9 +1,9 @@
 from typing_extensions import Annotated, Literal, TypeAlias
 from typing import (Union, Any, Optional)
-import enum 
-import base64 
+import enum
+import base64
 
-import numpy as np 
+import numpy as np
 from pydantic import field_validator
 
 import tensorpc.core.dataclass_dispatch as dataclasses
@@ -25,14 +25,13 @@ class PerspectiveCamera(Object3dContainerBase[PerspectiveCameraProps,
     def __init__(
         self,
         make_default: bool = True,
-        fov: Union[float, Undefined] = undefined,
-        aspect: Union[float, Undefined] = undefined,
-        near: Union[float, Undefined] = undefined,
-        far: Union[float, Undefined] = undefined,
+        fov: float | Undefined = undefined,
+        aspect: float | Undefined = undefined,
+        near: float | Undefined = undefined,
+        far: float | Undefined = undefined,
         position: Vector3Type = (0, 0, 1),
         up: Vector3Type = (0, 0, 1),
-        children: Optional[Union[list[ThreeComponentType],
-                                 dict[str, ThreeComponentType]]] = None
+        children: list[ThreeComponentType] | dict[str, ThreeComponentType] | None = None
     ) -> None:
         if children is None:
             children = {}
@@ -61,10 +60,10 @@ class PerspectiveCamera(Object3dContainerBase[PerspectiveCameraProps,
 
 @dataclasses.dataclass
 class OrthographicCameraProps(Object3dContainerBaseProps):
-    makeDefault: Union[bool, Undefined] = undefined
-    zoom: Union[float, Undefined] = undefined
-    near: Union[float, Undefined] = undefined
-    far: Union[float, Undefined] = undefined
+    makeDefault: bool | Undefined = undefined
+    zoom: float | Undefined = undefined
+    near: float | Undefined = undefined
+    far: float | Undefined = undefined
 
 
 class OrthographicCamera(Object3dContainerBase[OrthographicCameraProps,
@@ -73,13 +72,12 @@ class OrthographicCamera(Object3dContainerBase[OrthographicCameraProps,
     def __init__(
         self,
         make_default: bool = True,
-        near: Union[float, Undefined] = undefined,
-        far: Union[float, Undefined] = undefined,
-        zoom: Union[float, Undefined] = undefined,
+        near: float | Undefined = undefined,
+        far: float | Undefined = undefined,
+        zoom: float | Undefined = undefined,
         position: Vector3Type = (0, 0, 1),
         up: Vector3Type = (0, 0, 1),
-        children: Optional[Union[list[ThreeComponentType],
-                                 dict[str, ThreeComponentType]]] = None
+        children: list[ThreeComponentType] | dict[str, ThreeComponentType] | None = None
     ) -> None:
         if children is None:
             children = {}
@@ -108,22 +106,22 @@ class OrthographicCamera(Object3dContainerBase[OrthographicCameraProps,
 
 @dataclasses.dataclass
 class OrbitControlProps(ThreeBasicProps):
-    enableDamping: Union[bool, Undefined] = undefined
-    dampingFactor: Union[NumberType, Undefined] = undefined
-    minDistance: Union[NumberType, Undefined] = undefined
-    maxDistance: Union[NumberType, Undefined] = undefined
-    minPolarAngle: Union[NumberType, Undefined] = undefined
-    maxPolarAngle: Union[NumberType, Undefined] = undefined
-    minZoom: Union[NumberType, Undefined] = undefined
-    maxZoom: Union[NumberType, Undefined] = undefined
-    enableZoom: Union[bool, Undefined] = undefined
-    zoomSpeed: Union[NumberType, Undefined] = undefined
-    enableRotate: Union[bool, Undefined] = undefined
-    rotateSpeed: Union[NumberType, Undefined] = undefined
-    enablePan: Union[bool, Undefined] = undefined
-    panSpeed: Union[NumberType, Undefined] = undefined
-    keyPanSpeed: Union[NumberType, Undefined] = undefined
-    makeDefault: Union[bool, Undefined] = undefined
+    enableDamping: bool | Undefined = undefined
+    dampingFactor: NumberType | Undefined = undefined
+    minDistance: NumberType | Undefined = undefined
+    maxDistance: NumberType | Undefined = undefined
+    minPolarAngle: NumberType | Undefined = undefined
+    maxPolarAngle: NumberType | Undefined = undefined
+    minZoom: NumberType | Undefined = undefined
+    maxZoom: NumberType | Undefined = undefined
+    enableZoom: bool | Undefined = undefined
+    zoomSpeed: NumberType | Undefined = undefined
+    enableRotate: bool | Undefined = undefined
+    rotateSpeed: NumberType | Undefined = undefined
+    enablePan: bool | Undefined = undefined
+    panSpeed: NumberType | Undefined = undefined
+    keyPanSpeed: NumberType | Undefined = undefined
+    makeDefault: bool | Undefined = undefined
 
 
 # "rotate" | "dolly" | "truck" | "offset" | "zoom" | "none"
@@ -133,41 +131,40 @@ MouseButtonType: TypeAlias = Literal["rotate", "dolly", "truck", "offset",
 
 @dataclasses.dataclass
 class MouseButtonConfig:
-    left: Union[Undefined, MouseButtonType] = undefined
-    middle: Union[Undefined, MouseButtonType] = undefined
-    right: Union[Undefined, MouseButtonType] = undefined
-    wheel: Union[Undefined, MouseButtonType] = undefined
+    left: Undefined | MouseButtonType = undefined
+    middle: Undefined | MouseButtonType = undefined
+    right: Undefined | MouseButtonType = undefined
+    wheel: Undefined | MouseButtonType = undefined
 
 
 @dataclasses.dataclass
 class CameraControlProps(ThreeBasicProps):
-    dampingFactor: Union[NumberType, Undefined] = undefined
-    smoothTime: Union[NumberType, Undefined] = undefined
-    draggingSmoothTime: Union[NumberType, Undefined] = undefined
+    dampingFactor: NumberType | Undefined = undefined
+    smoothTime: NumberType | Undefined = undefined
+    draggingSmoothTime: NumberType | Undefined = undefined
 
-    minDistance: Union[NumberType, Undefined] = undefined
-    maxDistance: Union[NumberType, Undefined] = undefined
-    minPolarAngle: Union[NumberType, Undefined] = undefined
-    maxPolarAngle: Union[NumberType, Undefined] = undefined
-    minZoom: Union[NumberType, Undefined] = undefined
-    maxZoom: Union[NumberType, Undefined] = undefined
-    polarRotateSpeed: Union[NumberType, Undefined] = undefined
-    azimuthRotateSpeed: Union[NumberType, Undefined] = undefined
-    truckSpeed: Union[NumberType, Undefined] = undefined
-    dollySpeed: Union[NumberType, Undefined] = undefined
-    verticalDragToForward: Union[bool, Undefined] = undefined
-    keyboardFront: Union[bool, Undefined] = undefined
-    keyboardMoveSpeed: Union[NumberType, Undefined] = undefined
-    keyboardElevateSpeed: Union[NumberType, Undefined] = undefined
+    minDistance: NumberType | Undefined = undefined
+    maxDistance: NumberType | Undefined = undefined
+    minPolarAngle: NumberType | Undefined = undefined
+    maxPolarAngle: NumberType | Undefined = undefined
+    minZoom: NumberType | Undefined = undefined
+    maxZoom: NumberType | Undefined = undefined
+    polarRotateSpeed: NumberType | Undefined = undefined
+    azimuthRotateSpeed: NumberType | Undefined = undefined
+    truckSpeed: NumberType | Undefined = undefined
+    dollySpeed: NumberType | Undefined = undefined
+    verticalDragToForward: bool | Undefined = undefined
+    keyboardFront: bool | Undefined = undefined
+    keyboardMoveSpeed: NumberType | Undefined = undefined
+    keyboardElevateSpeed: NumberType | Undefined = undefined
 
-    infinityDolly: Union[bool, Undefined] = undefined
-    makeDefault: Union[bool, Undefined] = undefined
-    mouseButtons: Union[MouseButtonConfig, Undefined] = undefined
+    infinityDolly: bool | Undefined = undefined
+    makeDefault: bool | Undefined = undefined
+    mouseButtons: MouseButtonConfig | Undefined = undefined
     # used to sync object 3ds based on camera position and rotation.
     # keep in mind that this won't affact position/rotation of those objects in BACKEND.
     # you need to due with them in backend.
-    syncObject3ds: Union[list[Union[Object3dBase, Object3dContainerBase]],
-                         Undefined] = undefined
+    syncObject3ds: list[Object3dBase | Object3dContainerBase] | Undefined = undefined
 
 
 class MapControl(ThreeComponentBase[OrbitControlProps]):
@@ -205,7 +202,7 @@ class CameraControl(ThreeComponentBase[CameraControlProps]):
         x: right
         y: up
         z: negative forward
-    when we look at negative z axis and keep screen is y up and x right, 
+    when we look at negative z axis and keep screen is y up and x right,
     the rotation of camera is zero.
     """
 
@@ -238,7 +235,7 @@ class CameraControl(ThreeComponentBase[CameraControlProps]):
         return self._update_props_base(propcls)
 
     async def set_cam2world(self,
-                            cam2world: Union[list[float], np.ndarray],
+                            cam2world: list[float] | np.ndarray,
                             distance: float,
                             fov_angle: float = -1,
                             update_now: bool = False):
@@ -247,7 +244,7 @@ class CameraControl(ThreeComponentBase[CameraControlProps]):
         TODO currently we use a simple way to set cam2world, the
             rotation is limited by fixed camera up. so only cam2world[:, 2]
             is used in set_cam2world.
-        Args: 
+        Args:
             cam2world: camera to world matrix, 4x4 ndaray or 16 list, R|T, not R/T
                 the coordinate system is right hand, x right, y up, z negative forward
             distance: camera orbit target distance.
@@ -271,7 +268,7 @@ class CameraControl(ThreeComponentBase[CameraControlProps]):
 
     async def set_lookat(self, origin: list[float], target: list[float]):
         """
-        Args: 
+        Args:
             origin: camera position
             target: lookat target
         """

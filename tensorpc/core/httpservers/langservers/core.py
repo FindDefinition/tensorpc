@@ -28,7 +28,7 @@ def _patch_uri(uri: str, prefix: str):
 
 class AsyncJsonRpcStreamReader:
 
-    def __init__(self, reader: asyncio.StreamReader, need_prefix_dict: dict[str, str], prefix: Optional[str] = None):
+    def __init__(self, reader: asyncio.StreamReader, need_prefix_dict: dict[str, str], prefix: str | None = None):
         self._rfile = reader
         self._prefix = prefix
         self._need_prefix_dict = need_prefix_dict
@@ -119,15 +119,15 @@ class AsyncJsonRpcStreamWriter:
 
 class LanguageServerHandler:
     def __init__(self):
-        self._prefix: Optional[str] = None 
+        self._prefix: str | None = None
 
-    def set_prefix(self, prefix: Optional[str]):
+    def set_prefix(self, prefix: str | None):
         self._prefix = prefix
 
     async def handle_ls_open(self, request):
         # graph_id = os.getenv("TENSORPC_FLOW_GRAPH_ID")
         # node_id = os.getenv("TENSORPC_FLOW_NODE_ID")
-        prefix = self._prefix 
+        prefix = self._prefix
         # if graph_id is not None and node_id is not None:
         #     prefix = self._get_lsp_prefix(graph_id, node_id)
         # prefix = None
@@ -138,8 +138,8 @@ class LanguageServerHandler:
             ls_cmd = ["python", "-m", "tensorpc.cli.pyright_launch"]
         else:
             raise NotImplementedError
-        task: Optional[asyncio.Task] = None
-        aproc: Optional[asyncio.subprocess.Process] = None
+        task: asyncio.Task | None = None
+        aproc: asyncio.subprocess.Process | None = None
         try:
             ws = web.WebSocketResponse()
             await ws.prepare(request)

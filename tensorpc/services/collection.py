@@ -13,14 +13,13 @@
 # limitations under the License.
 
 import dataclasses
+from multiprocessing.queues import Queue as MultiprocessingQueue
 from pathlib import Path
 import queue
 import threading
-from typing import Any, Callable, Optional, Union, List, Dict
-import multiprocessing
+from typing import Callable
 import sys
 from tensorpc import marker, prim, AsyncRemoteManager
-import traceback
 import asyncio
 import numpy as np
 import time
@@ -139,8 +138,7 @@ class ProcessObserver:
 
     def __init__(
             self,
-            q: Optional[Union[queue.Queue,
-                              multiprocessing.Queue]] = None) -> None:
+            q: queue.Queue | MultiprocessingQueue | None = None) -> None:
         self.q = q
 
     @marker.mark_server_event(event_type=ServiceEventType.BeforeServerStart)
@@ -174,7 +172,7 @@ class ProcessObserveManager:
     def __init__(self) -> None:
         is_sync_server = prim.get_server_exposed_props().is_sync
         self._lock = asyncio.Lock()
-        self.clients: Dict[str, AsyncRemoteManager] = {}
+        self.clients: dict[str, AsyncRemoteManager] = {}
         self.is_sync_server = is_sync_server
 
     @marker.mark_server_event(event_type=marker.ServiceEventType.Init)
@@ -197,7 +195,7 @@ class ProcessObserveManager:
         stdn_ev = prim.get_async_shutdown_event()
         shut_task = asyncio.create_task(stdn_ev.wait())
 
-        wait_tasks: List[asyncio.Task] = [
+        wait_tasks: list[asyncio.Task] = [
             shut_task, asyncio.create_task(asyncio.sleep(1))
         ]
 
@@ -207,7 +205,7 @@ class ProcessObserveManager:
                                            return_when=asyncio.FIRST_COMPLETED)
             if shut_task in done:
                 break
-            wait_tasks: List[asyncio.Task] = [
+            wait_tasks: list[asyncio.Task] = [
                 shut_task, asyncio.create_task(asyncio.sleep(1))
             ]
             for identifier, client in self.clients.items():
@@ -222,7 +220,7 @@ class HandlerItem:
     type: str
     handler: Callable
     once: bool = False
-    loop: Optional[asyncio.AbstractEventLoop] = None
+    loop: asyncio.AbstractEventLoop | None = None
 
 
 class ArgServer(SimpleRPCHandler):
@@ -232,10 +230,10 @@ class ArgServer(SimpleRPCHandler):
     run python code and store results to this service.
     """
 
-    def on(self, event: str, f: Callable, force_replace: bool = False, once: bool = False, loop: Optional[asyncio.AbstractEventLoop] = None):
+    def on(self, event: str, f: Callable, force_replace: bool = False, once: bool = False, loop: asyncio.AbstractEventLoop | None = None):
         return super().on(event, f, force_replace, once, loop)
 
-    def once(self, event: str, f: Callable, force_replace: bool = False, loop: Optional[asyncio.AbstractEventLoop] = None):
+    def once(self, event: str, f: Callable, force_replace: bool = False, loop: asyncio.AbstractEventLoop | None = None):
         return self.on(event, f, force_replace, True, loop)
 
     def off(self, event: str):
@@ -243,5 +241,4 @@ class ArgServer(SimpleRPCHandler):
 
     async def call_event(self, event: str, *args, **kwargs):
         return await super().call_event(event, *args, **kwargs)
-
 

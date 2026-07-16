@@ -11,6 +11,6 @@ class TreeDragTarget:
     tab_id: str = ""
     source_comp_uid: str = ""
 
-    context_creator: Optional[Callable[[], ContextManager]] = None
+    context_creator: Callable[[], ContextManager] | None = None
 
     userdata: Any = None

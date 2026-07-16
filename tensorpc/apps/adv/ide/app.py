@@ -19,7 +19,7 @@ from tensorpc.apps.adv.config import ADVNewNodeConfig, ADVNodeCMConfig, ADVPaneC
 from tensorpc.apps.adv.model import (ADVEdgeModel, ADVFlowModel,
                                      ADVHandlePrefix, ADVNodeFlags,
                                      ADVNodeHandle, ADVNodeModel,
-                                     ADVNodeRefInfo, ADVNodeType, 
+                                     ADVNodeRefInfo, ADVNodeType,
                                      ADVProject, ADVRoot,
                                      InlineCode)
 
@@ -72,7 +72,7 @@ class ADVIdeApp:
             # mui.MenuItem(id=NodeContextMenu.EnterNested.name, label=NodeContextMenu.EnterNested.value),
             mui.MenuItem(id=NodeContextMenu.ConfigureNode.value, label=NodeContextMenu.ConfigureNode.value),
             mui.MenuItem(id="divider0", divider=True),
-            mui.MenuItem(id=NodeContextMenu.DeleteNode.value, label=NodeContextMenu.DeleteNode.value, 
+            mui.MenuItem(id=NodeContextMenu.DeleteNode.value, label=NodeContextMenu.DeleteNode.value,
                 confirmTitle="Are you sure to delete this node?", confirmMessage="This action cannot be undo."),
 
         ]
@@ -91,7 +91,7 @@ class ADVIdeApp:
                 ADVHandlePrefix.Output: 1
             },
         }
-        self.graph.prop(targetValidConnectMap=target_conn_valid_map, 
+        self.graph.prop(targetValidConnectMap=target_conn_valid_map,
             selectNodesOnDrag=False, debounce=300)
 
         self.graph.event_node_context_menu.on(self.handle_node_cm)
@@ -99,9 +99,9 @@ class ADVIdeApp:
         detail = mui.JsonEditor()
         editor = mui.MonacoEditor("", "python", "default").prop(flex=1, minHeight=0, minWidth=0)
         editor_acts: list[mui.MonacoEditorAction] = [
-            mui.MonacoEditorAction(id="ToggleEditableAreas", 
+            mui.MonacoEditorAction(id="ToggleEditableAreas",
                 label="Toggle Editable Areas", contextMenuOrder=1.5,
-                contextMenuGroupId="tensorpc-editor-action", 
+                contextMenuGroupId="tensorpc-editor-action",
             ),
         ]
 
@@ -170,9 +170,9 @@ class ADVIdeApp:
         detail_ct.bind_fields(condition=f"{cur_root_proj.draft_get_selected_node()} is not None")
 
         binder = models.flow.BaseFlowModelBinder(
-            self.graph, 
+            self.graph,
             self.dm.get_model,
-            cur_model_draft, 
+            cur_model_draft,
             self.model_to_ui_node,
             to_ui_edge=self.model_to_ui_edge,
             to_model_edge=self.ui_to_model_edge,
@@ -203,7 +203,7 @@ class ADVIdeApp:
         return mui.HBox([
             self.dm,
         ]).prop(width="100%", height="100%", overflow="hidden")
-    
+
     async def _code_editor_draft_change(self, draft_ev: DraftChangeEvent):
         select_node = draft_ev.new_value_dict["sel_node"]
         cur_fe_path = draft_ev.new_value_dict["cur_path"]
@@ -212,7 +212,7 @@ class ADVIdeApp:
             # print(cur_fe_path)
             # print("ASFASFASDASD")
             pair = ADVProject.get_flow_node_by_fe_path(adv_proj.flow, cur_fe_path + ["nodes", select_node[0]])
-            assert pair is not None 
+            assert pair is not None
             node = pair[1]
             node_gid = node.get_global_uid()
             frag = self._manager._get_flow_code_lineno_by_node_gid(node_gid)
@@ -233,7 +233,7 @@ class ADVIdeApp:
                     ]
                     # constrained_ranges = []
                     if frag.code_range[0] > 0:
-                        return await self.editor.write(frag.code, real_path_fs, line=frag.code_range[0], 
+                        return await self.editor.write(frag.code, real_path_fs, line=frag.code_range[0],
                             language="python", constrained_ranges=constrained_ranges)
                     else:
                         return await self.editor.write(frag.code, real_path_fs, language="python")
@@ -268,13 +268,13 @@ class ADVIdeApp:
                 mui.MenuItem(id=NodeContextMenu.EnterNested.value, label=NodeContextMenu.EnterNested.value),
                 mui.MenuItem(id=NodeContextMenu.ConfigureNode.value, label=NodeContextMenu.ConfigureNode.value),
                 mui.MenuItem(id="divider0", divider=True),
-                mui.MenuItem(id=NodeContextMenu.DeleteNode.value, label=NodeContextMenu.DeleteNode.value, 
+                mui.MenuItem(id=NodeContextMenu.DeleteNode.value, label=NodeContextMenu.DeleteNode.value,
                     confirmTitle="Are you sure to delete this node?", confirmMessage="This action cannot be undo."),
 
             ]
-        ui_node = flowui.Node(type="app", 
-            id=node.id, 
-            data=flowui.NodeData(component=comp, label=node.name, contextMenuItems=node_cm_items), 
+        ui_node = flowui.Node(type="app",
+            id=node.id,
+            data=flowui.NodeData(component=comp, label=node.name, contextMenuItems=node_cm_items),
             position=node.position,
             # disable interaction for inherited nodes.
             # user can unlock this by override in context menu.
@@ -318,7 +318,7 @@ class ADVIdeApp:
         new_path_val = cur_path_val + ['nodes', node_id]
         pair = cur_proj.get_flow_node_by_fe_path(cur_proj.flow, new_path_val)
         if pair is None:
-            return 
+            return
 
         if item_id == NodeContextMenu.EnterNested.value:
             node = pair[1]
@@ -329,7 +329,7 @@ class ADVIdeApp:
             draft = self.dm.get_draft().draft_get_cur_adv_project()
             # we have to clear selection before switch flow because xyflow don't support controlled selection.
             # xyflow will clear previous selection and send clear-selection event when flow is switched.
-            D.getitem_path_dynamic(draft.flow, draft.cur_path, Optional[ADVFlowModel]).selected_nodes = []
+            D.getitem_path_dynamic(draft.flow, draft.cur_path, ADVFlowModel | None).selected_nodes = []
             draft.cur_path = path + ['flow']
         elif item_id == NodeContextMenu.DeleteNode.value:
             change = self._manager.delete_node(pair[1].get_global_uid())
@@ -364,25 +364,25 @@ class ADVIdeApp:
         draft = self.dm.get_draft().draft_get_cur_adv_project()
         # we have to clear selection before switch flow because xyflow don't support controlled selection.
         # xyflow will clear previous selection and send clear-selection event when flow is switched.
-        D.getitem_path_dynamic(draft.flow, draft.cur_path, Optional[ADVFlowModel]).selected_nodes = []
+        D.getitem_path_dynamic(draft.flow, draft.cur_path, ADVFlowModel | None).selected_nodes = []
         draft.cur_path = res_path
 
     def _get_cur_flow_gid(self):
         cur_proj = self.dm.model.get_cur_adv_project()
         cur_path_val = cur_proj.cur_path
-        node: Optional[ADVNodeModel] = None
+        node: ADVNodeModel | None = None
         if not cur_path_val:
             flow_gid = ""
-            
+
         else:
             pair = cur_proj.get_flow_node_by_fe_path(cur_proj.flow, cur_path_val)
-            assert pair is not None 
+            assert pair is not None
             flow_gid = pair[1].get_global_uid()
             node = pair[1]
         return flow_gid, node
 
     async def _handle_pane_context_menu(self, data: flowui.PaneContextMenuEvent, target_flow_draft: Any):
-        
+
         # cur_model = self.dm.model.get_cur_adv_project().flow
         # node_ids = [n.id for n in cur_model.nodes.values()]
         # await self.graph.update_node_internals(node_ids)
@@ -392,7 +392,7 @@ class ADVIdeApp:
         else:
             flow_node_type = ADVNodeType(cur_flow_node.nType)
         add_node_items = [
-            ADVPaneContextMenu.AddFragment.value, ADVPaneContextMenu.AddGlobalScript.value, 
+            ADVPaneContextMenu.AddFragment.value, ADVPaneContextMenu.AddGlobalScript.value,
             ADVPaneContextMenu.AddSymbolGroup.value, ADVPaneContextMenu.AddNestedFragment.value,
             ADVPaneContextMenu.AddOutput.value, ADVPaneContextMenu.AddMarkdown.value,
             ADVPaneContextMenu.AddInlineFlowDesc.value, ADVPaneContextMenu.AddClass.value,
@@ -402,15 +402,15 @@ class ADVIdeApp:
             flags = 0
             if data.itemId == ADVPaneContextMenu.AddInlineFlowDesc.value:
                 flags = int(ADVNodeFlags.IS_INLINE_FLOW_DESC)
-            assert data.flowPosition is not None 
+            assert data.flowPosition is not None
             position = (data.flowPosition.x, data.flowPosition.y)
             inline_flows = self._manager.collect_all_inline_flow_names(cur_flow_gid)
             selects = [(n, n) for n in inline_flows]
             dynamic_enum_dict = {
                 "inline_flow_name": selects
             }
-            is_subflow = (data.itemId == ADVPaneContextMenu.AddNestedFragment.value or 
-                    data.itemId == ADVPaneContextMenu.AddClass.value) 
+            is_subflow = (data.itemId == ADVPaneContextMenu.AddNestedFragment.value or
+                    data.itemId == ADVPaneContextMenu.AddClass.value)
             await self.new_node_dialog.open_config_dialog(cfg, userdata={
                 "flow_gid": cur_flow_gid,
                 "ntype": nType,
@@ -420,7 +420,7 @@ class ADVIdeApp:
             }, root_exclude_ids=exc_fields, dynamic_enum_dict=dynamic_enum_dict)
         elif data.itemId == ADVPaneContextMenu.AddRef.value:
             all_ref_nodes = self._manager.collect_possible_ref_nodes(cur_flow_gid)
-            assert data.flowPosition is not None 
+            assert data.flowPosition is not None
 
             rich.print("ALL REFS", [n.id for n in all_ref_nodes])
             datas = []
@@ -459,7 +459,7 @@ class ADVIdeApp:
                 print(ev.path, ev.path in change.flow_code_changes)
                 if ev.path in change.flow_code_changes:
                     frag = self._manager._get_flow_code_lineno_by_node_gid(node_gid)
-                    assert frag is not None 
+                    assert frag is not None
                     constrained_ranges = [
                         mui.MonacoConstrainedRange(frag.code_range, node_gid, allowMultiline=True, decorationOptions=mui.MonacoModelDecoration(
                             className="monaco-editor-content-decoration", isWholeLine=True,
@@ -471,7 +471,7 @@ class ADVIdeApp:
                 await self._apply_flow_change(change)
         else:
             # markdown
-            assert ev.path is not None 
+            assert ev.path is not None
             node_gid = Path(ev.path).stem
             new_md_value = ev.value
             change = self._manager.modify_code_impl(node_gid, new_md_value)
@@ -498,7 +498,7 @@ class ADVIdeApp:
                 assert event.cfg.name.isidentifier()
         subflow = None
         position = event.userdata["position"]
-        impl: Optional[InlineCode] = None
+        impl: InlineCode | None = None
         if ntype == ADVNodeType.FRAGMENT:
             if is_subflow:
                 subflow = ADVFlowModel(nodes={}, edges={})
@@ -523,7 +523,7 @@ class ADVIdeApp:
             """)
         else:
             raise NotImplementedError
-        inlinesf_name = None 
+        inlinesf_name = None
         if cfg.inline_flow_name != "":
             inlinesf_name = cfg.inline_flow_name
         node = ADVNodeModel(
@@ -542,7 +542,7 @@ class ADVIdeApp:
         change = self._manager.add_new_node(flow_gid, node)
         await self._apply_flow_change(change)
 
-    async def _handle_new_ref_node(self, gid: str, position: tuple[mui.NumberType, mui.NumberType], inline_flow_name: Optional[str]):
+    async def _handle_new_ref_node(self, gid: str, position: tuple[mui.NumberType, mui.NumberType], inline_flow_name: str | None):
         cur_flow_gid, _ = self._get_cur_flow_gid()
 
         import_path, node_id = ADVNodeModel.extract_path_and_id(gid)
@@ -570,7 +570,7 @@ class ADVIdeApp:
         async with self.dm.draft_update(post_ev_creator=post_ev_ct) as draft:
             # draft = self.dm.get_draft().draft_get_cur_adv_project()
             self._manager.create_draft_updates_from_change(draft.draft_get_cur_adv_project(), change)
-        rich.print(change.get_short_repr()) 
+        rich.print(change.get_short_repr())
 
     async def _handle_edge_change(self, changed_edges: list[str]):
         cur_flow_gid, _ = self._get_cur_flow_gid()
@@ -598,7 +598,7 @@ def _main():
     rich.print(path_to_code.keys())
     # for flow_id, fcache in manager._flow_node_gid_to_cache.items():
 
-    #     assert fcache.parser._flow_parse_result is not None 
+    #     assert fcache.parser._flow_parse_result is not None
     #     parse_res = fcache.parser._flow_parse_result
     #     path = ".".join(parse_res.get_path_list())
     #     code_lines = parse_res.generated_code_lines

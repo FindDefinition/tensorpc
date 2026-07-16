@@ -48,10 +48,10 @@ class RemoteObject(object):
     output_shared_mem: np.ndarray
     num_blocks: int
     """
-    _stub: Optional[remote_object_pb2_grpc.RemoteObjectStub]
+    _stub: remote_object_pb2_grpc.RemoteObjectStub | None
 
     def __init__(self,
-                 channel: Optional[grpc.Channel],
+                 channel: grpc.Channel | None,
                  name="",
                  print_stdout=True):
 
@@ -141,7 +141,7 @@ class RemoteObject(object):
     def remote_call(self,
                     key: str,
                     *args,
-                    rpc_timeout: Optional[int] = None,
+                    rpc_timeout: int | None = None,
                     rpc_callback="",
                     rpc_flags: int = rpc_msg_pb2.PickleArray,
                     **kwargs) -> Any:
@@ -156,7 +156,7 @@ class RemoteObject(object):
     def remote_json_call(self,
                          key: str,
                          *args,
-                         rpc_timeout: Optional[int] = None,
+                         rpc_timeout: int | None = None,
                          rpc_callback="",
                          rpc_flags: int = rpc_msg_pb2.JsonArray,
                          **kwargs) -> Any:
@@ -190,7 +190,7 @@ class RemoteObject(object):
     def remote_generator(self,
                          key: str,
                          *args,
-                         timeout: Optional[int] = None,
+                         timeout: int | None = None,
                          rpc_callback="",
                          rpc_flags: int = rpc_msg_pb2.PickleArray,
                          **kwargs) -> Any:
@@ -206,7 +206,7 @@ class RemoteObject(object):
                       key: str,
                       stream_iter,
                       *args,
-                      timeout: Optional[int] = None,
+                      timeout: int | None = None,
                       rpc_flags: int = rpc_msg_pb2.PickleArray,
                       **kwargs) -> Any:
         flags = rpc_flags
@@ -231,7 +231,7 @@ class RemoteObject(object):
                   key: str,
                   stream_iter,
                   *args,
-                  timeout: Optional[int] = None,
+                  timeout: int | None = None,
                   rpc_flags: int = rpc_msg_pb2.PickleArray,
                   **kwargs):
         flags = rpc_flags
@@ -276,7 +276,7 @@ class RemoteObject(object):
         self.stub.ServerShutdown(rpc_msg_pb2.HealthCheckRequest())
 
     def health_check(self, wait_for_ready=False,
-                           timeout=None) -> Dict[str, float]:
+                           timeout=None) -> dict[str, float]:
         t = time.time()
         response = self.stub.HealthCheck(rpc_msg_pb2.HealthCheckRequest(),
             wait_for_ready=wait_for_ready,
@@ -290,7 +290,7 @@ class RemoteObject(object):
     def _prepare_relay_reqs(self,
                             urls: list[str],
                             type: RelayCallType,
-                            rpc_timeout: Optional[int] = None,
+                            rpc_timeout: int | None = None,
                             rpc_flags: int = rpc_msg_pb2.PickleArray):
         relay_data = {
             "urls": urls,
@@ -299,16 +299,16 @@ class RemoteObject(object):
         }
         relay_bin = core_io.dumps_method(relay_data, rpc_flags)
         res = core_io.to_protobuf_stream([relay_bin], "", rpc_flags)
-        return res 
+        return res
 
     def chunked_stream_remote_call(
             self,
             key: str,
             stream_iter,
             rpc_flags: int = rpc_msg_pb2.PickleArray,
-            rpc_timeout: Optional[int] = None,
+            rpc_timeout: int | None = None,
             rpc_chunk_size: int = 256 * 1024,
-            rpc_relay_urls: Optional[list[str]] = None) -> Iterator[Any]:
+            rpc_relay_urls: list[str] | None = None) -> Iterator[Any]:
         # assert key in self.func_dict
         flags = rpc_flags
 
@@ -354,15 +354,15 @@ class RemoteObject(object):
                             key,
                             *args,
                             rpc_flags: int = rpc_msg_pb2.PickleArray,
-                            rpc_timeout: Optional[int] = None,
-                                  rpc_relay_urls: Optional[list[str]] = None,
+                            rpc_timeout: int | None = None,
+                                  rpc_relay_urls: list[str] | None = None,
                             **kwargs) -> Any:
 
         def stream_generator():
             yield (args, kwargs)
 
         count = 0
-        res: Optional[_PlaceHolder] = _PlaceHolder()
+        res: _PlaceHolder | None = _PlaceHolder()
         for res in self.chunked_stream_remote_call(key,
                                                    stream_generator(),
                                                    rpc_flags=rpc_flags,
@@ -486,6 +486,6 @@ def simple_remote_call(addr, key, *args, rpc_timeout=None, **kwargs):
         return robj.remote_call(key, *args, rpc_timeout=rpc_timeout, **kwargs)
 
 
-def simple_chunk_call(addr, key, *args, rpc_timeout: Optional[int] = None, rpc_relay_urls: Optional[list[str]] = None, **kwargs):
+def simple_chunk_call(addr, key, *args, rpc_timeout: int | None = None, rpc_relay_urls: list[str] | None = None, **kwargs):
     with RemoteManager(addr) as robj:
         return robj.chunked_remote_call(key, *args, rpc_timeout=rpc_timeout, rpc_relay_urls=rpc_relay_urls, **kwargs)

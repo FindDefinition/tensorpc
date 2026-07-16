@@ -1,11 +1,11 @@
 from tensorpc.dock import mui, three, plus, appctx, mark_create_layout, flowui, models
 
 from typing import Callable, Coroutine, Literal, Optional, Any
-import rich 
-import sys 
+import rich
+import sys
 
 class RefNodeSelectDialog(mui.Dialog):
-    def __init__(self, on_click: Callable[[str, tuple[mui.NumberType, mui.NumberType], Optional[str]], Coroutine[Any, Any, None]]):
+    def __init__(self, on_click: Callable[[str, tuple[mui.NumberType, mui.NumberType], str | None], Coroutine[Any, Any, None]]):
         self.title = mui.Typography().prop(variant="body1")
         self.qname = mui.Typography().prop(variant="caption", enableTooltipWhenOverflow=True)
 
@@ -41,7 +41,7 @@ class RefNodeSelectDialog(mui.Dialog):
             ]),
             self.content,
         ])
-        self.prop(overflow="hidden", title="Create Ref Node", 
+        self.prop(overflow="hidden", title="Create Ref Node",
             display="flex", dialogMaxWidth=False, fullWidth=False,
             width="75vw", height="75vh", includeFormControl=False, flexDirection="column")
 
@@ -49,7 +49,7 @@ class RefNodeSelectDialog(mui.Dialog):
 
     async def _handle_click(self, event: mui.Event):
         gid = event.get_keys_checked()[0]
-        inlineflow_name = None 
+        inlineflow_name = None
         if self.inline_flow_select.value is not None:
             inlineflow_name = self.inline_flow_select.value["label"]
         try:

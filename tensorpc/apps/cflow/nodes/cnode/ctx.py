@@ -17,11 +17,11 @@ class ComputeFlowNodeContext:
 
 
 COMPUTE_FLOW_NODE_CONTEXT_VAR: contextvars.ContextVar[
-    Optional[ComputeFlowNodeContext]] = contextvars.ContextVar(
+    ComputeFlowNodeContext | None] = contextvars.ContextVar(
         "computeflow_node_context_v2", default=None)
 
 
-def get_compute_flow_node_context() -> Optional[ComputeFlowNodeContext]:
+def get_compute_flow_node_context() -> ComputeFlowNodeContext | None:
     return COMPUTE_FLOW_NODE_CONTEXT_VAR.get()
 
 
@@ -45,6 +45,6 @@ def enter_flow_ui_node_context(node_id: str, state: Any, state_draft: Any):
 def get_node_state_draft(state_ty: type[T]) -> tuple[T, T]:
     ctx = get_compute_flow_node_context()
     assert ctx is not None, "No context found for node state draft"
-    state = ctx.state 
+    state = ctx.state
     assert isinstance(state, state_ty), f"Node state is not of type {state_ty}"
     return state, cast_any_draft_to_dataclass(ctx.state_draft, state_ty)

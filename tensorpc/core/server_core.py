@@ -40,11 +40,11 @@ class ServerMeta:
 
 @dataclasses.dataclass
 class ServerDistributedMeta:
-    rank: int 
-    world_size: int 
+    rank: int
+    world_size: int
 
     mode: Literal["torch_gloo", "torch_nccl", "torch_gloo_nccl", "none"] = "none"
-    torch_pg: Optional[Any] = None  # torch.distributed.ProcessGroup
+    torch_pg: Any | None = None  # torch.distributed.ProcessGroup
 
     _inited: bool = False
 
@@ -52,7 +52,7 @@ class ServerDistributedMeta:
         if self._inited:
             return
         if self.mode.startswith("torch"):
-            import torch 
+            import torch
             import torch.distributed as dist
             if self.mode == "torch_gloo":
                 dist.init_process_group(backend="gloo")
@@ -75,7 +75,7 @@ class ServerDistributedMeta:
             assert self.rank == 0 and self.world_size == 1
         self._inited = True
 
-    def all_gather_object(self, obj: Any) -> List[Any]:
+    def all_gather_object(self, obj: Any) -> list[Any]:
         if self.mode.startswith("torch"):
             assert self.torch_pg is not None
             import torch.distributed as dist
@@ -106,8 +106,8 @@ class _ExposedServerProps(object):
     """
 
     def __init__(self, exec_lock, service_units, shutdown_event, local_url,
-                 is_sync: bool, server_meta: ServerMeta, lsp_handler: LanguageServerHandler, 
-                 dist_meta: Optional[ServerDistributedMeta] = None):
+                 is_sync: bool, server_meta: ServerMeta, lsp_handler: LanguageServerHandler,
+                 dist_meta: ServerDistributedMeta | None = None):
         self.exec_lock = exec_lock
         self.service_units = service_units
         self.shutdown_event = shutdown_event
@@ -115,9 +115,9 @@ class _ExposedServerProps(object):
         self.is_sync = is_sync
         self.server_meta = server_meta
         self.dist_meta = dist_meta
-        self.http_client_session: Optional[aiohttp.ClientSession] = None
-        self._async_shutdown_event: Optional[asyncio.Event] = None
-        self._executor: Optional[Executor] = None
+        self.http_client_session: aiohttp.ClientSession | None = None
+        self._async_shutdown_event: asyncio.Event | None = None
+        self._executor: Executor | None = None
         self.lsp_handler = lsp_handler
 
     @property
@@ -133,7 +133,7 @@ class ServerContext(object):
                  service_key=None,
                  json_call=False,
                  is_loopback_call: bool = False,
-                 rpc_end_event: Optional[asyncio.Event] = None):
+                 rpc_end_event: asyncio.Event | None = None):
         self.rpc_end_event = rpc_end_event
         self.exposed_props = exposed_props
         self.service_key = service_key
@@ -144,7 +144,7 @@ class ServerContext(object):
 class ServerGlobalContext(object):
 
     def __init__(self, local_url: str, is_sync: bool, server_meta: ServerMeta):
-        self.http_client_session: Optional[aiohttp.ClientSession] = None
+        self.http_client_session: aiohttp.ClientSession | None = None
         self.local_url = local_url
         self.is_sync = is_sync
         self.server_meta = server_meta
@@ -155,10 +155,10 @@ SERVER_RPC_CONTEXT = {}
 CONTEXT_LOCK = threading.Lock()
 
 # we need contextvars to support service context in asyncio
-SERVER_RPC_CONTEXT_VAR: contextvars.ContextVar[Optional[ServerContext]] = contextvars.ContextVar("service_rpc_context",
+SERVER_RPC_CONTEXT_VAR: contextvars.ContextVar[ServerContext | None] = contextvars.ContextVar("service_rpc_context",
                                                 default=None)
 # we need contextvars to support service context in asyncio
-SERVER_GLOBAL_CONTEXT_VAR: contextvars.ContextVar[Optional[ServerGlobalContext]] = contextvars.ContextVar("service_context",
+SERVER_GLOBAL_CONTEXT_VAR: contextvars.ContextVar[ServerGlobalContext | None] = contextvars.ContextVar("service_context",
                                                    default=None)
 
 
@@ -192,7 +192,7 @@ def get_global_context() -> ServerGlobalContext:
 class ServiceCore(object):
 
     def __init__(self, local_url: str, service_def: ServiceDef, is_sync: bool,
-                 server_meta: ServerMeta, dist_meta: Optional[ServerDistributedMeta] = None):
+                 server_meta: ServerMeta, dist_meta: ServerDistributedMeta | None = None):
         self._exec_lock = threading.Lock()
         self.local_url = local_url
         self.shutdown_event = threading.Event()
@@ -223,7 +223,7 @@ class ServiceCore(object):
         self._shutdown_handler_lock = asyncio.Lock()
         self._is_exit_async_run = False
 
-        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._loop: asyncio.AbstractEventLoop | None = None
 
 
     async def _init_async_members(self):
@@ -253,7 +253,7 @@ class ServiceCore(object):
 
     def _remote_exception_dict(self,
                                e: BaseException,
-                               detail: Optional[Any] = None):
+                               detail: Any | None = None):
         if detail is None:
             detail = traceback.format_exc()
         exception_json = {"error": type(e).__qualname__, "detail": detail}
@@ -263,7 +263,7 @@ class ServiceCore(object):
         return self.service_units.get_all_service_metas_json()
 
     @contextlib.contextmanager
-    def enter_exec_context(self, service_key=None, json_call=False, is_loopback_call: bool = False, rpc_end_event: Optional[asyncio.Event] = None):
+    def enter_exec_context(self, service_key=None, json_call=False, is_loopback_call: bool = False, rpc_end_event: asyncio.Event | None = None):
         ctx = ServerContext(self._exposed_props, service_key, json_call, is_loopback_call, rpc_end_event)
         assert SERVER_RPC_CONTEXT_VAR is not None
         token = SERVER_RPC_CONTEXT_VAR.set(ctx)
@@ -312,7 +312,7 @@ class ServiceCore(object):
             kwargs,
             service_type=serviceunit.ServiceType.Normal,
             json_call=False,
-            rpc_end_event: Optional[asyncio.Event] = None):
+            rpc_end_event: asyncio.Event | None = None):
         is_exception = False
         try:
             # no lock here, user must use 'get_exec_lock' to get global lock
@@ -467,7 +467,7 @@ class ProtobufServiceCore(ServiceCore):
         del res_func
         return res
 
-    async def remote_call_async(self, request: rpc_msg_pb2.RemoteCallRequest, rpc_end_event: Optional[asyncio.Event] = None):
+    async def remote_call_async(self, request: rpc_msg_pb2.RemoteCallRequest, rpc_end_event: asyncio.Event | None = None):
         self._reset_timeout()
         args, kwargs = self._process_data(request.arrays, request.flags)
         res_func, is_exc = await self.execute_async_service(
@@ -539,7 +539,7 @@ class ProtobufServiceCore(ServiceCore):
         res, is_exc = await self.execute_async_service(request.service_key,
                                                        args,
                                                        kwargs,
-                                                       json_call=True)        
+                                                       json_call=True)
         if is_exc:
             return rpc_msg_pb2.RemoteJsonCallReply(exception=res)
         if json_only:
@@ -776,7 +776,7 @@ class ProtobufServiceCore(ServiceCore):
                                                       flags=flags)
 
     async def chunked_remote_call_async(
-            self, request_iter: AsyncIterator[rpc_msg_pb2.RemoteCallStream], done_event: Optional[asyncio.Event] = None):
+            self, request_iter: AsyncIterator[rpc_msg_pb2.RemoteCallStream], done_event: asyncio.Event | None = None):
         self._reset_timeout()
         from_stream = core_io.FromBufferStream()
         async for req, (args, kwargs) in from_stream.generator_async(request_iter):

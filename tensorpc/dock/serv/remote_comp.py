@@ -46,8 +46,8 @@ class MountedAppMeta:
     url: str
     port: int
     key: str
-    prefixes: List[str]
-    remote_gen_queue: Optional[asyncio.Queue] = None
+    prefixes: list[str]
+    remote_gen_queue: asyncio.Queue | None = None
 
     @property
     def url_with_port(self):
@@ -60,9 +60,9 @@ class AppObject:
     send_loop_queue: "asyncio.Queue[AppEvent]"
     shutdown_ev: asyncio.Event
     mount_ev: asyncio.Event
-    send_loop_task: Optional[asyncio.Task] = None
+    send_loop_task: asyncio.Task | None = None
     obj: Any = None
-    mounted_app_meta: Optional[MountedAppMeta] = None
+    mounted_app_meta: MountedAppMeta | None = None
 
 """
 Distributed test cmd:
@@ -74,16 +74,16 @@ torchrun --nproc_per_node=2 -m tensorpc.dock.serve_remote --port 50051,50052 --d
 """
 
 class RemoteComponentService:
-    def __init__(self, init_apps: Optional[dict[str, str]] = None) -> None:
-        self._app_objs: Dict[str, AppObject] = {}
+    def __init__(self, init_apps: dict[str, str] | None = None) -> None:
+        self._app_objs: dict[str, AppObject] = {}
         self.shutdown_ev = asyncio.Event()
         self.shutdown_ev.clear()
-        self._ft_group: Optional[FaultToleranceRPCGroup] = None
-        self._dist_urls: Optional[List[str]] = None
-        self._is_master = True 
+        self._ft_group: FaultToleranceRPCGroup | None = None
+        self._dist_urls: list[str] | None = None
+        self._is_master = True
         self._rank_prefix = ""
         self._init_apps = init_apps
-        self._dist_meta: Optional[ServerDistributedMeta] = None
+        self._dist_meta: ServerDistributedMeta | None = None
 
         self._dist_call_tasks_dict: dict[str, asyncio.Task] = {}
 
@@ -98,9 +98,9 @@ class RemoteComponentService:
         if dist_meta is not None:
             self._dist_meta = dist_meta
             dist_meta.init_backend()
-            rank = dist_meta.rank 
+            rank = dist_meta.rank
             self._rank_prefix = f"[{rank}]"
-            port = get_server_meta().port 
+            port = get_server_meta().port
             url = f"localhost:{port}"
             dist_urls = dist_meta.all_gather_object(url)
             set_worker_state_serv_key = get_service_key_by_type(RemoteComponentService, RemoteComponentService.set_worker_state_on_master.__name__)
@@ -114,7 +114,7 @@ class RemoteComponentService:
                 await self._set_layout_object_internal(key, cls_path, raise_on_fail=True)
 
     async def set_worker_state_on_master(self, state: FTStateBase):
-        assert self._ft_group is not None 
+        assert self._ft_group is not None
         return await self._ft_group.set_worker_state(state)
 
     async def remove_layout_object(self, key: str):
@@ -134,15 +134,15 @@ class RemoteComponentService:
     def has_layout_object(self, key: str):
         return key in self._app_objs
 
-    async def set_layout_object(self, key: str, obj: Union[str, FlexBox, Any], **app_create_kwargs):
+    async def set_layout_object(self, key: str, obj: str | FlexBox | Any, **app_create_kwargs):
         # assert prim.is_loopback_call()
         return await self._set_layout_object_internal(key, obj, raise_on_fail=True, **app_create_kwargs)
-    
-    async def _set_layout_object_internal(self, key: str, obj: Union[str, FlexBox, Any], raise_on_fail: bool, **app_create_kwargs):
+
+    async def _set_layout_object_internal(self, key: str, obj: str | FlexBox | Any, raise_on_fail: bool, **app_create_kwargs):
         reload_mgr = AppReloadManager(ALL_OBSERVED_FUNCTIONS)
         disable_auto_reload = True
-        dynamic_app_cls: Optional[ReloadableDynamicClass] = None
-        app_su: Optional[ServiceUnit] = None
+        dynamic_app_cls: ReloadableDynamicClass | None = None
+        app_su: ServiceUnit | None = None
         if isinstance(obj, str):
             # enable auto reload for regular app.
             REMOTE_APP_SERV_LOGGER.warning("%sCreate remote comp app %s from class %s", self._rank_prefix, key, obj)
@@ -226,7 +226,7 @@ class RemoteComponentService:
         return self._app_objs[key].app.root, self._app_objs[key].app
 
     async def mount_app(self, key: str, url: str, port: int,
-                        prefixes: List[str], remote_gen_queue: Optional[asyncio.Queue] = None):
+                        prefixes: list[str], remote_gen_queue: asyncio.Queue | None = None):
         assert key in self._app_objs, key
         app_obj = self._app_objs[key]
         if app_obj.mounted_app_meta is not None:
@@ -259,7 +259,7 @@ class RemoteComponentService:
         # gid, nid = split_unique_node_id(node_uid)
         # app_obj.app.app_storage.set_graph_node_id(gid, nid)
         REMOTE_APP_SERV_LOGGER.warning("%sMount remote comp %s to %s", self._rank_prefix, key, app_obj.mounted_app_meta.url_with_port)
-        # event (remote mount) must be handled async, because it may send event to frontend, 
+        # event (remote mount) must be handled async, because it may send event to frontend,
         # the app send loop isn't ready before mount_app returns.
         asyncio.create_task(self._send_remote_mount(app_obj), name="send remote mount")
         # with enter_app_context(app_obj.app):
@@ -292,7 +292,7 @@ class RemoteComponentService:
         # if app_obj.send_loop_task is not None:
         #     await app_obj.send_loop_task
 
-    async def get_layout_dict(self, key: str, prefixes: List[str]):
+    async def get_layout_dict(self, key: str, prefixes: list[str]):
         assert key in self._app_objs
         app_obj = self._app_objs[key]
         lay = await app_obj.app._get_app_layout()
@@ -306,7 +306,7 @@ class RemoteComponentService:
         return lay
 
     async def mount_app_generator(self, key: str,
-                        prefixes: List[str], url: str = "", port: int = -1):
+                        prefixes: list[str], url: str = "", port: int = -1):
         REMOTE_APP_SERV_LOGGER.warning("Start remote comp %s (Generator)", key)
         assert key in self._app_objs, key
         app_obj = self._app_objs[key]
@@ -315,7 +315,7 @@ class RemoteComponentService:
             queue = asyncio.Queue()
             if self._ft_group is not None:
                 client_coro = await self._run_dist_call_get_coro(
-                    key, RemoteComponentService.mount_app.__name__, 
+                    key, RemoteComponentService.mount_app.__name__,
                     key, url, port, prefixes
                 )
                 await asyncio.gather(client_coro, self.mount_app(key, url, port, prefixes, queue))
@@ -347,7 +347,7 @@ class RemoteComponentService:
                                     ev.sent_event.set()
                                     ev.sent_event = None
                         elif isinstance(ev, RemoteCompEvent):
-                            yield ev 
+                            yield ev
                         wait_queue_task = asyncio.create_task(queue.get(), name="wait for queue")
                     except StopAsyncIteration:
                         for task in pending:
@@ -360,12 +360,12 @@ class RemoteComponentService:
                     break
         except:
             REMOTE_APP_SERV_LOGGER.exception("Unknown Error in App %s", key)
-            raise 
+            raise
         finally:
             REMOTE_APP_SERV_LOGGER.warning("Unmount remote comp %s (Generator)", key)
             if self._ft_group is not None:
                 client_coro = await self._run_dist_call_get_coro(
-                    key, RemoteComponentService.unmount_app.__name__, 
+                    key, RemoteComponentService.unmount_app.__name__,
                     key, is_local_call=True
                 )
                 await asyncio.gather(client_coro, self.unmount_app(key, is_local_call=True))
@@ -378,7 +378,7 @@ class RemoteComponentService:
         # assert mount_meta is not None
         shut_task = asyncio.create_task(app_obj.shutdown_ev.wait(), name="shutdown")
         send_task = asyncio.create_task(app_obj.send_loop_queue.get(), name="wait for queue")
-        wait_tasks: List[asyncio.Task] = [
+        wait_tasks: list[asyncio.Task] = [
             shut_task, send_task
         ]
         try:
@@ -398,7 +398,7 @@ class RemoteComponentService:
                     # we got app event, but
                     # remote component isn't mounted, ignore app event
                     send_task = asyncio.create_task(app_obj.send_loop_queue.get(), name="wait for queue")
-                    wait_tasks: List[asyncio.Task] = [
+                    wait_tasks: list[asyncio.Task] = [
                         shut_task, send_task
                     ]
                     if ev.sent_event is not None:
@@ -406,7 +406,7 @@ class RemoteComponentService:
                     continue
                 # ev.uid = app_obj.mounted_app_meta.node_uid
                 send_task = asyncio.create_task(app_obj.send_loop_queue.get(), name="wait for queue")
-                wait_tasks: List[asyncio.Task] = [shut_task, send_task]
+                wait_tasks: list[asyncio.Task] = [shut_task, send_task]
                 # when user use additional event such as RemoteCompEvent, regular app event may be empty.
                 shouldn_t_set_sent_ev = False
                 if self._ft_group is None or self._is_master:
@@ -414,7 +414,7 @@ class RemoteComponentService:
                     if ev.type_event_tuple:
                         assert app_obj.mounted_app_meta.remote_gen_queue is not None
                         await app_obj.mounted_app_meta.remote_gen_queue.put(ev)
-                        shouldn_t_set_sent_ev = True 
+                        shouldn_t_set_sent_ev = True
                 # trigger sent event here.
                 if not shouldn_t_set_sent_ev:
                     if ev.sent_event is not None:
@@ -449,13 +449,13 @@ class RemoteComponentService:
         return res
 
     async def _run_dist_call_get_coro(self, call_key: str, method_name: str, *args, **kwargs):
-        assert self._ft_group is not None 
+        assert self._ft_group is not None
         task_uuid = f"{call_key}-{uuid.uuid4().hex}"
         await (self._ft_group.master_call_all_client(
-            get_service_key_by_type(RemoteComponentService, RemoteComponentService.run_dist_call_create_task.__name__), 
+            get_service_key_by_type(RemoteComponentService, RemoteComponentService.run_dist_call_create_task.__name__),
             set(), method_name, task_uuid, *args, **kwargs))
         return self._ft_group.master_call_all_client(
-            get_service_key_by_type(RemoteComponentService, RemoteComponentService.run_dist_call_wait_task.__name__), 
+            get_service_key_by_type(RemoteComponentService, RemoteComponentService.run_dist_call_wait_task.__name__),
             set(), task_uuid)
 
     async def handle_msg_from_remote_comp(self, key: str, rpc_key: str, event: RemoteCompEvent):
@@ -463,7 +463,7 @@ class RemoteComponentService:
         tasks: list[Coroutine[None, None, Any]] = []
         if self._ft_group is not None and self._is_master:
             client_coro = await self._run_dist_call_get_coro(
-                key, RemoteComponentService.handle_msg_from_remote_comp.__name__, 
+                key, RemoteComponentService.handle_msg_from_remote_comp.__name__,
                 key, rpc_key, event
             )
             tasks.append(client_coro)
@@ -474,7 +474,7 @@ class RemoteComponentService:
         else:
             return (await asyncio.gather(*tasks))[0]
 
-    def _patch_app_event(self, ev: AppEvent, prefixes: List[str], app: App,):
+    def _patch_app_event(self, ev: AppEvent, prefixes: list[str], app: App,):
         for _, ui_ev in ev.type_event_tuple:
             if isinstance(ui_ev, UpdateComponentsEvent):
                 comp_dict = app.root._get_uid_encoded_to_comp_dict()
@@ -498,26 +498,26 @@ class RemoteComponentService:
                 is_sync = True
             if self._ft_group is not None and self._is_master:
                 client_coro = await self._run_dist_call_get_coro(
-                    key, RemoteComponentService.run_single_event.__name__, 
+                    key, RemoteComponentService.run_single_event.__name__,
                     key, type, data, is_sync
                 )
                 tasks.append(asyncio.create_task(client_coro, name="ui event client"))
             ev = UIEvent.from_dict(data)
             # if handler contains distributed sync op, it will block master thread.
-            tasks.append(asyncio.create_task( 
+            tasks.append(asyncio.create_task(
                 app_obj.app._handle_event_with_ctx(ev, is_sync), name="ui event master"))
             if len(tasks) == 1:
                 res = await tasks[0]
             else:
                 res = (await asyncio.gather(*tasks))[0]
-            return res 
+            return res
 
     async def handle_simple_rpc(self, key: str, event: str, *args, **kwargs):
         app_obj = self._app_objs[key]
         coros = []
         if self._ft_group is not None and self._is_master:
             client_coro = await self._run_dist_call_get_coro(
-                key, RemoteComponentService.handle_simple_rpc.__name__, 
+                key, RemoteComponentService.handle_simple_rpc.__name__,
                 key, event, *args, **kwargs
             )
             coros.append(client_coro)
@@ -544,7 +544,7 @@ class RemoteComponentService:
         dist_meta = self._dist_meta
         if dist_meta is not None:
             dist_meta.cleanup()
-        
+
     def _get_file_path_stat(
         self, path: str
     ) -> os.stat_result:
@@ -555,7 +555,7 @@ class RemoteComponentService:
         """
         return Path(path).stat()
 
-    async def get_file_metadata(self, key: str, file_key: str, comp_uid: Optional[str] = None):
+    async def get_file_metadata(self, key: str, file_key: str, comp_uid: str | None = None):
         app_obj = self._app_objs[key]
         assert app_obj.mounted_app_meta is not None
         if comp_uid is not None:
@@ -602,14 +602,14 @@ class RemoteComponentService:
                                 res.modify_timestamp_ns = time.time_ns()
                     msg = "file metadata must return stat or length if not path"
                     assert res.stat is not None or res.length is not None, msg
-                return res  
+                return res
             except:
                 traceback.print_exc()
                 raise
         else:
             raise KeyError(f"File key {file_key} not found.")
 
-    async def get_file(self, key: str, file_key: str, offset: int, count: Optional[int] = None, chunk_size=2**16):
+    async def get_file(self, key: str, file_key: str, offset: int, count: int | None = None, chunk_size=2**16):
         app_obj = self._app_objs[key]
         assert app_obj.mounted_app_meta is not None
         url = parse.urlparse(file_key)
@@ -631,7 +631,7 @@ class RemoteComponentService:
                 async for chunk in handle_file_resource(req, handler, chunk_size, count):
                     yield chunk
             except GeneratorExit:
-                return 
+                return
             except:
                 traceback.print_exc()
                 raise

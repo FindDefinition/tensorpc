@@ -20,8 +20,8 @@ class GPUMeasure:
         return msg
 
 
-def get_nvidia_gpu_measures() -> List[GPUMeasure]:
-    gpumeasures: List[GPUMeasure] = []
+def get_nvidia_gpu_measures() -> list[GPUMeasure]:
+    gpumeasures: list[GPUMeasure] = []
 
     querys = [
         "gpu_name",

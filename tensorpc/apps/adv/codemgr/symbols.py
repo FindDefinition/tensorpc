@@ -9,7 +9,7 @@ from tensorpc.apps.adv.logger import ADV_LOGGER
 from tensorpc.apps.adv.model import ADVHandleFlags, ADVHandlePrefix, ADVNodeModel, ADVNodeHandle
 import hashlib
 from tensorpc.core.annolib import dataclass_flatten_fields_generator, unparse_type_expr
-from tensorpc.apps.adv.codemgr.markers import mark_symbol_group
+from tensorpc.apps.adv.codemgr.markers import mark_symbol_group, __TENSORPC_ADV_SYMBOL_DCLS_META__
 from tensorpc.core.funcid import get_attribute_name
 
 
@@ -26,7 +26,7 @@ class SymbolParseResult(BaseParseResult):
     dep_class_nodes: list[ADVNodeModel]
     num_symbols: int
 
-    def copy(self, node_id: Optional[str] = None, offset: Optional[int] = None, is_sym_handle: bool = False) -> Self:
+    def copy(self, node_id: str | None = None, offset: int | None = None, is_sym_handle: bool = False) -> Self:
         new_symbols = [
             s.copy(node_id, offset, is_sym_handle)
             for s in self.symbols
@@ -42,7 +42,7 @@ class SymbolParseResult(BaseParseResult):
         )
 
     def to_code_lines(self):
-        assert self.node is not None 
+        assert self.node is not None
         kwarg_str = ", ".join(self.get_node_meta_kwargs(self.node))
         decorator = f"ADV.{mark_symbol_group.__name__}({kwarg_str})"
         if self.node.ref is not None:
@@ -67,7 +67,7 @@ class SymbolParseResult(BaseParseResult):
             end_column = len(lines[-1]) + 1
             return ImplCodeSpec(lines, line_offset, 1, len(impl_lines_indented), end_column)
 
-    @staticmethod 
+    @staticmethod
     def early_validate_code(code: str):
         code_lines = code.splitlines()
         lines = [
@@ -78,7 +78,7 @@ class SymbolParseResult(BaseParseResult):
         ast.parse(final_code)
 
     def is_io_handle_changed(self, other_res: Self):
-        """Compare io handles between two flow parse result. 
+        """Compare io handles between two flow parse result.
         if changed, all flows that depend on this fragment node (may flow) need to be re-parsed.
         TODO default change?
         """
@@ -86,7 +86,7 @@ class SymbolParseResult(BaseParseResult):
             return True
         for h1, h2 in zip(self.symbols, other_res.symbols):
             if h1.symbol_name != h2.symbol_name or h1.handle.type != h2.handle.type or h1.handle.default != h2.handle.default:
-                return True                
+                return True
         return False
 
 
@@ -150,12 +150,12 @@ _default_type_imports = _default_typing_imports | _default_typing_ext_imports | 
 
 @dataclasses_plain.dataclass
 class FieldAnnoParseRes:
-    type: str 
-    annometas: Optional[list[ast.expr]] = None
+    type: str
+    annometas: list[ast.expr] | None = None
 
 @dataclasses_plain.dataclass
 class _FieldAnnoParseDesc:
-    pass 
+    pass
 
 @dataclasses_plain.dataclass
 class _FieldAnnoParseTemp:
@@ -192,12 +192,12 @@ class AnnoAstParser:
                 else:
                     return value
             elif value_parts[0] in self.global_scope:
-                # eval value in global scope 
+                # eval value in global scope
                 obj = self.global_scope[value_parts[0]]
                 for attr in value_parts[1:]:
                     obj = getattr(obj, attr)
                 obj_type_str = _get_type_str(obj, state.found_qualnames)
-                if inspect.isclass(obj) and dataclasses.is_dataclass(obj):
+                if inspect.isclass(obj) and dataclasses.is_dataclass(obj) and hasattr(obj, __TENSORPC_ADV_SYMBOL_DCLS_META__):
                     # only predefined dataclass support metas. adv class don't support nested dataclass.
                     for field, qname, field_type, field_metas in dataclass_flatten_fields_generator(obj):
                         symbol_name = field.name
@@ -210,7 +210,7 @@ class AnnoAstParser:
                                     symbol_name = meta.alias.strip()
                                     break
                         # TODO parse default?
-                        default_str = None 
+                        default_str = None
                         if field.default is not dataclasses.MISSING:
                             # TODO this only valids for simple defaults
                             default_str = repr(field.default)
@@ -265,7 +265,7 @@ class AnnoAstParser:
 
     def _parse_anno_expr(self, anno: ast.expr, state: _FieldAnnoParseTemp):
         res = FieldAnnoParseRes("")
-        # 1. process Annotated first. 
+        # 1. process Annotated first.
         if isinstance(anno, ast.Subscript):
             value = get_attribute_name(anno.value)
             if value == "Annotated":
@@ -318,7 +318,7 @@ class AnnoAstParser:
             symbol_handles.append(bh)
 
             local_type_str = name_to_field_anno_str[k]
-            local_top_field_handle = dataclasses.replace(top_field_handle, 
+            local_top_field_handle = dataclasses.replace(top_field_handle,
                 type=local_type_str)
             local_backend_handle = BackendHandle(
                 handle=local_top_field_handle,
@@ -334,7 +334,7 @@ class AnnoAstParser:
                     type_dep_qnames=found_qualnames,
                 )
                 symbol_handles.append(nested_bh)
-                local_handle = dataclasses.replace(nested_handle, 
+                local_handle = dataclasses.replace(nested_handle,
                     type=nested_handle.type)
 
                 local_backend_handle = BackendHandle(
@@ -352,7 +352,7 @@ class AnnoAstParser:
 class SymbolParser(BaseParser):
     def __init__(self):
         self._cached_symbol_parse_res: dict[str, list[tuple[str, SymbolParseResult]]] = {}
-    
+
     @staticmethod
     def get_typing_import_stmts():
         default_typing_imports = set([*_default_typing_imports, "cast"])
@@ -368,7 +368,7 @@ class SymbolParser(BaseParser):
         ]
 
     def parse_symbol_node(self, node: ADVNodeModel, code: str, global_scope: dict[str, Any], global_scripts: list[str],
-            parent_node: Optional[ADVNodeModel], cls_node_map: dict[str, ADVNodeModel]):
+            parent_node: ADVNodeModel | None, cls_node_map: dict[str, ADVNodeModel]):
         node_id = node.id
         code_lines = code.splitlines()
         assert len(code_lines) > 0

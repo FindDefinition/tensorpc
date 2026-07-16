@@ -17,21 +17,21 @@ class SourceCacheItem:
 @dataclasses.dataclass
 class AstCacheItem(SourceCacheItem):
     tree: ast.AST
-    all_nodes: List[ast.AST]
-    code_range_to_nodes: Dict[Tuple[int, int, int, int], List[ast.AST]]
-    first_lineno_col_to_nodes: Dict[Tuple[int, int], List[ast.AST]]
-    func_defs: List[Union[ast.FunctionDef, ast.AsyncFunctionDef]]
-    assign_ctx_nodes: List[Union[ast.Assign, ast.AugAssign, ast.AnnAssign]]
+    all_nodes: list[ast.AST]
+    code_range_to_nodes: dict[tuple[int, int, int, int], list[ast.AST]]
+    first_lineno_col_to_nodes: dict[tuple[int, int], list[ast.AST]]
+    func_defs: list[ast.FunctionDef | ast.AsyncFunctionDef]
+    assign_ctx_nodes: list[ast.Assign | ast.AugAssign | ast.AnnAssign]
 
     def query_code_range_nodes(self, lineno: int, col: int, end_lineno: int,
-                               end_col: int) -> List[ast.AST]:
+                               end_col: int) -> list[ast.AST]:
         key = (lineno, col, end_lineno, end_col)
         if key in self.code_range_to_nodes:
             return self.code_range_to_nodes[key]
         return []
 
     def query_first_lineno_col_nodes(self, lineno: int,
-                                     col: int) -> List[ast.AST]:
+                                     col: int) -> list[ast.AST]:
         # some names such as func arg aren't ast node, so we also need this
         # function to search arg by lineno and col.
         key = (lineno, col)
@@ -39,10 +39,10 @@ class AstCacheItem(SourceCacheItem):
             return self.first_lineno_col_to_nodes[key]
         return []
 
-    def query_func_def_nodes_by_lineno_range(self, lineno: int, end_lineno: int) -> List[Union[ast.FunctionDef, ast.AsyncFunctionDef]]:
+    def query_func_def_nodes_by_lineno_range(self, lineno: int, end_lineno: int) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
         if not self.func_defs:
             return []
-        res: List[Union[ast.FunctionDef, ast.AsyncFunctionDef]] = []
+        res: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
         # if we need better performance, we can use interval tree here.
         # for function range only, just use o(n) search.
         for func_def in self.func_defs:
@@ -56,7 +56,7 @@ class AstCacheItem(SourceCacheItem):
 
 class SourceCache:
     def __init__(self) -> None:
-        self._cache: Dict[Path, SourceCacheItem] = {}
+        self._cache: dict[Path, SourceCacheItem] = {}
 
     def query_path(self, path: Path) -> SourceCacheItem:
         # check mtime
@@ -83,7 +83,7 @@ class SourceCache:
 
 class AstCache:
     def __init__(self) -> None:
-        self._cache: Dict[Path, AstCacheItem] = {}
+        self._cache: dict[Path, AstCacheItem] = {}
 
     def query_path(self, path: Path) -> AstCacheItem:
         # check mtime
@@ -105,11 +105,11 @@ class AstCache:
         tree = ast.parse(content)
         num_lines = content.count("\n") + 1
         all_nodes = list(ast.walk(tree))
-        code_range_to_nodes: Dict[Tuple[int, int, int, int],
-                                  List[ast.AST]] = {}
-        first_lineno_col_to_nodes: Dict[Tuple[int, int], List[ast.AST]] = {}
-        func_defs: List[Union[ast.FunctionDef, ast.AsyncFunctionDef]] = []
-        assign_ctx_nodes: List[Union[ast.Assign, ast.AugAssign, ast.AnnAssign]] = []
+        code_range_to_nodes: dict[tuple[int, int, int, int],
+                                  list[ast.AST]] = {}
+        first_lineno_col_to_nodes: dict[tuple[int, int], list[ast.AST]] = {}
+        func_defs: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
+        assign_ctx_nodes: list[ast.Assign | ast.AugAssign | ast.AnnAssign] = []
         for node in all_nodes:
             if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
                 assign_ctx_nodes.append(node)
@@ -136,6 +136,6 @@ class AstCache:
                             path.stat().st_mtime,
                             path.stat().st_ctime, content, num_lines, tree, all_nodes,
                             code_range_to_nodes, first_lineno_col_to_nodes,
-                            func_defs, 
+                            func_defs,
                             assign_ctx_nodes)
         return item

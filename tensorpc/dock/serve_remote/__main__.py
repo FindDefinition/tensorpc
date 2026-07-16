@@ -9,10 +9,10 @@ from tensorpc.utils.uniquename import UniqueNamePool
 # TODO service prompt
 def serve_remote_comp(*app_ids: str,
                       wait_time=-1,
-                      port: Union[str, int, tuple]=50051,
+                      port: str | int | tuple=50051,
                       http_port=None,
                       length=-1,
-                      serv_def_file: Optional[str] = None,
+                      serv_def_file: str | None = None,
                       max_threads=10,
                       ssl_key_path: str = "",
                       ssl_crt_path: str = "",

@@ -23,15 +23,15 @@ _MAX_STRING_IN_DETAIL = 10000
 @dataclasses.dataclass
 class TensorMeta:
     qualname: str
-    shape: List[int]
+    shape: list[int]
     dtype: str
     device: str
     is_contiguous: bool
     hasnan: bool
     hasinf: bool
     is_float: bool
-    min_value: Union[float, int]
-    max_value: Union[float, int]
+    min_value: float | int
+    max_value: float | int
 
     def get_tags(self):
         tags = [

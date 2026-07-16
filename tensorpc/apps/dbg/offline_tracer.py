@@ -11,9 +11,9 @@ from tensorpc.apps.dbg.tracer import DebugTracerWrapper
 from tensorpc.apps.dbg.bkpt import _get_viztracer, _try_get_distributed_meta
 from tensorpc.apps.dbg.constants import (TracerConfig, TraceResult, TracerType,
                                     RecordFilterConfig, DebugDistributedInfo)
-import uuid 
+import uuid
 import dataclasses
-import gzip 
+import gzip
 from tensorpc.apps.cm.constants import TENSORPC_ENV_CM_NODEMGR_URL_WITH_PORT
 from tensorpc.core.client import simple_chunk_call
 from tensorpc.dock.client import list_all_app_in_machine, list_all_running_apps_in_relay
@@ -36,11 +36,11 @@ class WrapperTraceResult:
 
     def torch_dist_gather_results_to_ui(self):
         obj_lists = self.torch_dist_gather_results()
-        ui_data = merge_perfetto_trace_results(cast(list[Optional[tuple[int, TraceResult]]], obj_lists))
+        ui_data = merge_perfetto_trace_results(cast(list[tuple[int, TraceResult] | None], obj_lists))
         return ui_data
 
     def convert_results_to_ui(self):
-        ui_data = merge_perfetto_trace_results(cast(list[Optional[tuple[int, TraceResult]]], [(self.timestamp, self.result)]))
+        ui_data = merge_perfetto_trace_results(cast(list[tuple[int, TraceResult] | None], [(self.timestamp, self.result)]))
         return ui_data
 
     def _submit_to_ui(self, ui_data: tuple[bytes, list[int]], via_relay: bool = False):
@@ -54,7 +54,7 @@ class WrapperTraceResult:
                 client = meta.create_client()
                 with client:
                     client.app_chunked_remote_call("external_set_perfetto_data", ui_data[0], ui_data[1], "offline_tracer")
-                return 
+                return
         # try cluster manager panel
         group_id = os.getenv(TENSORPC_ENV_CM_NODEMGR_GROUP_ID, None)
         if group_id is not None:
@@ -108,7 +108,7 @@ def offline_debug_tracer(cfg: TracerConfig):
         raw_res = wrapper.save(proc_name)
         assert raw_res is not None
         trace_res = TraceResult(raw_res)
-        
+
         uid = uuid.uuid4().hex
         trace_res_compressed = [
             dataclasses.replace(x, data=gzip.compress(x.data), is_tar=False, fname=f"{uid}.gz")
@@ -124,7 +124,7 @@ def offline_debug_tracer(cfg: TracerConfig):
 
 @contextlib.contextmanager
 def offline_pth_only_tracer(profile_memory: bool = False):
-    
+
     filter_cfg = yaml.safe_load(INIT_YAML_CONFIG)
     filter_obj = RecordFilterConfig(**filter_cfg)
     cfg = TracerConfig(enable=True,
@@ -144,7 +144,7 @@ def offline_pth_only_tracer(profile_memory: bool = False):
 
 @contextlib.contextmanager
 def offline_viztracer_only_tracer(max_stack_depth: int = 10):
-    
+
     filter_cfg = yaml.safe_load(INIT_YAML_CONFIG)
     filter_obj = RecordFilterConfig(**filter_cfg)
     cfg = TracerConfig(enable=True,
@@ -164,7 +164,7 @@ def offline_viztracer_only_tracer(max_stack_depth: int = 10):
 
 @contextlib.contextmanager
 def offline_viztracer_pytorch_tracer(profile_memory: bool = False, max_stack_depth: int = 10):
-    
+
     filter_cfg = yaml.safe_load(INIT_YAML_CONFIG)
     filter_obj = RecordFilterConfig(**filter_cfg)
     cfg = TracerConfig(enable=True,

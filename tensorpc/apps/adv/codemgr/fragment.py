@@ -35,7 +35,7 @@ class FragmentParseResult(BaseParseResult):
     alias_map: str
     can_node_be_ref: bool = True
 
-    @staticmethod 
+    @staticmethod
     def create_empty_result(node: ADVNodeModel):
         return FragmentParseResult(
             node=dataclasses.replace(node),
@@ -47,9 +47,9 @@ class FragmentParseResult(BaseParseResult):
             out_type_anno="None",
             alias_map="",
             can_node_be_ref=False,
-        ) 
+        )
 
-    @staticmethod 
+    @staticmethod
     def create_self_handle(name: str, node_id: str, is_input: bool = True) -> BackendHandle:
         flags = ADVHandleFlags.IS_METHOD_SELF
         handle_id = f"{ADVHandlePrefix.Input}-self" if is_input else f"{ADVHandlePrefix.Output}-self"
@@ -136,7 +136,7 @@ class FragmentParseResult(BaseParseResult):
         return lines
 
     def get_code_lines_without_body(self, create_indent: bool = True):
-        assert self.node is not None 
+        assert self.node is not None
         kwarg_str = ", ".join(self.get_node_meta_kwargs(self.node))
         kwarg_str += f', flags={self.node.flags}'
         if self.node.is_inline_flow_desc():
@@ -172,13 +172,13 @@ class FragmentParseResult(BaseParseResult):
         return lines
 
     def to_code_lines(self):
-        assert self.node is not None 
+        assert self.node is not None
         # for fragment ref, we use inline Annotated instead of decorator
         if self.node.ref is not None:
             return ImplCodeSpec([], -1, -1, 1, -1)
         else:
             impl = self.node.impl
-            assert impl is not None 
+            assert impl is not None
             code = impl.code
             code_lines = code.splitlines()
             # generate signature from handles
@@ -192,7 +192,7 @@ class FragmentParseResult(BaseParseResult):
             end_column = len(code_lines_indented[-1]) + 1
             return ImplCodeSpec(lines, line_offset, 1, len(code_lines_indented), end_column)
 
-    @staticmethod 
+    @staticmethod
     def early_validate_code(code: str):
         code_lines = code.splitlines()
         lines = [
@@ -204,7 +204,7 @@ class FragmentParseResult(BaseParseResult):
 
 
     def is_io_handle_changed(self, other_res: Self):
-        """Compare io handles between two flow parse result. 
+        """Compare io handles between two flow parse result.
         if changed, all flows that depend on this fragment node (may flow) need to be re-parsed.
         TODO default change?
         """
@@ -218,11 +218,11 @@ class FragmentParseResult(BaseParseResult):
         for h1, h2 in zip(self.output_handles, other_res.output_handles):
             if h1.symbol_name != h2.symbol_name or h1.name != h2.name or h1.handle.type != h2.handle.type or h1.handle.default != h2.handle.default:
                 return True
-                
+
         return False
 
     def create_init_fn_lines_if_auto_field(self):
-        assert self.node is not None 
+        assert self.node is not None
         assert self.node.is_auto_field_fn()
         lines: list[str] = []
         input_handles = self.input_handles
@@ -244,10 +244,10 @@ class FragmentParseResult(BaseParseResult):
         if not body_lines:
             body_lines.append("    pass")
         lines.extend(body_lines)
-        return lines 
+        return lines
 
     def create_field_lines_if_auto_field(self):
-        assert self.node is not None 
+        assert self.node is not None
         assert self.node.is_auto_field_fn()
         lines: list[str] = []
         input_handles = self.input_handles
@@ -270,7 +270,7 @@ class FragmentParseResult(BaseParseResult):
         for bhhandle in parse_res.output_handles:
             if bhhandle.is_method_self:
                 # parent is class
-                assert ref_be_node.node_def_parent is not None 
+                assert ref_be_node.node_def_parent is not None
                 bhhandle.handle.flags &= ~int(ADVHandleFlags.IS_METHOD_SELF)
                 bhhandle.handle.type = ref_be_node.node_def_parent.name
         return parse_res
@@ -301,9 +301,9 @@ def mark_stable_symbols(*args: Any):
     # used to make auto-generated inputs stable.
     # we will look for all ast.Name to determine inputs of fragment,
     # so we can use this function to create dummy references to symbols
-    pass 
+    pass
 
-def mark_outputs(desc: Optional[Union[str, tuple[str, ...], dict[str, str]]] = None, /) -> FragmentOutputDesc:
+def mark_outputs(desc: str | tuple[str, ...] | dict[str, str] | None = None, /) -> FragmentOutputDesc:
     # we actually don't run this function, we will parse ast
     # and extract the info from function call node.
     if desc is None:
@@ -314,7 +314,7 @@ def mark_outputs(desc: Optional[Union[str, tuple[str, ...], dict[str, str]]] = N
     out_desc = FragmentOutputDesc("single", {})
     if isinstance(desc, str):
         symbol_name, alias = _parse_single_desc(desc)
-        out_desc.type = "single"  
+        out_desc.type = "single"
         out_desc.mapping = {
             "": (symbol_name, alias)
         }
@@ -334,7 +334,7 @@ def mark_outputs(desc: Optional[Union[str, tuple[str, ...], dict[str, str]]] = N
 
 class _ChainAttrFinder(ast.NodeVisitor):
     def __init__(self, global_scope: dict[str, Any]):
-        self._global_scope = global_scope 
+        self._global_scope = global_scope
         self.map_res: dict[ast.AST, tuple[str, Any]] = {}
 
     def _extract_attr_chain(self, node: ast.AST):
@@ -354,11 +354,11 @@ class _ChainAttrFinder(ast.NodeVisitor):
                 break
         return parts, parts_node, name_found
 
-    def _visit_Attribute_or_name(self, node: Union[ast.Attribute, ast.Name]):
+    def _visit_Attribute_or_name(self, node: ast.Attribute | ast.Name):
         # TODO block nesetd function def support
         parts, parts_node, name_found = self._extract_attr_chain(
             node)
-        
+
         if not name_found:
             return self.generic_visit(node)
         parts = parts[::-1]
@@ -403,7 +403,7 @@ class _ChainAttrFinderV2(ast.NodeVisitor):
                 break
         return parts, name_found
 
-    def _visit_Attribute_or_name(self, node: Union[ast.Attribute, ast.Name]):
+    def _visit_Attribute_or_name(self, node: ast.Attribute | ast.Name):
         # TODO block nesetd function def support
         parts, name_found = self._extract_attr_chain(
             node)
@@ -421,7 +421,7 @@ class _ChainAttrFinderV2(ast.NodeVisitor):
 
 class _FragmentApiFinder(ast.NodeVisitor):
     def __init__(self, chain_attr_map: dict[ast.AST, tuple[str, Any]]):
-        self._chain_attr_map = chain_attr_map 
+        self._chain_attr_map = chain_attr_map
         self.map_res: dict[ast.Call, Any] = {}
 
     def visit_Call(self, node: ast.Call):
@@ -433,7 +433,7 @@ class _FragmentApiFinder(ast.NodeVisitor):
 
 class _FragmentApiFinderV2(ast.NodeVisitor):
     def __init__(self, chain_attr_map: dict[ast.AST, list[str]]):
-        self._chain_attr_map = chain_attr_map 
+        self._chain_attr_map = chain_attr_map
         self.map_res: dict[ast.Call, Any] = {}
 
     def visit_Call(self, node: ast.Call):
@@ -473,7 +473,7 @@ def _parse_mark_outputs_ast(node: ast.Call) -> FragmentOutputDesc:
 
 class _ExtractSymbolFromFragment:
     def __init__(self):
-        self._assigned_symbols: dict[str, BackendHandle] = {} 
+        self._assigned_symbols: dict[str, BackendHandle] = {}
 
     def _extract_symbol_from_node(self, root: ast.AST, scope: dict[str, BackendHandle]):
         for node in ast.walk(root):
@@ -513,7 +513,7 @@ class _ExtractSymbolFromFragment:
 
 @dataclasses_plain.dataclass
 class _FragmentPrepCache:
-    code_clean: str 
+    code_clean: str
     tree: ast.Module
     output_desc: FragmentOutputDesc
     end_column: int
@@ -521,8 +521,8 @@ class _FragmentPrepCache:
 
 class FragmentParser(BaseParser):
     def __init__(self):
-        self._cache : Optional[_FragmentPrepCache] = None
-    
+        self._cache : _FragmentPrepCache | None = None
+
     def _cached_parse_output_desc(self, code: str, node_flags: int) -> _FragmentPrepCache:
         lines = code.splitlines()
         assert len(lines) > 0
@@ -581,10 +581,10 @@ class FragmentParser(BaseParser):
             handle=handle,
             index=0,
         )
-        return backend_handle 
+        return backend_handle
 
     def parse_fragment(self, node: ADVNodeModel, code: str, global_scope: dict[str, Any], cur_scope: dict[str, BackendHandle],
-            parent_node: Optional[ADVNodeModel]):
+            parent_node: ADVNodeModel | None):
         node_id = node.id
         # TODO check input symbol, currently we only support output handle error check.
         prep_cache = self._cached_parse_output_desc(code, node.flags)
@@ -594,7 +594,7 @@ class FragmentParser(BaseParser):
         symbol_extractor = _ExtractSymbolFromFragment()
         symbol_extractor.parse_block(tree.body, local_scope, node.flags)
         name_to_sym = symbol_extractor._assigned_symbols
-        
+
         output_handles: list[BackendHandle] = []
         succeed = True
         func_name = node.name
@@ -604,7 +604,7 @@ class FragmentParser(BaseParser):
                 mapping={},
             )
         elif node.flags & ADVNodeFlags.IS_CLASSMETHOD:
-            assert parent_node is not None 
+            assert parent_node is not None
             default_name = camel_to_snake(parent_node.name)
             default_cls_output_desc = FragmentOutputDesc(
                 type="self",
@@ -637,7 +637,7 @@ class FragmentParser(BaseParser):
                     ADV_LOGGER.error(f"Output symbol {sym_name} not found in global sym scope")
                     sym_handle = self._create_error_handle(sym_name, is_input=False)
                     succeed = False
-                else: 
+                else:
                     sym_handle = cur_scope[sym_name].copy()
                     # if sym_handle.is_method_self:
                     #     # remove self, clear bit
@@ -658,7 +658,7 @@ class FragmentParser(BaseParser):
             #     # remove self, clear bit
             #     # TODO add class info
             #     sym_handle.handle.flags &= ~int(ADVHandleFlags.IS_METHOD_SELF)
-            #     # sym_handle.handle.type = 
+            #     # sym_handle.handle.type =
 
             input_handles.append(sym_handle)
         # make order of input handles stable.
@@ -676,7 +676,7 @@ class FragmentParser(BaseParser):
         return FragmentParseResult(
             # we perform inplace op during update.
             # so we clone node here to keep old node info.
-            node=dataclasses.replace(node), 
+            node=dataclasses.replace(node),
             succeed=succeed,
             func_name=func_name,
             input_handles=input_handles,

@@ -22,30 +22,30 @@ class FrameResult(FrameEventBase):
     depth: int = -1
     module_qname: str = ""
     timestamp: int = -1
-    c_call_obj: Optional[object] = None
+    c_call_obj: object | None = None
 
 
 class Tracer(object):
     """A simple tracer for python functions.
     Reference: https://github.com/cool-RR/PySnooper/blob/1.1.1/pysnooper/tracer.py
-    filters: 
-    1. class base types 
+    filters:
+    1. class base types
     2. method/function names
     3. include folders
     """
 
     def __init__(self,
                  callback: Callable[[FrameResult], Any],
-                 traced_types: Optional[Tuple[Type]] = None,
-                 traced_names: Optional[Set[str]] = None,
-                 traced_folders: Optional[Set[str]] = None,
+                 traced_types: tuple[type] | None = None,
+                 traced_names: set[str] | None = None,
+                 traced_folders: set[str] | None = None,
                  trace_return: bool = True,
                  depth: int = 5,
-                 ignored_names: Optional[Set[str]] = None,
+                 ignored_names: set[str] | None = None,
                  use_profile: bool = False,
                  *,
                  _frame_cnt: int = 1):
-        self.target_frames: Set[FrameType] = set()
+        self.target_frames: set[FrameType] = set()
         self.thread_local = threading.local()
         self.depth = depth
         self.traced_types = traced_types
@@ -54,8 +54,8 @@ class Tracer(object):
         self._tensorpc_prefix = f"<{TENSORPC_FILE_NAME_PREFIX}"
         self.keep_one_frame_for_ignored: bool = True
         # code type -> (should trace, filter_res)
-        self.code_res: Dict[CodeType, Tuple[bool, bool]] = {}
-        self.traced_folders: Optional[Set[Path]] = None
+        self.code_res: dict[CodeType, tuple[bool, bool]] = {}
+        self.traced_folders: set[Path] | None = None
         self.trace_return = trace_return
         self.callback = callback
         if traced_folders is not None and len(traced_folders) > 0:
@@ -64,7 +64,7 @@ class Tracer(object):
         self._frame_cnt = _frame_cnt
         self.use_profile = use_profile
 
-        self._inner_frame_fnames: Set[str] = set(
+        self._inner_frame_fnames: set[str] = set(
             [Tracer.__enter__.__code__.co_filename])
 
     def _filter_frame(self, frame: FrameType):
@@ -182,7 +182,7 @@ class Tracer(object):
     def get_frame_result(trace_type: TraceEventType,
                          frame: FrameType,
                          depth: int = -1,
-                         c_call_obj: Optional[object] = None):
+                         c_call_obj: object | None = None):
         qname = frame.f_code.co_name
         if sys.version_info[:2] >= (3, 11):
             qname = frame.f_code.co_qualname  # type: ignore

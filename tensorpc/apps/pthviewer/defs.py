@@ -9,18 +9,18 @@ from tensorpc.core.tree_id import UniqueTreeIdForTree
 @dataclasses.dataclass
 class PytorchNodeMeta:
     op: str
-    module_id: Optional[UniqueTreeIdForTree] = None
+    module_id: UniqueTreeIdForTree | None = None
     # (module_id, module_qname)
-    module_stack: Optional[List[Tuple[str, str]]] = None
-    module_qname: Optional[str] = None
-    output_desps: Optional[Sequence[Any]] = None
+    module_stack: list[tuple[str, str]] | None = None
+    module_qname: str | None = None
+    output_desps: Sequence[Any] | None = None
     is_merged: bool = False
-    ftree_id: Optional[str] = None
+    ftree_id: str | None = None
     is_io_node: bool = False
-    io_name: Optional[str] = None
-    stack_trace: Optional[str] = None
-    additional_args: Optional[Dict[str, Any]] = None
-    op_sig: Optional[str] = None
+    io_name: str | None = None
+    stack_trace: str | None = None
+    additional_args: dict[str, Any] | None = None
+    op_sig: str | None = None
 
 @dataclasses.dataclass
 class EdgeTensorMeta:

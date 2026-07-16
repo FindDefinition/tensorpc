@@ -70,11 +70,11 @@ class TensorHandler(ObjectPreviewHandler):
         self.prop(flexDirection="column", flex=1)
         self.obj: Any = np.zeros([1])
         self.obj_uid: str = ""
-        self._tensor_slices: Dict[str, str] = {}
+        self._tensor_slices: dict[str, str] = {}
 
     def _to_numpy(self, obj):
         if get_qualname_of_type(type(obj)) == CommonQualNames.TorchTensor or get_qualname_of_type(type(obj)) == CommonQualNames.TorchDTensor:
-            import torch 
+            import torch
             is_dtensor = get_qualname_of_type(type(obj)) == CommonQualNames.TorchDTensor
             with torch.no_grad():
                 if is_dtensor:
@@ -138,7 +138,7 @@ class TensorHandler(ObjectPreviewHandler):
         assert canvas is not None
         await canvas._unknown_visualization(self.obj_uid, res)
 
-    async def bind(self, obj, uid: Optional[str] = None):
+    async def bind(self, obj, uid: str | None = None):
         # bind np object, update all metadata
         qualname = "np.ndarray"
         device = None
@@ -236,7 +236,7 @@ class StringHandler(ObjectPreviewHandler):
                                             whiteSpace="pre-wrap")
         super().__init__([self.text])
 
-    async def bind(self, obj: str, uid: Optional[str] = None):
+    async def bind(self, obj: str, uid: str | None = None):
         if not isinstance(obj, str):
             str_obj = str(obj)
         else:
@@ -259,7 +259,7 @@ class ObservedFunctionHandler(ObjectPreviewHandler):
              mui.Divider().prop(padding="3px"), self.path])
         self.prop(flexDirection="column")
 
-    async def bind(self, obj: ObservedFunction, uid: Optional[str] = None):
+    async def bind(self, obj: ObservedFunction, uid: str | None = None):
         await self.qualname.write(obj.qualname)
         await self.path.write(obj.path)
 
@@ -274,7 +274,7 @@ class DataclassesHandler(ObjectPreviewHandler):
         super().__init__([self._simple_tree])
         self.prop(flexDirection="column", flex=1)
 
-    async def bind(self, obj: Any, uid: Optional[str] = None):
+    async def bind(self, obj: Any, uid: str | None = None):
         await self._simple_tree.add_object_to_tree(obj, expand_level=2)
 
 class DefaultHandler(ObjectPreviewHandler):
@@ -282,8 +282,8 @@ class DefaultHandler(ObjectPreviewHandler):
     TODO if the object support any-layout, add a button to enable it.
     """
 
-    def __init__(self, tail_btns: Optional[List[mui.Button]] = None, tail_dialogs: Optional[List[mui.Dialog]] = None, 
-                 external_infos: Optional[mui.LayoutType] = None) -> None:
+    def __init__(self, tail_btns: list[mui.Button] | None = None, tail_dialogs: list[mui.Dialog] | None = None,
+                 external_infos: mui.LayoutType | None = None) -> None:
         self.tags = mui.FlexBox().prop(flexFlow="row wrap")
         self.title = mui.Typography("").prop(wordBreak="break-word")
         self.path = mui.Typography("").prop(wordBreak="break-word")
@@ -298,7 +298,7 @@ class DefaultHandler(ObjectPreviewHandler):
             self._ext_info_container = mui.VBox([])
 
         self._simple_tree = BasicObjectTree(use_fast_tree=True, clear_data_when_unmount=True).prop(flex=1)
-        
+
         self._objscript_editor = mui.MonacoEditor("", "python", "").prop(minHeight=0)
         self._objscript_editor.event_editor_save.on(self._on_editor_save)
         self._objscript_show = mui.VBox([])
@@ -325,14 +325,14 @@ class DefaultHandler(ObjectPreviewHandler):
             "data": self._data_container,
             "objscript": self._objscript_dialog,
         }
-        
+
         if tail_dialogs is not None:
             for i, d in enumerate(tail_dialogs):
                 layout[f"dialog-{i}"] = d
         super().__init__(layout)
         self.prop(flexDirection="column", overflow="hidden", flex=1)
         self.obj: Any = np.zeros([1])
-        self.obj_uid: Optional[str] = None
+        self.obj_uid: str | None = None
 
         self.event_before_unmount.on(self._on_unmount)
 
@@ -369,7 +369,7 @@ class DefaultHandler(ObjectPreviewHandler):
             if layouts is not None:
                 await self._objscript_show.set_new_layout(layouts)
 
-    async def bind(self, obj: Any, uid: Optional[str] = None):
+    async def bind(self, obj: Any, uid: str | None = None):
         # bind np object, update all metadata
         self.obj = obj
         self.obj_uid = uid
@@ -387,7 +387,7 @@ class DefaultHandler(ObjectPreviewHandler):
 
     async def _on_unmount(self):
         self.obj = None
-            
+
 
 @ALL_OBJECT_PREVIEW_HANDLERS.register("torch.fx.graph_module.GraphModule.__new__.<locals>.GraphModuleImpl")
 class PytorchGraphHandler(DefaultHandler):
@@ -408,7 +408,7 @@ class PytorchGraphHandler(DefaultHandler):
         self._flow_dialog = mui.Dialog([
             graph.prop(defaultLayoutSize=(150, 40))
         ]).prop(dialogMaxWidth="xl", fullWidth=True, height="70vh")
-        self._tmp_graph_data = None 
+        self._tmp_graph_data = None
 
         super().__init__([
             mui.Button("Open Graph", self._open_graph),
@@ -439,14 +439,14 @@ class PytorchGraphHandler(DefaultHandler):
 
         await self._graph.set_flow_and_do_dagre_layout(nodes, edges, dagre)
 
-    async def bind(self, obj: Any, uid: Optional[str] = None):
+    async def bind(self, obj: Any, uid: str | None = None):
         await super().bind(obj, uid)
-    
+
 _FX_ARG_PROVIDER_KEY = "fx_args_provider"
 _FX_KWARG_PROVIDER_KEY = "fx_kwargs_provider"
 
 _INIT_FX_ARG_EDITOR = f"""
-import torch 
+import torch
 
 def { _FX_ARG_PROVIDER_KEY }():
     # None or tuple
@@ -484,7 +484,7 @@ class PytorchModuleHandler(DefaultHandler):
                 ]).prop(flex=3, height="100%"),
             ]).prop(height="100%")
         ]).prop(dialogMaxWidth="xl", fullWidth=True, height="70vh")
-        self._tmp_graph_data = None 
+        self._tmp_graph_data = None
 
         super().__init__([
             mui.Button("Module Tree", self._on_mod_tree_print),
@@ -501,7 +501,7 @@ class PytorchModuleHandler(DefaultHandler):
         if item_id == "layout":
             await self._graph.do_dagre_layout(dagre)
 
-    async def bind(self, obj: Any, uid: Optional[str] = None):
+    async def bind(self, obj: Any, uid: str | None = None):
         from torch.distributed.tensor import DTensor
         await super().bind(obj, uid)
         # obj is nn.Module

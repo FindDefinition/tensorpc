@@ -6,8 +6,8 @@ from .base import AsyncRPCCommBase
 from tensorpc.core.asyncclient import AsyncRemoteManager
 from tensorpc.core import dataclass_dispatch as dataclasses
 from tensorpc.core.distributed.logger import LOGGER
-import grpc 
-import time 
+import grpc
+import time
 
 @dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class GRPCNodeState:
@@ -16,7 +16,7 @@ class GRPCNodeState:
     down_count_remain: int
     max_fail_before_mark_down: int
 
-    @property 
+    @property
     def is_down(self):
         if self.max_fail_before_mark_down < 0:
             return False
@@ -24,7 +24,7 @@ class GRPCNodeState:
 
 @dataclasses.dataclass
 class AsyncGRPCCommConfig:
-    common_timeout: Optional[int] = None
+    common_timeout: int | None = None
     # when a node is marked as down, we will raise TimeoutError immediately without trying to send RPC to it.
     max_fail_before_mark_down: int = -1
     num_retry: int = 0
@@ -41,7 +41,7 @@ class AsyncGRPCComm(AsyncRPCCommBase):
         rm_state = self._remote_states.get(target_addr)
         if rm_state is not None:
             return rm_state
-        
+
         rm = AsyncRemoteManager(target_addr)
         await rm.wait_for_channel_ready()
         rm_state = GRPCNodeState(
@@ -57,7 +57,7 @@ class AsyncGRPCComm(AsyncRPCCommBase):
                           target_addr: str,
                           key: str,
                           *args: Any,
-                          rpc_timeout: Optional[int] = None,
+                          rpc_timeout: int | None = None,
                           rpc_wait_for_ready: bool = False,
                           **kwargs: Any) -> Any:
         """Make an asynchronous remote call to the target."""
@@ -91,7 +91,7 @@ class AsyncGRPCComm(AsyncRPCCommBase):
                           target_addr: str,
                           key: str,
                           *args: Any,
-                          rpc_timeout: Optional[int] = None,
+                          rpc_timeout: int | None = None,
                           rpc_wait_for_ready: bool = False,
                           **kwargs: Any) -> Any:
         """Make an asynchronous remote call to the target."""
@@ -125,7 +125,7 @@ class AsyncGRPCComm(AsyncRPCCommBase):
                           target_addr: str,
                           key: str,
                           *args: Any,
-                          rpc_timeout: Optional[int] = None,
+                          rpc_timeout: int | None = None,
                           **kwargs: Any) -> AsyncGenerator[Any, None]:
         """Make an asynchronous remote generator call to the target."""
         rm_state = await self._get_or_create_remote(target_addr)
@@ -151,9 +151,9 @@ class AsyncGRPCComm(AsyncRPCCommBase):
     async def client_stream(self,
                           target_addr: str,
                           key: str,
-                          stream_iter: Union[AsyncGenerator[Any, None], Generator[Any, None]],
+                          stream_iter: AsyncGenerator[Any, None] | Generator[Any, None],
                           *args: Any,
-                          rpc_timeout: Optional[int] = None,
+                          rpc_timeout: int | None = None,
                           **kwargs: Any) -> Any:
         """Make an asynchronous client stream call to the target."""
         rm_state = await self._get_or_create_remote(target_addr)
@@ -183,9 +183,9 @@ class AsyncGRPCComm(AsyncRPCCommBase):
     async def bi_stream(self,
                           target_addr: str,
                           key: str,
-                          stream_iter: Union[AsyncGenerator[Any, None], Generator[Any, None]],
+                          stream_iter: AsyncGenerator[Any, None] | Generator[Any, None],
                           *args: Any,
-                          rpc_timeout: Optional[int] = None,
+                          rpc_timeout: int | None = None,
                           **kwargs: Any) -> AsyncGenerator[Any, None]:
         """Make an asynchronous bi stream call to the target."""
         rm_state = await self._get_or_create_remote(target_addr)

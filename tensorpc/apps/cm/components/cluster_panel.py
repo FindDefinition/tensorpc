@@ -25,45 +25,45 @@ from tensorpc.dock.components.plus.styles import get_tight_icon_tab_theme_horizo
 
 @dataclasses.dataclass
 class NodeInfoInCreate:
-    id: str 
+    id: str
     name: str
-    num_cpu: int 
+    num_cpu: int
     num_mem_gb: int
     num_gpu: int
-    num_cpu_remaining: int 
-    num_gpu_remaining: int 
+    num_cpu_remaining: int
+    num_gpu_remaining: int
     num_mem_gb_remaining: int
-    gpu_type: Optional[str] = None
+    gpu_type: str | None = None
 
 @dataclasses.dataclass
 class GPUInfo:
-    id: str 
+    id: str
     label: str
 
 @dataclasses.dataclass
 class ClusterInfo(ClusterBaseInfo):
-    num_nodes: int 
-    num_cpu: int 
-    num_gpu: int 
+    num_nodes: int
+    num_cpu: int
+    num_gpu: int
     # tags from provider.
     tags: list[mui.ChipGroupItem]
     all_gpu_infos: list[GPUInfo]
 
 @dataclasses.dataclass
 class ClusterRuntimeInfo(ClusterInfo):
-    num_cpu_remaining: int 
-    num_gpu_remaining: int 
+    num_cpu_remaining: int
+    num_gpu_remaining: int
     node_create_infos: list[NodeInfoInCreate]
 
 @dataclasses.dataclass
 class ClusterPanelState:
-    cur_cluster: Optional[ClusterRuntimeInfo]
+    cur_cluster: ClusterRuntimeInfo | None
     clusters: list[ClusterRuntimeInfo]
     task_groups: list[TaskGroupInfo]
 
 @dataclasses.dataclass
 class GroupCreateModel:
-    num_nodes: int 
+    num_nodes: int
     num_cpus_per_node: int
     num_gpus_per_node: int
 
@@ -71,15 +71,15 @@ class GroupCard(mui.Paper):
     def __init__(self, group_info_draft: TaskGroupInfo, on_delete_group: Callable[[mui.Event], mui.CORO_ANY]):
         header_draft = D.literal_val("%s@%s") % (group_info_draft.group_name, group_info_draft.cluster_name)
         delete_btn = mui.IconButton(mui.IconType.Delete)
-        delete_btn.prop(size="small", iconSize="small", tooltip="Delete Task Group", 
+        delete_btn.prop(size="small", iconSize="small", tooltip="Delete Task Group",
                 confirmTitle="Are you sure to delete this task group?", confirmMessage="This action cannot be undone.")
         delete_btn.event_click.on_standard(on_delete_group)
 
         self.header = mui.HBox([
             mui.Icon(mui.IconType.DragIndicator).prop(iconSize="small"),
             mui.FlexBox([
-                mui.Typography().prop(variant="body2", value=header_draft, 
-                    textOverflow="ellipsis", overflow="hidden", 
+                mui.Typography().prop(variant="body2", value=header_draft,
+                    textOverflow="ellipsis", overflow="hidden",
                     whiteSpace="nowrap"),
             ]).prop(flex=1, minWidth=0),
             delete_btn,
@@ -104,7 +104,7 @@ class GroupCard(mui.Paper):
                 ]),
 
             ]).prop(flex=1, minWidth=0)
-        self.dragable_box.prop(draggable=True, flex=1, dragInChild=True, dragType="ClusterPanelTaskGroup", 
+        self.dragable_box.prop(draggable=True, flex=1, dragInChild=True, dragType="ClusterPanelTaskGroup",
             dragData=group_info_draft.dragData, minWidth=0)
         super().__init__([
             self.dragable_box,
@@ -115,7 +115,7 @@ class ClusterCard(mui.Paper):
     def __init__(self, cluster_draft: ClusterRuntimeInfo):
         header_draft = D.literal_val("%s @ %s") % (cluster_draft.name, cluster_draft.provider)
         cluster_info_draft = (
-            cluster_draft.num_nodes, 
+            cluster_draft.num_nodes,
             cluster_draft.num_cpu_remaining, cluster_draft.num_cpu,
             cluster_draft.num_gpu_remaining, cluster_draft.num_gpu,
         )
@@ -126,9 +126,9 @@ class ClusterCard(mui.Paper):
                                         items=cluster_draft.tags)
         super().__init__([
             mui.FlexBox([
-                mui.Typography().prop(variant="body2", value=header_draft, 
-                    textOverflow="ellipsis", 
-                    overflow="hidden", 
+                mui.Typography().prop(variant="body2", value=header_draft,
+                    textOverflow="ellipsis",
+                    overflow="hidden",
                     whiteSpace="nowrap"),
             ]).prop(flex=1, minWidth=0),
             mui.HDivider(),
@@ -140,7 +140,7 @@ class ClusterCard(mui.Paper):
 
 
 class GroupCreateDialog(mui.Dialog):
-    def __init__(self, draft: ClusterPanelState, callback: Optional[Callable[[mui.DialogCloseEvent], mui.CORO_NONE]] = None):
+    def __init__(self, draft: ClusterPanelState, callback: Callable[[mui.DialogCloseEvent], mui.CORO_NONE] | None = None):
         cluster = mui.Autocomplete("Clusters", []).prop(textFieldProps=mui.TextFieldProps(muiMargin="dense"),
                                                            size="small", labelKey="id")
         self._cluster_select = cluster
@@ -196,15 +196,15 @@ class GroupCreateDialog(mui.Dialog):
 
 class NodeCreateDialog(mui.Dialog):
     def __init__(self, providers: dict[str, ClusterProviderBase],
-         callback: Optional[Callable[[mui.DialogCloseEvent], mui.CORO_NONE]] = None):
+         callback: Callable[[mui.DialogCloseEvent], mui.CORO_NONE] | None = None):
         self._providers = providers
         providers_keys = list(providers.keys())
         options = [(k, k) for k in providers_keys if providers[k].support_creation()]
         init_value = options[0][0] if options else None
-        self.provider_select = mui.Select("Provider", 
+        self.provider_select = mui.Select("Provider",
             options, init_value=init_value).prop(flex=1)
         self.provider_ui_box = mui.VBox([
-            
+
         ]).prop(flex=1, overflow="auto")
         super().__init__([
             self.provider_select,
@@ -235,7 +235,7 @@ class GroupRemoteLayout(mui.DockViewLayout):
         super().__init__()
         self.event_drop.on(self._on_drop)
         self.event_close_tab.on(self._on_tab_close)
-        # self.prop(font=mui.FlexLayoutFontProps(size="14px"), 
+        # self.prop(font=mui.FlexLayoutFontProps(size="14px"),
         #     allowedDndTypes=["ClusterPanelTaskGroup"],
         #     tabNameKey="name")
         self.prop(
@@ -256,7 +256,7 @@ class GroupRemoteLayout(mui.DockViewLayout):
         url = url_with_port.split(":")[0]
         port = int(url_with_port.split(":")[1])
         group_id = ev["dragData"]["group_id"]
-        remote_box = mui.RemoteBoxGrpc(url, port, 
+        remote_box = mui.RemoteBoxGrpc(url, port,
             UniqueTreeId.from_parts([group_id, WorkerUIType.TERMINAL.value]).uid_encoded,
             relay_urls=tensorpc_jumps,
             ssh_jumps=ssh_jumps)
@@ -280,7 +280,7 @@ class NodeRuntimeInfo:
     # which group is using this node. empty means idle.
     group_infos: dict[str, GroupLocalResourceInfo]
 
-    def get_worker_info(self, rank: int, resource_info: Optional[ResourceInfo] = None) -> WorkerInfo:
+    def get_worker_info(self, rank: int, resource_info: ResourceInfo | None = None) -> WorkerInfo:
         uid = self.node_spec.id if self.node_spec.server_id is None else self.node_spec.server_id
         peer_info = PeerInfo(
             uid=uid,
@@ -303,12 +303,12 @@ class NodeRuntimeInfo:
         remain_cpu = self.node_spec.resource_spec.num_cpu - used_cpu
         remain_gpu = self.node_spec.resource_spec.num_gpu - used_gpu
         remain_mem_gb = self.node_spec.resource_spec.num_mem_gb - used_mem_gb
-        return ResourceInfo(num_cpu=remain_cpu, num_gpu=remain_gpu, num_mem_gb=remain_mem_gb, 
+        return ResourceInfo(num_cpu=remain_cpu, num_gpu=remain_gpu, num_mem_gb=remain_mem_gb,
             gpu_type=self.node_spec.resource_spec.gpu_type)
 
 @dataclasses_plain.dataclass
 class ClusterSSHJumpConn:
-    conn: Optional[asyncssh.SSHClientConnection]
+    conn: asyncssh.SSHClientConnection | None
     conn_ctx: contextlib.AbstractAsyncContextManager
 
 @dataclasses_plain.dataclass
@@ -317,7 +317,7 @@ class ClusterBackendState:
     nodes: dict[str, NodeRuntimeInfo]
     groups: dict[str, GroupSpec]
     cluster_spec: ClusterSpec
-    ssh_jump_conn: Optional[ClusterSSHJumpConn] = None
+    ssh_jump_conn: ClusterSSHJumpConn | None = None
     lock: asyncio.Lock = dataclasses_plain.field(default_factory=asyncio.Lock)
     server_id_to_client_id: dict[str, str] = dataclasses_plain.field(default_factory=dict)
 
@@ -543,21 +543,21 @@ class ClusterManagePanel(mui.FlexBox):
         self.event_before_mount.on(self._handle_before_mount)
         self.event_before_unmount.on(self._handle_before_unmount)
 
-        self._group_scan_task: Optional[asyncio.Task] = None
-        self._group_query_task: Optional[asyncio.Task] = None
-        self._shutdown_ev: Optional[asyncio.Event] = None
+        self._group_scan_task: asyncio.Task | None = None
+        self._group_query_task: asyncio.Task | None = None
+        self._shutdown_ev: asyncio.Event | None = None
         self._scan_lock = asyncio.Lock()
 
     async def _handle_before_mount(self):
         self._shutdown_ev = asyncio.Event()
-        self._group_scan_task = asyncio.create_task(self._scan_loop(self._shutdown_ev)) 
+        self._group_scan_task = asyncio.create_task(self._scan_loop(self._shutdown_ev))
         self._group_query_task = asyncio.create_task(self._group_query_loop(self._shutdown_ev))
 
     async def _handle_before_unmount(self):
         if self._shutdown_ev is not None:
             self._shutdown_ev.set()
-            self._shutdown_ev = None 
-            self._group_scan_task = None 
+            self._shutdown_ev = None
+            self._group_scan_task = None
             self._group_query_task = None
         for state in self._cluster_states.values():
             await state.close()
@@ -618,12 +618,12 @@ class ClusterManagePanel(mui.FlexBox):
                             leader_node = state.nodes.get(client_leader_id, None)
                             if leader_node is None:
                                 CM_LOGGER.warning(f"Leader node {leader_id} for group {group_id} not found in cluster {cluster_id}")
-                                continue 
+                                continue
                             try:
                                 group_status: GroupCoarseStatus = await state.cached_chunk_call_async(
                                     leader_node.node_spec,
-                                    master_serv_names.GROUP_QUERY_COARSE_STATUS, 
-                                    group_id=group_id, 
+                                    master_serv_names.GROUP_QUERY_COARSE_STATUS,
+                                    group_id=group_id,
                                     rpc_timeout=5)
                             except grpc.aio.AioRpcError as e:
                                 CM_LOGGER.error(f"Failed to query group status for group {group_id} in cluster {cluster_id}: {e}")
@@ -643,8 +643,8 @@ class ClusterManagePanel(mui.FlexBox):
                                     try:
                                         group_status: GroupCoarseStatus = await state.cached_chunk_call_async(
                                             leader_node.node_spec,
-                                            master_serv_names.GROUP_QUERY_COARSE_STATUS, 
-                                            group_id=group_id, 
+                                            master_serv_names.GROUP_QUERY_COARSE_STATUS,
+                                            group_id=group_id,
                                             rpc_timeout=5)
                                     except grpc.aio.AioRpcError as e:
                                         CM_LOGGER.error(f"Failed to query group status for group {group_id} in cluster {cluster_id} after getting leader info: {e}")
@@ -715,7 +715,7 @@ class ClusterManagePanel(mui.FlexBox):
         await self._update_provider_nodes(provider_key, cur_provider_nodes)
 
     async def _handle_create_nodes(self):
-        pass 
+        pass
 
     async def _all_provider_discover(self):
         for provider_key, provider in self.providers.items():
@@ -729,7 +729,7 @@ class ClusterManagePanel(mui.FlexBox):
             if model.cur_cluster is not None:
                 # if current cluster is deleted, set it to None.
                 if model.cur_cluster.id not in self._cluster_states:
-                    draft.cur_cluster = None 
+                    draft.cur_cluster = None
                 else:
                     draft.cur_cluster = self._cluster_states[model.cur_cluster.id].get_cluster_runtime_info()
             task_groups: list[TaskGroupInfo] = []
@@ -784,7 +784,7 @@ class ClusterManagePanel(mui.FlexBox):
                             "external_url_with_port": raft_node_spec.external_url_with_port,
                         }
                     ))
-            draft.task_groups = task_groups 
+            draft.task_groups = task_groups
 
 
     async def _scan_group_update(self, state: ClusterBackendState, nodes_url_dict: dict[str, NodeRuntimeInfo]):
@@ -797,7 +797,7 @@ class ClusterManagePanel(mui.FlexBox):
             "num_partition": 8,
         }
         scan_res: ScanGroupResult = await state.cached_chunk_call_async(
-            first_node_spec, master_serv_names.GROUP_TREE_SCAN_GROUPS,  
+            first_node_spec, master_serv_names.GROUP_TREE_SCAN_GROUPS,
             rpc_timeout=30, **kwargs)
         server_id_to_user_url = {v: k for k, v in scan_res.user_url_to_sever_ids.items()}
         for group_id, group_spec in scan_res.group_specs.items():
@@ -824,7 +824,7 @@ class ClusterManagePanel(mui.FlexBox):
         cluster_state = self._cluster_states[cluster_id]
         group_spec = cluster_state.groups[group_id]
         all_node_urls: list[str] = []
-        entry_node: Optional[NodeRuntimeInfo] = None
+        entry_node: NodeRuntimeInfo | None = None
         for cnode in group_spec.raft_node_specs + group_spec.compute_node_specs:
             node_server_id = cnode.peer_info.uid
             node_client_id = cluster_state.server_id_to_client_id[node_server_id]
@@ -845,14 +845,14 @@ class ClusterManagePanel(mui.FlexBox):
             "remove_stopped_group": False,
         }
         await cluster_state.cached_chunk_call_async(
-            entry_node.node_spec, master_serv_names.GROUP_TREE_REMOVE_GROUP, 
+            entry_node.node_spec, master_serv_names.GROUP_TREE_REMOVE_GROUP,
             rpc_timeout=30, **kwargs)
-        kwargs["remove_stopped_group"] = True 
+        kwargs["remove_stopped_group"] = True
         await cluster_state.cached_chunk_call_async(
-            entry_node.node_spec, master_serv_names.GROUP_TREE_REMOVE_GROUP, 
+            entry_node.node_spec, master_serv_names.GROUP_TREE_REMOVE_GROUP,
             rpc_timeout=30, **kwargs)
 
-        # remove group info 
+        # remove group info
         for cnode in group_spec.raft_node_specs + group_spec.compute_node_specs:
             node_id = cnode.peer_info.uid
             if node_id not in cluster_state.nodes:
@@ -866,7 +866,7 @@ class ClusterManagePanel(mui.FlexBox):
         cluster_groups: dict[str, dict[str, GroupSpec]] = {}
         for cid, state in cluster_states.items():
             if not state.nodes:
-                continue 
+                continue
             state_nodes_url_to_node = {node.node_spec.local_url_with_port: node for node in state.nodes.values()}
             scan_res = await self._scan_group_update(state, state_nodes_url_to_node)
             server_ids_uniq_set: set[str] = set()
@@ -885,7 +885,7 @@ class ClusterManagePanel(mui.FlexBox):
         return cluster_groups
 
     async def _handle_create_task_group(self):
-        model = self.dm.model 
+        model = self.dm.model
         group_create_dialog = GroupCreateDialog(self.dm.get_draft())
         group_create_dialog.event_modal_close.on(partial(self._handle_group_create_dialog_close, dialog=group_create_dialog))
         await self._group_dialog_container.set_new_layout([
@@ -897,17 +897,17 @@ class ClusterManagePanel(mui.FlexBox):
         if num_workers <= 4:
             return 1
         elif num_workers <= 64:
-            return 3 
+            return 3
         else:
             return 5
 
     async def _handle_group_create_dialog_close(self, ev: mui.DialogCloseEvent, dialog: GroupCreateDialog):
         await self._group_dialog_container.set_new_layout([])
         if not ev.ok:
-            return 
+            return
         assert self.dm.model.cur_cluster is not None, "should select a cluster first"
 
-        num_nodes = dialog.num_nodes_field.value 
+        num_nodes = dialog.num_nodes_field.value
         num_gpus_per_node = dialog.num_gpu_per_node.value
         assert not isinstance(num_nodes, Undefined) and not isinstance(num_gpus_per_node, Undefined)
         cur_rc = ResourceInfo(num_cpu=0, num_gpu=int(num_gpus_per_node), num_mem_gb=0)
@@ -923,14 +923,14 @@ class ClusterManagePanel(mui.FlexBox):
         rank_cnt = 0
         num_raft_node = self._get_num_raft_nodes(num_nodes)
         # TODO currently we use compute nodes as raft nodes.
-        first_raft_info: Optional[NodeRuntimeInfo] = None
+        first_raft_info: NodeRuntimeInfo | None = None
         raft_peer_infos: list[PeerInfo] = []
         allowed_gpu_types = set()
         for gpu_type in gpu_select:
             allowed_gpu_types.add(gpu_type["id"])
         for node_info in cur_cluster_state.nodes.values():
             if len(compute_node_infos) >= num_nodes:
-                break 
+                break
             remain_rc = node_info.get_remain_resource()
             if not remain_rc.is_sufficient_for(cur_rc):
                 continue
@@ -960,13 +960,13 @@ class ClusterManagePanel(mui.FlexBox):
         }
         await cur_cluster_state.cached_chunk_call_async(
             first_raft_info.node_spec,
-            master_serv_names.GROUP_MASTER_CREATE_GROUP, 
+            master_serv_names.GROUP_MASTER_CREATE_GROUP,
             rpc_timeout=30, **kwargs)
         await self._sync_scan_groups_and_update()
 
     async def _handle_delete_task_group(self, ev: mui.Event):
-        group_uid = ev.get_keys_checked()[0] 
-        parts = UniqueTreeId(group_uid).parts 
+        group_uid = ev.get_keys_checked()[0]
+        parts = UniqueTreeId(group_uid).parts
         cluster_id = parts[0]
         group_id = parts[1]
         cluster_state = self._cluster_states.get(cluster_id, None)
@@ -979,4 +979,3 @@ class ClusterManagePanel(mui.FlexBox):
             return
         await self._delete_group(cluster_id, group_id)
         await self._sync_scan_groups_and_update()
-        

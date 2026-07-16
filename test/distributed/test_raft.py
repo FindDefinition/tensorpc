@@ -67,7 +67,7 @@ def _peer(uid: str) -> PeerInfo:
     return PeerInfo(uid=uid, url=uid)
 
 
-def _peer_ips(peers: Optional[Iterable[Any]]) -> set[str]:
+def _peer_ips(peers: Iterable[Any] | None) -> set[str]:
     if peers is None:
         return set()
     return {peer.url if hasattr(peer, "url") else str(peer) for peer in peers}

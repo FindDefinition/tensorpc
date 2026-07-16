@@ -28,18 +28,18 @@ import typing_extensions
 class DataclassType(Protocol):
     # as already noted in comments, checking for this attribute is currently
     # the most reliable way to ascertain that something is a dataclass
-    __dataclass_fields__: ClassVar[Dict[str, Any]]
+    __dataclass_fields__: ClassVar[dict[str, Any]]
 
 T_dataclass = TypeVar("T_dataclass", bound=DataclassType)
 
 if sys.version_info < (3, 10):
 
-    def origin_is_union(tp: Optional[Type[Any]]) -> bool:
+    def origin_is_union(tp: type[Any] | None) -> bool:
         return tp is typing.Union
 
 else:
 
-    def origin_is_union(tp: Optional[Type[Any]]) -> bool:
+    def origin_is_union(tp: type[Any] | None) -> bool:
         return tp is typing.Union or tp is types.UnionType  # noqa: E721
 
 
@@ -218,7 +218,7 @@ def generic_mro(tp):
     return tuple(result.get(sub_cls, sub_cls) for sub_cls in cls.__mro__)
 
 
-def resolve_type_hints(obj: Any) -> Dict[str, Any]:
+def resolve_type_hints(obj: Any) -> dict[str, Any]:
     """Wrap get_type_hints to resolve type vars in case of generic inheritance.
 
     `obj` can also be a parametrized generic class.
@@ -255,19 +255,19 @@ def resolve_type_hints(obj: Any) -> Dict[str, Any]:
 @dataclass
 class AnnotatedArg:
     name: str
-    param: Optional[inspect.Parameter]
+    param: inspect.Parameter | None
     type: Any
-    annometa: Optional[Tuple[Any, ...]] = None
+    annometa: tuple[Any, ...] | None = None
 
 
 @dataclass
 class AnnotatedReturn:
     type: Any
-    annometa: Optional[Tuple[Any, ...]] = None
+    annometa: tuple[Any, ...] | None = None
 
 
 def extract_annotated_type_and_meta(
-        ann_type: Any) -> Tuple[Any, Optional[Any]]:
+        ann_type: Any) -> tuple[Any, Any | None]:
     if is_annotated(ann_type):
         annometa = ann_type.__metadata__
         ann_type = get_args(ann_type)[0]
@@ -279,10 +279,10 @@ def extract_annotated_type_and_meta(
 class AnnotatedType:
     origin_type: Any
     child_types: list[Any]
-    annometa: Optional[Tuple[Any, ...]] = None
+    annometa: tuple[Any, ...] | None = None
     is_optional: bool = False
     is_undefined: bool = False
-    raw_type: Optional[Any] = None
+    raw_type: Any | None = None
     # currently only used for tuple type
     is_homogeneous: bool = False
 
@@ -305,7 +305,7 @@ class AnnotatedType:
         return isinstance(self.origin_type, ParamSpecArgs)
 
     def is_tuple_type(self) -> bool:
-        return self.origin_type is tuple or self.origin_type is Tuple
+        return self.origin_type is tuple or self.origin_type is tuple
 
     def is_union_type(self) -> bool:
         return origin_is_union(self.origin_type)
@@ -445,7 +445,7 @@ class AnnotatedType:
     def get_any_type():
         return AnnotatedType(Any, [])
 
-    def get_annometa(self, metatype: Type[T]) -> Optional[T]:
+    def get_annometa(self, metatype: type[T]) -> T | None:
         """Get the annometa of the specified type, if not found, return None."""
         if self.annometa is None:
             return None
@@ -456,9 +456,9 @@ class AnnotatedType:
 
 def parse_type_may_optional_undefined(
         ann_type: Any,
-        is_optional: Optional[bool] = None,
-        is_undefined: Optional[bool] = None,
-        self_type: Optional[AnnotatedType] = None) -> AnnotatedType:
+        is_optional: bool | None = None,
+        is_undefined: bool | None = None,
+        self_type: AnnotatedType | None = None) -> AnnotatedType:
     """Parse a type. If is union, return its non-optional and non-undefined type list.
     else return the type itself.
 
@@ -504,7 +504,7 @@ def parse_type_may_optional_undefined(
                                  is_undefined, raw_type)
         else:
             ty_args = get_args(ann_type)
-            if ty_origin is tuple or ty_origin is Tuple:
+            if ty_origin is tuple or ty_origin is tuple:
                 # tuple type, we need to check if it is homogeneous
                 if len(ty_args) == 2 and ty_args[1] is Ellipsis:
                     # Tuple[T, ...] is a homogeneous tuple type
@@ -588,7 +588,7 @@ def _dataclass_flatten_fields_generator_recursive(t: type, qname: str, visited: 
             args = get_args(t)
             field_type = args[0]
             field_annometa = t.__metadata__
-            # field_annometa = 
+            # field_annometa =
         yield field, qname_cur, field_type, field_annometa
         if dataclasses.is_dataclass(field_type) and inspect.isclass(field_type):
             yield from _dataclass_flatten_fields_generator_recursive(field_type, qname_cur, visited)
@@ -597,7 +597,7 @@ def _dataclass_flatten_fields_generator_recursive(t: type, qname: str, visited: 
 def parse_annotated_function(
     func: Callable,
     is_dynamic_class: bool = False
-) -> Tuple[List[AnnotatedArg], Optional[AnnotatedReturn]]:
+) -> tuple[list[AnnotatedArg], AnnotatedReturn | None]:
     if compat.Python3_10AndLater:
         annos = get_type_hints(func, include_extras=True)
     else:
@@ -608,9 +608,9 @@ def parse_annotated_function(
     specs = inspect.signature(func)
     name_to_parameter = {p.name: p for p in specs.parameters.values()}
     # print(name_to_parameter, annos.keys())
-    anno_args: List[AnnotatedArg] = []
+    anno_args: list[AnnotatedArg] = []
     anno_args_map: dict[str, AnnotatedArg] = {}
-    return_anno: Optional[AnnotatedReturn] = None
+    return_anno: AnnotatedReturn | None = None
     for name, param in name_to_parameter.items():
         anno_args.append(AnnotatedArg(name, param, Any))
         anno_args_map[name] = anno_args[-1]
@@ -643,7 +643,7 @@ def annotated_function_to_dataclass(func: Callable,
                                globalns={} if is_dynamic_class else None)
     specs = inspect.signature(func)
     name_to_parameter = {p.name: p for p in specs.parameters.values()}
-    fields: List[Tuple[str, Any, Field]] = []
+    fields: list[tuple[str, Any, Field]] = []
     for name, anno in annos.items():
         param = name_to_parameter[name]
         assert param.default is not inspect.Parameter.empty, "annotated function arg must have default value"
@@ -680,7 +680,7 @@ def _recursive_get_field_meta_dict(annotype: AnnotatedType, field_meta_dict: dic
         else:
             for t in child_dataclass_type_generator(field_type):
                 _recursive_get_field_meta_dict(parse_type_may_optional_undefined(t), field_meta_dict)
-    return 
+    return
 
 def get_dataclass_field_meta_dict(model_type: type[T_dataclass]) -> dict[int, AnnotatedFieldMeta]:
     # TODO: currently model_type must not be generic, you must remove all generic args via inherit.
@@ -748,19 +748,19 @@ def _main():
     print(dir(WTF2))
     print(parse_annotated_function(a.add))
     print(parse_annotated_function(a.add_stc))
-    print(is_optional(Optional[int]))
+    print(is_optional(int | None))
     print(is_async_gen(AsyncGenerator[int, None]))
     print(is_not_required(NotRequired[int]))  # type: ignore
-    print(is_not_required(Optional[int]))
+    print(is_not_required(int | None))
 
     @dataclass
     class Model:
         a: dict
         b: dict[str, Any]
-        c: Optional[dict[str, Any]]
+        c: dict[str, Any] | None
         d: list
         e: list[int]
-        f: List[int]
+        f: list[int]
         g: Sequence[int]
 
     for field in dataclasses.fields(Model):

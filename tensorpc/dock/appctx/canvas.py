@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from tensorpc.dock.components.plus import ComplexCanvas, SimpleCanvas
 
 
-def get_simple_canvas(key: Optional[str] = None) -> "SimpleCanvas":
+def get_simple_canvas(key: str | None = None) -> "SimpleCanvas":
     from tensorpc.dock.components import plus
     if key is not None:
         comp = find_component(plus.SimpleCanvas, lambda x: x.key == key)
@@ -25,7 +25,7 @@ def get_simple_canvas(key: Optional[str] = None) -> "SimpleCanvas":
     return comp
 
 
-def get_simple_canvas_may_exist(key: Optional[str] = None):
+def get_simple_canvas_may_exist(key: str | None = None):
     from tensorpc.dock.components import plus
     """for conditional visualization
     """
@@ -38,21 +38,21 @@ def get_simple_canvas_may_exist(key: Optional[str] = None):
 
 async def unknown_visualization(obj: Any,
                                 tree_id: str,
-                                key: Optional[str] = None):
+                                key: str | None = None):
     return await get_simple_canvas(key)._unknown_visualization(
         tree_id, obj, ignore_registry=False)
 
 
 async def unknown_visualization_no_registry(obj: Any,
                                             tree_id: str,
-                                            key: Optional[str] = None):
+                                            key: str | None = None):
     return await get_simple_canvas(key)._unknown_visualization(
         tree_id, obj, ignore_registry=True)
 
 
 async def unknown_visualization_temp_objs(*objs,
                                           vis_root_id: str = "",
-                                          canvas_key: Optional[str] = None,
+                                          canvas_key: str | None = None,
                                           **kwobjs):
     pool = UniqueNamePool()
     canvas = get_simple_canvas(canvas_key)
@@ -68,7 +68,7 @@ async def unknown_visualization_temp_objs(*objs,
         await canvas._unknown_visualization(uid, o)
 
 
-def get_canvas(key: Optional[str] = None) -> "ComplexCanvas":
+def get_canvas(key: str | None = None) -> "ComplexCanvas":
     from tensorpc.dock.components import plus
     if key is not None:
         comp = find_component(plus.ComplexCanvas, lambda x: x.key == key)
@@ -78,7 +78,7 @@ def get_canvas(key: Optional[str] = None) -> "ComplexCanvas":
     return comp
 
 
-def get_canvas_may_exist(key: Optional[str] = None):
+def get_canvas_may_exist(key: str | None = None):
     from tensorpc.dock.components import plus
     """for conditional visualization
     """

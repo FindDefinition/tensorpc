@@ -148,8 +148,7 @@ def serve_service(service: RemoteObjectService,
                   max_threads=10,
                   process_id=-1,
                   credentials=None,
-                  grpc_options: Optional[List[Tuple[str, Union[str,
-                                                               int]]]] = None):
+                  grpc_options: list[tuple[str, str | int]] | None = None):
     assert isinstance(service, RemoteObjectService)
     if is_local and process_id >= 0:
         if hasattr(os, "sched_setaffinity"):

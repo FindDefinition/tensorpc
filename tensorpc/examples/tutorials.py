@@ -8,9 +8,9 @@ from tensorpc.dock import mark_create_layout
 import sys
 from tensorpc import PACKAGE_ROOT
 from tensorpc.dock.marker import mark_did_mount
-import torch 
+import torch
 
-import numpy as np 
+import numpy as np
 class MarkdownTutorialsTree:
 
     @mark_create_layout
@@ -23,7 +23,7 @@ class MarkdownTutorialsTree:
             str(PACKAGE_ROOT.parent),
         ]
         tutorials_path = PACKAGE_ROOT / "examples" / "tutorials"
-        tutorials: Dict[str, Any] = {}
+        tutorials: dict[str, Any] = {}
         paths = list(tutorials_path.rglob("*.md"))
         paths.sort(key=lambda p: list(map(int,
                                           p.stem.split("-")[0].split("."))))

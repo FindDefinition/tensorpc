@@ -16,7 +16,7 @@ _TORCH_MODULE_KEYS = [
 ]
 
 
-def check_type_is_torch_module(type: Type) -> bool:
+def check_type_is_torch_module(type: type) -> bool:
     for key in _TORCH_MODULE_KEYS:
         if not hasattr(type, key):
             return False
@@ -29,10 +29,9 @@ class PytorchModuleTreeItem(TreeItem):
         self,
         mod: Any,
         module_id: str = "",
-        btns: Union[List[IconButtonData], mui.Undefined] = mui.undefined,
-        on_lazy_expand: Optional[Callable[[str], Coroutine]] = None,
-        on_button_click: Optional[Callable[[str, str],
-                                           Coroutine]] = None) -> None:
+        btns: list[IconButtonData] | mui.Undefined = mui.undefined,
+        on_lazy_expand: Callable[[str], Coroutine] | None = None,
+        on_button_click: Callable[[str, str], Coroutine] | None = None) -> None:
         self._mod = mod
         self._module_id = module_id
         self._num_submodules = len(list(mod.children()))
@@ -42,7 +41,7 @@ class PytorchModuleTreeItem(TreeItem):
 
     async def get_child_desps(
             self,
-            parent_ns: UniqueTreeIdForTree) -> Dict[str, mui.JsonLikeNode]:
+            parent_ns: UniqueTreeIdForTree) -> dict[str, mui.JsonLikeNode]:
         res = {}
         import torch
         assert isinstance(self._mod, torch.nn.Module)
@@ -137,7 +136,7 @@ class PytorchModuleTreeItem(TreeItem):
         if self._on_lazy_expand is not None:
             return await self._on_lazy_expand(self._module_id)
 
-    async def handle_button(self, button_key: str) -> Optional[bool]:
+    async def handle_button(self, button_key: str) -> bool | None:
         if self._on_button_click is not None:
             return await self._on_button_click(self._module_id, button_key)
 

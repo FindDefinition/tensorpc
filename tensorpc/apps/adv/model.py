@@ -10,9 +10,9 @@ import tensorpc.core.dataclass_dispatch as dataclasses
 import enum
 import tensorpc.core.datamodel as D
 import uuid
-from tensorpc.dock.components import mui 
+from tensorpc.dock.components import mui
 import tensorpc.core.pfl as pfl
-from tensorpc.dock.components.plus.styles import CodeStyles 
+from tensorpc.dock.components.plus.styles import CodeStyles
 
 class ADVNodeType(enum.IntEnum):
     # contains sub flow
@@ -46,7 +46,7 @@ DEFAULT_EXECUTOR_ID = "local"
 class Symbol:
     name: str
     type: str
-    default: Optional[str] = None
+    default: str | None = None
     # when user select a fragment node, we will use different
     # border color to highlight it.
     fragment_selected: bool = False
@@ -116,16 +116,16 @@ class ADVNodeHandle:
     name: str
     type: str
     # symbol_name: indicate which symbol this handle bind to in symbol groups
-    symbol_name: str = "" 
-    default: Optional[str] = None
+    symbol_name: str = ""
+    default: str | None = None
     # ADVHandleFlags
-    flags: int = 0 
-    source_info: Optional[ADVHandleSourceInfo] = None
+    flags: int = 0
+    source_info: ADVHandleSourceInfo | None = None
     sym_depth: int = -1
     # used when output of fragment node is dict.
-    dict_key: Union[Undefined, str] = undefined
+    dict_key: Undefined | str = undefined
     # used by output indicator
-    out_var_name: Union[Undefined, str] = undefined
+    out_var_name: Undefined | str = undefined
 
     def set_source_info_inplace(self, node_id: str, handle_id: str):
         self.source_info = ADVHandleSourceInfo(node_id, handle_id)
@@ -137,7 +137,7 @@ class ADVNodeHandle:
 class ADVNodeRefInfo:
     node_id: str
     import_path: list[str]
-    fe_path: Optional[list[str]] = None
+    fe_path: list[str] | None = None
 
     def is_equal_to(self, other: Self):
         return self.node_id == other.node_id and ".".join(self.import_path) == ".".join(other.import_path)
@@ -154,12 +154,12 @@ class ADVNodeModel(BaseNodeModel):
     # core type
     nType: int = ADVNodeType.FRAGMENT.value
     # subflow props
-    flow: Optional["ADVFlowModel"] = None
+    flow: "ADVFlowModel | None" = None
     # set after parse
     name: str = ""
-    error: Union[Undefined, str] = undefined
+    error: Undefined | str = undefined
     # ADVNodeFlags
-    flags: int = 0 
+    flags: int = 0
 
     handles: list[ADVNodeHandle] = dataclasses.field(default_factory=list)
 
@@ -167,33 +167,33 @@ class ADVNodeModel(BaseNodeModel):
     frontend_path: list[str] = dataclasses.field(default_factory=list)
     path: list[str] = dataclasses.field(default_factory=list)
 
-    impl: Optional[InlineCode] = None
+    impl: InlineCode | None = None
     # when this node have nested flow, this is the import code to import libraries.
     # if two node share same impl, this stores the key to original node.
-    ref: Optional[ADVNodeRefInfo] = None
+    ref: ADVNodeRefInfo | None = None
 
-    inlinesf_name: Optional[str] = None
+    inlinesf_name: str | None = None
     # --- fragment node props ---
     # alias_map_str: use alias->new_alias,alias2->new_alias2
-    # to rename a output handle of a ref node or subflow node 
+    # to rename a output handle of a ref node or subflow node
     # which don't support ADV.
     alias_map: str = ""
     # external decorators.
-    ext_decorators: Union[list[str], Undefined] = undefined
+    ext_decorators: list[str] | Undefined = undefined
 
     # --- class node props ---
     # external inherits, split by comma
-    ext_inherits: Union[str, Undefined] = undefined
+    ext_inherits: str | Undefined = undefined
     # inherit another class node. only support single inherit.
-    cls_inherit_ref: Optional[ADVNodeRefInfo] = None
+    cls_inherit_ref: ADVNodeRefInfo | None = None
 
     def is_named_node(self):
         return self.nType in _NAMED_NODE_TYPES
 
     def is_base_props_equal_to(self, other: Self) -> bool:
-        return (self.nType == other.nType and 
-                self.alias_map == other.alias_map and 
-                self.name == other.name and 
+        return (self.nType == other.nType and
+                self.alias_map == other.alias_map and
+                self.name == other.name and
                 self.inlinesf_name == other.inlinesf_name)
 
     def is_impl_equal_to(self, other: Self) -> bool:
@@ -270,7 +270,7 @@ class ADVNodeModel(BaseNodeModel):
         new_frontend_path = self.frontend_path + ["flow", "nodes", new_node.id]
         return new_path, new_frontend_path
 
-    @staticmethod 
+    @staticmethod
     def extract_path_and_id(gid: str) -> tuple[list[str], str]:
         uti = UniqueTreeIdForTree(gid)
         parts = uti.parts
@@ -288,8 +288,8 @@ class ADVFlowModel(BaseFlowModel[ADVNodeModel, ADVEdgeModel]):
     def _make_unique_name(self, target: Mapping[str, Any], name, max_count=10000) -> str:
         if name not in target:
             return name
-        name_without_tail = name 
-        tail = 0 
+        name_without_tail = name
+        tail = 0
         if "_" in name and name[0] != "_":
             parts = name.split("_")
             try:
@@ -343,31 +343,31 @@ class ADVProject:
             import_path[-1] += ".py"
         return Path(*import_path)
 
-    def get_uid_from_path(self, prefix_parts: Optional[list[str]] = None):
+    def get_uid_from_path(self, prefix_parts: list[str] | None = None):
         if prefix_parts is None:
             prefix_parts = []
         return UniqueTreeIdForTree.from_parts(prefix_parts + self.cur_path).uid_encoded
 
-    def get_cur_flow(self) -> Optional[ADVFlowModel]:
+    def get_cur_flow(self) -> ADVFlowModel | None:
         cur_obj = self.flow
         for p in self.cur_path:
             if cur_obj is None:
-                return None 
+                return None
             if isinstance(cur_obj, Mapping):
                 cur_obj = cur_obj.get(p, None)
             elif dataclasses.is_dataclass(cur_obj):
                 cur_obj = getattr(cur_obj, p, None)
             else:
                 return None
-        return cast(Optional[ADVFlowModel], cur_obj)
+        return cast(ADVFlowModel | None, cur_obj)
 
     @staticmethod
-    def get_flow_node_by_fe_path(root_flow: ADVFlowModel, frontend_path: list[str]) -> Optional[tuple[Optional[ADVNodeModel], ADVNodeModel]]:
+    def get_flow_node_by_fe_path(root_flow: ADVFlowModel, frontend_path: list[str]) -> tuple[ADVNodeModel | None, ADVNodeModel] | None:
         """Get node and its parent node by frontend path.
         """
         id_path = ADVProject.get_node_id_path_from_fe_path(frontend_path)
-        cur_parent: tuple[ADVFlowModel, Optional[ADVNodeModel]] = (root_flow, None)
-        cur_node: Optional[ADVNodeModel] = None
+        cur_parent: tuple[ADVFlowModel, ADVNodeModel | None] = (root_flow, None)
+        cur_node: ADVNodeModel | None = None
         for i, node_id in enumerate(id_path):
             cur_node = cur_parent[0].nodes[node_id]
             if i != len(id_path) - 1:
@@ -379,12 +379,12 @@ class ADVProject:
         return (cur_parent[1], cur_node)
 
     @staticmethod
-    def get_flow_node_by_fe_path_v2(root_flow: ADVFlowModel, frontend_path: list[str]) -> Optional[tuple[ADVFlowModel, Optional[ADVNodeModel], ADVNodeModel]]:
+    def get_flow_node_by_fe_path_v2(root_flow: ADVFlowModel, frontend_path: list[str]) -> tuple[ADVFlowModel, ADVNodeModel | None, ADVNodeModel] | None:
         """Get node and its parent node by frontend path.
         """
         id_path = ADVProject.get_node_id_path_from_fe_path(frontend_path)
-        cur_parent: tuple[ADVFlowModel, Optional[ADVNodeModel]] = (root_flow, None)
-        cur_node: Optional[ADVNodeModel] = None
+        cur_parent: tuple[ADVFlowModel, ADVNodeModel | None] = (root_flow, None)
+        cur_node: ADVNodeModel | None = None
         for i, node_id in enumerate(id_path):
             cur_node = cur_parent[0].nodes[node_id]
             if i != len(id_path) - 1:
@@ -424,28 +424,28 @@ class ADVProject:
                     _update(n, path + [node.id])
         for n_id, n in self.flow.nodes.items():
             _update(n, [])
-        return 
+        return
 
-    @staticmethod 
+    @staticmethod
     def get_node_id_path_from_fe_path(fe_path: list[str]) -> list[str]:
         return fe_path[1::3]
 
     def draft_get_real_node_by_id(self,
                         node_gid: str):
         node_fe_path = self.node_gid_to_frontend_path[node_gid]
-        node: Optional[ADVNodeModel] = D.getitem_path_dynamic(self.flow, node_fe_path, Optional[ADVNodeModel])
-        
-        real_node: Optional[ADVNodeModel] = D.where(
+        node: ADVNodeModel | None = D.getitem_path_dynamic(self.flow, node_fe_path, ADVNodeModel | None)
+
+        real_node: ADVNodeModel | None = D.where(
             D.logical_and(node != None, node.ref == None),
             node,
-            D.getitem_path_dynamic(self.flow, node.ref.fe_path, Optional[ADVNodeModel]),
-            return_type=Optional[ADVNodeModel])  # type: ignore
+            D.getitem_path_dynamic(self.flow, node.ref.fe_path, ADVNodeModel | None),
+            return_type=ADVNodeModel | None)  # type: ignore
         return real_node
 
     def draft_get_node_by_id(self,
                         node_gid: str):
         node_fe_path = self.node_gid_to_frontend_path[node_gid]
-        node: Optional[ADVNodeModel] = D.getitem_path_dynamic(self.flow, node_fe_path, Optional[ADVNodeModel])
+        node: ADVNodeModel | None = D.getitem_path_dynamic(self.flow, node_fe_path, ADVNodeModel | None)
         return node
 
     def draft_get_node_by_fe_path(self, node_fe_path: list[str]):
@@ -465,22 +465,22 @@ class ADVProject:
     def draft_get_node_impl_editor(self,
                         node_id: str):
         real_node = self.draft_get_real_node_by_id(node_id)
-        
+
         has_code = real_node.impl != None
         code_path = D.literal_val("%s/%s.py") % (self.path, D.literal_val("/").join(real_node.path))
         return has_code, real_node.impl.code, code_path
 
     def draft_get_cur_model(self):
         cur_model_draft = cast(
-            Optional[ADVFlowModel],
+            ADVFlowModel | None,
             D.getitem_path_dynamic(self.flow, self.cur_path,
-                                Optional[ADVFlowModel]))
+                                ADVFlowModel | None))
         return cur_model_draft
 
     def draft_get_selected_node(self):
         cur_model_draft = self.draft_get_cur_model()
         selected_node = D.where(D.length(cur_model_draft.selected_nodes) == 1, cur_model_draft.nodes[cur_model_draft.selected_nodes[0]], None,
-            return_type=Optional[ADVNodeModel])  # type: ignore
+            return_type=ADVNodeModel | None)  # type: ignore
         return selected_node
 
     def draft_get_selected_flow_model(self):
@@ -498,9 +498,9 @@ class ADVProject:
                                 prev_path_draft_if_exist,
                                 return_type=list[str])  # type: ignore
         preview_model_draft = cast(
-            Optional[ADVFlowModel],
+            ADVFlowModel | None,
             D.where(is_not_subflow_node_selected, D.literal_val(None), D.getitem_path_dynamic(self.flow, prev_path_draft,
-                                Optional[ADVFlowModel]), Optional[ADVFlowModel]))
+                                ADVFlowModel | None), ADVFlowModel | None))
         return prev_path_draft, preview_model_draft
 
 @dataclasses.dataclass(kw_only=True)
@@ -584,7 +584,7 @@ class ADVRoot:
         cur_proj = self.adv_projects[self.cur_adv_project]
         # cur_flow = cast(Optional[ADVFlowModel], pfl.js.Common.getItemPath(
         #     cur_proj.flow, cur_proj.cur_path))
-        cur_flow: Optional[ADVFlowModel] = pfl.js.Common.getItemPath(
+        cur_flow: ADVFlowModel | None = pfl.js.Common.getItemPath(
             cur_proj.flow, cur_proj.cur_path)
         res: dict[str, Any] = {
             "selectedNode": None,
@@ -595,7 +595,7 @@ class ADVRoot:
             return res
         cur_flow_parent_type = ADVNodeType.FRAGMENT
         if len(cur_proj.cur_path) >= 1:
-            cur_flow_parent: Optional[ADVNodeModel] = pfl.js.Common.getItemPath(
+            cur_flow_parent: ADVNodeModel | None = pfl.js.Common.getItemPath(
                 cur_proj.flow, cur_proj.cur_path[:-1])
             if cur_flow_parent is not None:
                 cur_flow_parent_type = cur_flow_parent.nType
@@ -604,7 +604,7 @@ class ADVRoot:
         if len(selected_node_ids) == 1:
             selected_node = cur_flow.nodes[selected_node_ids[0]]
             if selected_node.ref is not None and selected_node.ref.fe_path is not None:
-                real_node: Optional[ADVNodeModel] = pfl.js.Common.getItemPath(
+                real_node: ADVNodeModel | None = pfl.js.Common.getItemPath(
                     cur_proj.flow, selected_node.ref.fe_path)
                 if real_node is not None:
                     impl = real_node.impl
@@ -620,37 +620,37 @@ class ADVRoot:
             return res
 
     @mui.DataModel.mark_pfl_func
-    def get_real_node_by_gid(self, node_gid: str) -> tuple[Optional[ADVNodeModel], bool]:
+    def get_real_node_by_gid(self, node_gid: str) -> tuple[ADVNodeModel | None, bool]:
         cur_proj = self.adv_projects[self.cur_adv_project]
         node_frontend_path = cur_proj.node_gid_to_frontend_path[node_gid]
-        node: Optional[ADVNodeModel] = pfl.js.Common.getItemPath(
+        node: ADVNodeModel | None = pfl.js.Common.getItemPath(
             cur_proj.flow, node_frontend_path)
         node_is_ref = False
         if node is not None:
             if node.ref is not None and node.ref.fe_path is not None:
-                node: Optional[ADVNodeModel] = pfl.js.Common.getItemPath(
+                node: ADVNodeModel | None = pfl.js.Common.getItemPath(
                     cur_proj.flow, node.ref.fe_path)
                 node_is_ref = True
         return node, node_is_ref
 
     @mui.DataModel.mark_pfl_func
-    def get_real_node_pair_by_gid(self, node_gid: str) -> tuple[Optional[ADVNodeModel], Optional[ADVNodeModel], Optional[ADVNodeModel], bool]:
+    def get_real_node_pair_by_gid(self, node_gid: str) -> tuple[ADVNodeModel | None, ADVNodeModel | None, ADVNodeModel | None, bool]:
         cur_proj = self.adv_projects[self.cur_adv_project]
         node_frontend_path = cur_proj.node_gid_to_frontend_path[node_gid]
-        node: Optional[ADVNodeModel] = pfl.js.Common.getItemPath(
+        node: ADVNodeModel | None = pfl.js.Common.getItemPath(
             cur_proj.flow, node_frontend_path)
         node_is_ref = False
-        real_node: Optional[ADVNodeModel] = node
-        real_node_parent: Optional[ADVNodeModel] = None
+        real_node: ADVNodeModel | None = node
+        real_node_parent: ADVNodeModel | None = None
         if node is not None:
             ref = node.ref
             if ref is not None:
                 fe_path = ref.fe_path
                 if fe_path is not None:
-                    real_node: Optional[ADVNodeModel] = pfl.js.Common.getItemPath(
+                    real_node: ADVNodeModel | None = pfl.js.Common.getItemPath(
                         cur_proj.flow, fe_path)
                     if len(fe_path) >= 3:
-                        real_node_parent: Optional[ADVNodeModel] = pfl.js.Common.getItemPath(
+                        real_node_parent: ADVNodeModel | None = pfl.js.Common.getItemPath(
                             cur_proj.flow, fe_path[:-3])
 
                 node_is_ref = True
@@ -703,7 +703,7 @@ class ADVRoot:
 
     def get_tags_from_node(self, node: ADVNodeModel) -> list[dict[str, Any]] :
         tags: list[dict[str, Any]] = []
-        flags = node.flags 
+        flags = node.flags
         is_method = (flags & ADVNodeFlags.IS_METHOD) != 0
         is_cls_method = (flags & ADVNodeFlags.IS_CLASSMETHOD) != 0
         is_static_method = (flags & ADVNodeFlags.IS_STATICMETHOD) != 0
@@ -762,7 +762,7 @@ class ADVRoot:
         res: dict[str, Any] = {}
         if real_node is not None and node is not None:
             header = real_node.name
-            header_color: Union[Undefined, str] = undefined
+            header_color: Undefined | str = undefined
             if real_node.nType == ADVNodeType.CLASS:
                 icon_type = mui.IconType.DataObject
             elif real_node.nType == ADVNodeType.FRAGMENT:

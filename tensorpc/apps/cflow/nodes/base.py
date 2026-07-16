@@ -7,7 +7,7 @@ class BaseNodeWrapper(mui.FlexBox):
     def __init__(self,
                  node_id: str,
                  node_type: ComputeNodeType,
-                 children: Optional[mui.LayoutType] = None):
+                 children: mui.LayoutType | None = None):
         super().__init__(children)
         self._node_type = node_type
         self._node_id = node_id

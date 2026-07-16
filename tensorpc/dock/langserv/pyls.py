@@ -101,10 +101,10 @@ class AsyncJsonRpcStreamWriter:
 
 class LanguageServerHandler:
 
-    def __init__(self, st_ev: asyncio.Event, ls_cmd: List[str]) -> None:
+    def __init__(self, st_ev: asyncio.Event, ls_cmd: list[str]) -> None:
         self.ls_cmd = ls_cmd
         self._num_conn = 0
-        self._shutdown_delay_task: Optional[asyncio.Task] = None
+        self._shutdown_delay_task: asyncio.Task | None = None
         self.st_ev = st_ev
 
     async def handle_ls_open(self, request):
@@ -178,7 +178,7 @@ async def serve_app(app,
 
 
 async def serve_ls(port: int,
-                   ls_cmd: List[str],
+                   ls_cmd: list[str],
                    ssl_key_path: str = "",
                    ssl_crt_path: str = ""):
     async_shutdown_ev = asyncio.Event()

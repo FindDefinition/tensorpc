@@ -86,8 +86,8 @@ class _BoolProxy:
     "gluon": ("range", range),
 })
 def range_func(start: int,
-               stop: Optional[int] = None,
-               step: Optional[int] = None) -> range:
+               stop: int | None = None,
+               step: int | None = None) -> range:
     if stop is None and step is None:
         return range(start)
     elif step is None and stop is not None:
@@ -175,8 +175,7 @@ class Tensor:
     def to(self, dtype: pointer_type) -> "PointerTensor":
         ...
 
-    def to(self, dtype: Union[int,
-                              pointer_type]) -> Union[Self, "PointerTensor"]:
+    def to(self, dtype: int | pointer_type) -> "Self | PointerTensor":
         if isinstance(dtype, int):
             return self._replace_wrapped(self._wrapped.to(dtype))
         else:
@@ -210,7 +209,7 @@ class Tensor:
     @staticmethod
     def _reshape_permute_meta_infer(
             fn: Callable, x: pfl.PFLExprInfo, *shapes:
-        pfl.PFLExprInfo) -> Optional[pfl.PFLMetaInferResult]:
+        pfl.PFLExprInfo) -> pfl.PFLMetaInferResult | None:
         if len(shapes) == 0:
             # for triton.trans
             return pfl.PFLMetaInferResult(fn(x.metadata_checked))
@@ -236,13 +235,13 @@ class Tensor:
                *[s.metadata_checked for s in shapes]))
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __add__(self, other: Union[Self, int, float]) -> Self:
+    def __add__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped + other._wrapped)
         return self._replace_wrapped(self._wrapped + other)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __iadd__(self, other: Union[Self, int, float]) -> Self:
+    def __iadd__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             self._wrapped += other._wrapped
             return self
@@ -250,19 +249,19 @@ class Tensor:
         return self
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __radd__(self, other: Union[Self, int, float]) -> Self:
+    def __radd__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(other._wrapped + self._wrapped)
         return self._replace_wrapped(other + self._wrapped)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __sub__(self, other: Union[Self, int, float]) -> Self:
+    def __sub__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped - other._wrapped)
         return self._replace_wrapped(self._wrapped - other)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __isub__(self, other: Union[Self, int, float]) -> Self:
+    def __isub__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             self._wrapped -= other._wrapped
             return self
@@ -270,19 +269,19 @@ class Tensor:
         return self
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __rsub__(self, other: Union[Self, int, float]) -> Self:
+    def __rsub__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(other._wrapped - self._wrapped)
         return self._replace_wrapped(other - self._wrapped)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __mul__(self, other: Union[Self, int, float]) -> Self:
+    def __mul__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped * other._wrapped)
         return self._replace_wrapped(self._wrapped * other)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __imul__(self, other: Union[Self, int, float]) -> Self:
+    def __imul__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             self._wrapped *= other._wrapped
             return self
@@ -290,25 +289,25 @@ class Tensor:
         return self
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __rmul__(self, other: Union[Self, int, float]) -> Self:
+    def __rmul__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(other._wrapped * self._wrapped)
         return self._replace_wrapped(other * self._wrapped)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __truediv__(self, other: Union[Self, int, float]) -> Self:
+    def __truediv__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped / other._wrapped)
         return self._replace_wrapped(self._wrapped / other)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __rtruediv__(self, other: Union[Self, int, float]) -> Self:
+    def __rtruediv__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(other._wrapped / self._wrapped)
         return self._replace_wrapped(other / self._wrapped)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __itruediv__(self, other: Union[Self, int, float]) -> Self:
+    def __itruediv__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             self._wrapped /= other._wrapped
             return self
@@ -316,19 +315,19 @@ class Tensor:
         return self
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __floordiv__(self, other: Union[Self, int, float]) -> Self:
+    def __floordiv__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped // other._wrapped)
         return self._replace_wrapped(self._wrapped // other)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __rfloordiv__(self, other: Union[Self, int, float]) -> Self:
+    def __rfloordiv__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(other._wrapped // self._wrapped)
         return self._replace_wrapped(other // self._wrapped)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __ifloordiv__(self, other: Union[Self, int, float]) -> Self:
+    def __ifloordiv__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             self._wrapped //= other._wrapped
             return self
@@ -336,19 +335,19 @@ class Tensor:
         return self
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __mod__(self, other: Union[Self, int, float]) -> Self:
+    def __mod__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped % other._wrapped)
         return self._replace_wrapped(self._wrapped % other)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __rmod__(self, other: Union[Self, int, float]) -> Self:
+    def __rmod__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(other._wrapped % self._wrapped)
         return self._replace_wrapped(other % self._wrapped)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __imod__(self, other: Union[Self, int, float]) -> Self:
+    def __imod__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             self._wrapped %= other._wrapped
             return self
@@ -416,19 +415,19 @@ class Tensor:
         return self
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __lshift__(self, other: Union[Self, int]) -> Self:
+    def __lshift__(self, other: Self | int) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped << other._wrapped)
         return self._replace_wrapped(self._wrapped << other)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __rlshift__(self, other: Union[Self, int]) -> Self:
+    def __rlshift__(self, other: Self | int) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(other._wrapped << self._wrapped)
         return self._replace_wrapped(other << self._wrapped)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __ilshift__(self, other: Union[Self, int]) -> Self:
+    def __ilshift__(self, other: Self | int) -> Self:
         if isinstance(other, Tensor):
             self._wrapped <<= other._wrapped
             return self
@@ -436,19 +435,19 @@ class Tensor:
         return self
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __rshift__(self, other: Union[Self, int]) -> Self:
+    def __rshift__(self, other: Self | int) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped >> other._wrapped)
         return self._replace_wrapped(self._wrapped >> other)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __rrshift__(self, other: Union[Self, int]) -> Self:
+    def __rrshift__(self, other: Self | int) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(other._wrapped >> self._wrapped)
         return self._replace_wrapped(other >> self._wrapped)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __irshift__(self, other: Union[Self, int]) -> Self:
+    def __irshift__(self, other: Self | int) -> Self:
         if isinstance(other, Tensor):
             self._wrapped >>= other._wrapped
             return self
@@ -456,19 +455,19 @@ class Tensor:
         return self
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __lpow__(self, other: Union[Self, int]) -> Self:
+    def __lpow__(self, other: Self | int) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped**other._wrapped)
         return self._replace_wrapped(self._wrapped**other)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __rpow__(self, other: Union[Self, int]) -> Self:
+    def __rpow__(self, other: Self | int) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(other._wrapped**self._wrapped)
         return self._replace_wrapped(other**self._wrapped)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __ipow__(self, other: Union[Self, int]) -> Self:
+    def __ipow__(self, other: Self | int) -> Self:
         if isinstance(other, Tensor):
             self._wrapped **= other._wrapped
             return self
@@ -485,25 +484,25 @@ class Tensor:
         return self._replace_wrapped(~self._wrapped)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __lt__(self, other: Union[Self, int, float]) -> Self:
+    def __lt__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped < other._wrapped)
         return self._replace_wrapped(self._wrapped < other)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __le__(self, other: Union[Self, int, float]) -> Self:
+    def __le__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped <= other._wrapped)
         return self._replace_wrapped(self._wrapped <= other)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __ge__(self, other: Union[Self, int, float]) -> Self:
+    def __ge__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped >= other._wrapped)
         return self._replace_wrapped(self._wrapped >= other)
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
-    def __gt__(self, other: Union[Self, int, float]) -> Self:
+    def __gt__(self, other: Self | int | float) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped > other._wrapped)
         return self._replace_wrapped(self._wrapped > other)
@@ -513,7 +512,7 @@ class Tensor:
         ...
 
     @overload
-    def __eq__(self, other: Union[int, float]) -> Self:
+    def __eq__(self, other: int | float) -> Self:
         ...
 
     @overload
@@ -521,7 +520,7 @@ class Tensor:
         ...
 
     @overload
-    def __ne__(self, other: Union[int, float]) -> Self:
+    def __ne__(self, other: int | float) -> Self:
         ...
 
     @pfl.configure_std_func(meta_infer=_binary_infer)
@@ -541,12 +540,12 @@ class Tensor:
         ...
 
     @overload
-    def reshape(self, shape: Union[list[int], tuple[int, ...]], *shapes:
+    def reshape(self, shape: list[int] | tuple[int, ...], *shapes:
                 int) -> Self:
         ...
 
     @pfl.configure_std_func(meta_infer=_reshape_permute_meta_infer)
-    def reshape(self, shape: Union[list[int], tuple[int, ...], int], *shapes:
+    def reshape(self, shape: list[int] | tuple[int, ...] | int, *shapes:
                 int) -> Self:
         return self._replace_wrapped(self._wrapped.reshape(shape, *shapes))
 
@@ -555,12 +554,12 @@ class Tensor:
         ...
 
     @overload
-    def permute(self, shape: Union[list[int], tuple[int, ...]], *shapes:
+    def permute(self, shape: list[int] | tuple[int, ...], *shapes:
                 int) -> Self:
         ...
 
     @pfl.configure_std_func(meta_infer=_reshape_permute_meta_infer)
-    def permute(self, shape: Union[list[int], tuple[int, ...], int], *shapes:
+    def permute(self, shape: list[int] | tuple[int, ...] | int, *shapes:
                 int) -> Self:
         return self._replace_wrapped(self._wrapped.permute(shape, *shapes))
 
@@ -587,7 +586,7 @@ class Tensor:
     def sum(self,
             axis: int,
             keep_dims: bool = False,
-            dtype: Optional[int] = None) -> Self:
+            dtype: int | None = None) -> Self:
         assert isinstance(axis, int)
         return self._replace_wrapped(self._wrapped.sum(axis, keep_dims))
 
@@ -630,13 +629,13 @@ class PointerTensor:
 
     # pointer tensor only support add and sub operations
     @pfl.configure_std_func(meta_infer=Tensor._binary_infer)
-    def __add__(self, other: Union[Tensor, int]) -> Self:
+    def __add__(self, other: Tensor | int) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped + other._wrapped)
         return self._replace_wrapped(self._wrapped + other)
 
     @pfl.configure_std_func(meta_infer=Tensor._binary_infer)
-    def __iadd__(self, other: Union[Tensor, int]) -> Self:
+    def __iadd__(self, other: Tensor | int) -> Self:
         if isinstance(other, Tensor):
             self._wrapped += other._wrapped
             return self
@@ -644,19 +643,19 @@ class PointerTensor:
         return self
 
     @pfl.configure_std_func(meta_infer=Tensor._binary_infer)
-    def __radd__(self, other: Union[Tensor, int]) -> Self:
+    def __radd__(self, other: Tensor | int) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(other._wrapped + self._wrapped)
         return self._replace_wrapped(other + self._wrapped)
 
     @pfl.configure_std_func(meta_infer=Tensor._binary_infer)
-    def __sub__(self, other: Union[Tensor, int]) -> Self:
+    def __sub__(self, other: Tensor | int) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(self._wrapped - other._wrapped)
         return self._replace_wrapped(self._wrapped - other)
 
     @pfl.configure_std_func(meta_infer=Tensor._binary_infer)
-    def __isub__(self, other: Union[Tensor, int]) -> Self:
+    def __isub__(self, other: Tensor | int) -> Self:
         if isinstance(other, Tensor):
             self._wrapped -= other._wrapped
             return self
@@ -664,7 +663,7 @@ class PointerTensor:
         return self
 
     @pfl.configure_std_func(meta_infer=Tensor._binary_infer)
-    def __rsub__(self, other: Union[Tensor, int]) -> Self:
+    def __rsub__(self, other: Tensor | int) -> Self:
         if isinstance(other, Tensor):
             return self._replace_wrapped(other._wrapped - self._wrapped)
 
@@ -701,8 +700,7 @@ class TensorDescriptor:
     def load(self, offset: list[int]) -> Tensor:
         return Tensor(self._wrapped.load(offset, other=0))
 
-    def store(self, offset: list[int], value: Union[int, float,
-                                                    Tensor]) -> None:
+    def store(self, offset: list[int], value: int | float | Tensor) -> None:
         value_wrapped = value._wrapped if isinstance(value, Tensor) else value
         self._wrapped.store(offset, value_wrapped)
 
@@ -719,7 +717,7 @@ class TensorDescriptor:
 class BlockPointer:
     _wrapped: tsim.SimTensorBlockPointer
 
-    def advance(self, offset: Union[list[int], tuple[int, ...]]) -> Self:
+    def advance(self, offset: list[int] | tuple[int, ...]) -> Self:
         return self.__class__(self._wrapped.advance(list(offset)))
 
 
@@ -770,7 +768,7 @@ class PointerScalarFloat:
 
     # pointer tensor only support add and sub operations
     @pfl.configure_std_func(meta_infer=Tensor._binary_infer)
-    def __add__(self, other: Union[Tensor, int]) -> Union[Self, PointerTensor]:
+    def __add__(self, other: Tensor | int) -> Self | PointerTensor:
         if isinstance(other, Tensor):
             res = self._wrapped + other._wrapped
             return PointerTensor(res)
@@ -790,8 +788,7 @@ class PointerScalarFloat:
         ...
 
     @pfl.configure_std_func(meta_infer=Tensor._binary_infer)
-    def __radd__(self, other: Union[Tensor,
-                                    int]) -> Union[Self, PointerTensor]:
+    def __radd__(self, other: Tensor | int) -> Self | PointerTensor:
         if isinstance(other, Tensor):
             return PointerTensor(other._wrapped + self._wrapped)
         return self._replace_wrapped(other + self._wrapped)
@@ -805,7 +802,7 @@ class PointerScalarFloat:
         ...
 
     @pfl.configure_std_func(meta_infer=Tensor._binary_infer)
-    def __sub__(self, other: Union[Tensor, int]) -> Union[Self, PointerTensor]:
+    def __sub__(self, other: Tensor | int) -> Self | PointerTensor:
         if isinstance(other, Tensor):
             return PointerTensor(self._wrapped - other._wrapped)
         return self._replace_wrapped(self._wrapped - other)
@@ -824,8 +821,7 @@ class PointerScalarFloat:
         ...
 
     @pfl.configure_std_func(meta_infer=Tensor._binary_infer)
-    def __rsub__(self, other: Union[Tensor,
-                                    int]) -> Union[Self, PointerTensor]:
+    def __rsub__(self, other: Tensor | int) -> Self | PointerTensor:
         if isinstance(other, Tensor):
             return PointerTensor(other._wrapped - self._wrapped)
 
@@ -887,7 +883,7 @@ class PointerScalarInt:
 
     # pointer tensor only support add and sub operations
     @pfl.configure_std_func(meta_infer=Tensor._binary_infer)
-    def __add__(self, other: Union[Tensor, int]) -> Union[Self, PointerTensor]:
+    def __add__(self, other: Tensor | int) -> Self | PointerTensor:
         if isinstance(other, Tensor):
             return PointerTensor(self._wrapped + other._wrapped)
         return self._replace_wrapped(self._wrapped + other)
@@ -898,8 +894,7 @@ class PointerScalarInt:
         return self
 
     @pfl.configure_std_func(meta_infer=Tensor._binary_infer)
-    def __radd__(self, other: Union[Tensor,
-                                    int]) -> Union[Self, PointerTensor]:
+    def __radd__(self, other: Tensor | int) -> Self | PointerTensor:
         if isinstance(other, Tensor):
             return PointerTensor(other._wrapped + self._wrapped)
         return self._replace_wrapped(other + self._wrapped)
@@ -921,7 +916,7 @@ class PointerScalarInt:
         ...
 
     @pfl.configure_std_func(meta_infer=Tensor._binary_infer)
-    def __sub__(self, other: Union[Tensor, int]) -> Union[Self, PointerTensor]:
+    def __sub__(self, other: Tensor | int) -> Self | PointerTensor:
         if isinstance(other, Tensor):
             return PointerTensor(self._wrapped - other._wrapped)
         return self._replace_wrapped(self._wrapped - other)
@@ -932,8 +927,7 @@ class PointerScalarInt:
         return self
 
     @pfl.configure_std_func(meta_infer=Tensor._binary_infer)
-    def __rsub__(self, other: Union[Tensor,
-                                    int]) -> Union[Self, PointerTensor]:
+    def __rsub__(self, other: Tensor | int) -> Self | PointerTensor:
         if isinstance(other, Tensor):
             return PointerTensor(other._wrapped - self._wrapped)
 
@@ -941,11 +935,11 @@ class PointerScalarInt:
 
 
 def _none_infer(fn: Callable, *args,
-                **kwargs) -> Optional[pfl.PFLMetaInferResult]:
+                **kwargs) -> pfl.PFLMetaInferResult | None:
     return None
 
 def _global_unary_infer(
-        fn: Callable, x: pfl.PFLExprInfo) -> Optional[pfl.PFLMetaInferResult]:
+        fn: Callable, x: pfl.PFLExprInfo) -> pfl.PFLMetaInferResult | None:
     if x.type == pfl.PFLExprType.NUMBER:
         if x.has_metadata():
             return pfl.PFLMetaInferResult(fn(x))
@@ -955,7 +949,7 @@ def _global_unary_infer(
 
 def _global_binary_infer(
         fn: Callable, this: pfl.PFLExprInfo,
-        other: pfl.PFLExprInfo) -> Optional[pfl.PFLMetaInferResult]:
+        other: pfl.PFLExprInfo) -> pfl.PFLMetaInferResult | None:
     # binary only do const eval if all operands are number and have metadata.
     if this.type == pfl.PFLExprType.NUMBER and other.type == pfl.PFLExprType.NUMBER:
         # only calc metadata (consteval) if all operands have metadata (const value)
@@ -992,12 +986,12 @@ def min_fn(x: float, y: float) -> float:
 
 
 @overload
-def min_fn(x: Tensor, y: Union[int, float]) -> Tensor:
+def min_fn(x: Tensor, y: int | float) -> Tensor:
     ...
 
 
 @overload
-def min_fn(x: Union[int, float], y: Tensor) -> Tensor:
+def min_fn(x: int | float, y: Tensor) -> Tensor:
     ...
 
 
@@ -1006,8 +1000,8 @@ def min_fn(x: Union[int, float], y: Tensor) -> Tensor:
     "gluon": ("min", min),
 })
 @pfl.configure_std_func(meta_infer=_global_binary_infer)
-def min_fn(x: Union[Tensor, int, float],
-           y: Union[Tensor, int, float]) -> Union[Tensor, int, float]:
+def min_fn(x: Tensor | int | float,
+           y: Tensor | int | float) -> Tensor | int | float:
     if not isinstance(x, Tensor) and not isinstance(y, Tensor):
         return min(x, y)
     x_wrapped = x._wrapped if isinstance(x, Tensor) else x
@@ -1026,12 +1020,12 @@ def max_fn(x: float, y: float) -> float:
 
 
 @overload
-def max_fn(x: Tensor, y: Union[int, float]) -> Tensor:
+def max_fn(x: Tensor, y: int | float) -> Tensor:
     ...
 
 
 @overload
-def max_fn(x: Union[int, float], y: Tensor) -> Tensor:
+def max_fn(x: int | float, y: Tensor) -> Tensor:
     ...
 
 
@@ -1040,8 +1034,8 @@ def max_fn(x: Union[int, float], y: Tensor) -> Tensor:
     "gluon": ("max", max),
 })
 @pfl.configure_std_func(meta_infer=_global_binary_infer)
-def max_fn(x: Union[Tensor, int, float],
-           y: Union[Tensor, int, float]) -> Union[Tensor, int, float]:
+def max_fn(x: Tensor | int | float,
+           y: Tensor | int | float) -> Tensor | int | float:
     if not isinstance(x, Tensor) and not isinstance(y, Tensor):
         return max(x, y)
     x_wrapped = x._wrapped if isinstance(x, Tensor) else x
@@ -1173,7 +1167,7 @@ class triton_std_math:
             return math.sqrt(x)
 
     @staticmethod
-    def softmax(x: Tensor, axis: Optional[int] = None) -> Tensor:
+    def softmax(x: Tensor, axis: int | None = None) -> Tensor:
         return Tensor(tsim.softmax(x._wrapped, axis))
 
     @staticmethod
@@ -1197,14 +1191,14 @@ class triton_std_math:
         ...
 
     @staticmethod
-    def _internal_binary_anno(x: Union[Tensor, float],
-                              y: Union[Tensor, float]) -> Union[Tensor, float]:
+    def _internal_binary_anno(x: Tensor | float,
+                              y: Tensor | float) -> Tensor | float:
         raise NotImplementedError("shouldn't be used directly.")
 
     @staticmethod
     @pfl.configure_std_func(take_overloads_fn=_internal_binary_anno,
                             meta_infer=_global_binary_infer)
-    def maximum(x: Union[Tensor, float], y: Union[Tensor, float]) -> Tensor:
+    def maximum(x: Tensor | float, y: Tensor | float) -> Tensor:
         x_wrapped = x._wrapped if isinstance(x, Tensor) else x
         y_wrapped = y._wrapped if isinstance(y, Tensor) else y
         res_wrapped = tsim.maximum(x_wrapped, y_wrapped)
@@ -1216,7 +1210,7 @@ class triton_std_math:
     @staticmethod
     @pfl.configure_std_func(take_overloads_fn=_internal_binary_anno,
                             meta_infer=_global_binary_infer)
-    def minimum(x: Union[Tensor, float], y: Union[Tensor, float]) -> Tensor:
+    def minimum(x: Tensor | float, y: Tensor | float) -> Tensor:
         x_wrapped = x._wrapped if isinstance(x, Tensor) else x
         y_wrapped = y._wrapped if isinstance(y, Tensor) else y
         res_wrapped = tsim.minimum(x_wrapped, y_wrapped)
@@ -1227,15 +1221,15 @@ class triton_std_math:
 
     @staticmethod
     def _clamp_infer(fn: Callable, x: pfl.PFLExprInfo, min: pfl.PFLExprInfo,
-                     max: pfl.PFLExprInfo) -> Optional[pfl.PFLMetaInferResult]:
+                     max: pfl.PFLExprInfo) -> pfl.PFLMetaInferResult | None:
         if x.has_metadata():
             return pfl.PFLMetaInferResult(x.metadata_checked)
-        return None 
+        return None
 
     @staticmethod
     @pfl.configure_std_func(meta_infer=_clamp_infer)
-    def clamp(x: Tensor, min: Union[Tensor, int, float],
-              max: Union[Tensor, int, float]) -> Tensor:
+    def clamp(x: Tensor, min: Tensor | int | float,
+              max: Tensor | int | float) -> Tensor:
         min_wrapped = min._wrapped if isinstance(min, Tensor) else min
         max_wrapped = max._wrapped if isinstance(max, Tensor) else max
         return Tensor(tsim.clamp(x._wrapped, min_wrapped, max_wrapped))
@@ -1273,7 +1267,7 @@ class triton_gluon_std(triton_std_math):
     @staticmethod
     def _program_id_infer(
             fn: Callable,
-            axis: pfl.PFLExprInfo) -> Optional[pfl.PFLMetaInferResult]:
+            axis: pfl.PFLExprInfo) -> pfl.PFLMetaInferResult | None:
         return None
 
     @staticmethod
@@ -1285,7 +1279,7 @@ class triton_gluon_std(triton_std_math):
     @staticmethod
     def _compiler_hints_infer(
             fn: Callable, x: pfl.PFLExprInfo,
-            y: pfl.PFLExprInfo) -> Optional[pfl.PFLMetaInferResult]:
+            y: pfl.PFLExprInfo) -> pfl.PFLMetaInferResult | None:
         return pfl.PFLMetaInferResult(x.metadata)
 
     @staticmethod
@@ -1303,9 +1297,9 @@ class triton_gluon_std(triton_std_math):
     def num_programs(axis: int) -> int:
         ctx = get_tensorsim_context_checked()
         return ctx.grid_size[axis]
-    
+
     @staticmethod
-    def zeros(shape: Union[list[int], tuple[int, ...]], dtype: int) -> Tensor:
+    def zeros(shape: list[int] | tuple[int, ...], dtype: int) -> Tensor:
         return Tensor(tsim.zeros(shape, dtype))
 
     @staticmethod
@@ -1316,11 +1310,11 @@ class triton_gluon_std(triton_std_math):
     def _load_infer(
         fn: Callable,
         pointer: pfl.PFLExprInfo,
-        mask: Optional[pfl.PFLExprInfo] = None,
-        other: Optional[pfl.PFLExprInfo] = None,
+        mask: pfl.PFLExprInfo | None = None,
+        other: pfl.PFLExprInfo | None = None,
         *args,
         **kwargs
-    ) -> Optional[pfl.PFLMetaInferResult]:
+    ) -> pfl.PFLMetaInferResult | None:
         if isinstance(pointer.metadata_checked,
                       (PointerScalarFloat, PointerScalarInt)):
             return None
@@ -1346,59 +1340,58 @@ class triton_gluon_std(triton_std_math):
     @staticmethod
     @overload
     def load(pointer: PointerScalarFloat,
-             mask: Optional[bool] = None,
-             other: Optional[Union[int, float]] = None,
-             boundary_check: Optional[tuple[int, ...]] = None,
-             padding_option: Optional[str] = None,
-             cache_modifier: Optional[str] = None,
-             eviction_policy: Optional[str] = None) -> float:
+             mask: bool | None = None,
+             other: int | float | None = None,
+             boundary_check: tuple[int, ...] | None = None,
+             padding_option: str | None = None,
+             cache_modifier: str | None = None,
+             eviction_policy: str | None = None) -> float:
         ...
 
     @staticmethod
     @overload
     def load(pointer: PointerScalarInt,
-             mask: Optional[bool] = None,
-             other: Optional[Union[int, float]] = None,
-             boundary_check: Optional[tuple[int, ...]] = None,
-             padding_option: Optional[str] = None,
-             cache_modifier: Optional[str] = None,
-             eviction_policy: Optional[str] = None) -> int:
+             mask: bool | None = None,
+             other: int | float | None = None,
+             boundary_check: tuple[int, ...] | None = None,
+             padding_option: str | None = None,
+             cache_modifier: str | None = None,
+             eviction_policy: str | None = None) -> int:
         ...
 
     @staticmethod
     @overload
     def load(pointer: PointerTensor,
-             mask: Optional[Tensor] = None,
-             other: Optional[Union[int, float, Tensor]] = None,
-             boundary_check: Optional[tuple[int, ...]] = None,
-             padding_option: Optional[str] = None,
-             cache_modifier: Optional[str] = None,
-             eviction_policy: Optional[str] = None) -> Tensor:
+             mask: Tensor | None = None,
+             other: int | float | Tensor | None = None,
+             boundary_check: tuple[int, ...] | None = None,
+             padding_option: str | None = None,
+             cache_modifier: str | None = None,
+             eviction_policy: str | None = None) -> Tensor:
         ...
 
     @staticmethod
     @overload
     def load(pointer: BlockPointer,
-             mask: Optional[Tensor] = None,
-             other: Optional[Union[int, float, Tensor]] = None,
-             boundary_check: Optional[tuple[int, ...]] = None,
-             padding_option: Optional[str] = None,
-             cache_modifier: Optional[str] = None,
-             eviction_policy: Optional[str] = None) -> Tensor:
+             mask: Tensor | None = None,
+             other: int | float | Tensor | None = None,
+             boundary_check: tuple[int, ...] | None = None,
+             padding_option: str | None = None,
+             cache_modifier: str | None = None,
+             eviction_policy: str | None = None) -> Tensor:
         ...
 
     @staticmethod
     @pfl.configure_std_func(meta_infer=_load_infer)
     def load(
-        pointer: Union[PointerTensor, PointerScalarFloat, PointerScalarInt,
-                       BlockPointer],
-        mask: Optional[Union[Tensor, bool]] = None,
-        other: Optional[Union[int, float, Tensor]] = None,
-        boundary_check: Optional[tuple[int, ...]] = None,
-        padding_option: Optional[str] = None,
-        cache_modifier: Optional[str] = None,
-        eviction_policy: Optional[str] = None
-    ) -> Union[Tensor, int, float]:
+        pointer: PointerTensor | PointerScalarFloat | PointerScalarInt | BlockPointer,
+        mask: Tensor | bool | None = None,
+        other: int | float | Tensor | None = None,
+        boundary_check: tuple[int, ...] | None = None,
+        padding_option: str | None = None,
+        cache_modifier: str | None = None,
+        eviction_policy: str | None = None
+    ) -> Tensor | int | float:
         mask_wrapped = mask._wrapped if isinstance(mask, Tensor) else mask
         other_wrapped = other._wrapped if isinstance(other, Tensor) else other
         if isinstance(pointer, PointerScalarFloat):
@@ -1414,9 +1407,9 @@ class triton_gluon_std(triton_std_math):
         elif isinstance(pointer, BlockPointer):
             assert mask is None, "BlockPointer does not support (don't need) mask"
             assert other is None, "BlockPointer does not support other"
-            other_for_block = None 
+            other_for_block = None
             if padding_option == "zero":
-                other_for_block = 0 
+                other_for_block = 0
             elif padding_option == "nan":
                 other_for_block = float("nan")
             return Tensor(pointer._wrapped.load([0, 0], other_for_block))
@@ -1426,50 +1419,49 @@ class triton_gluon_std(triton_std_math):
     @overload
     def store(pointer: PointerScalarFloat,
               value: float,
-              mask: Optional[bool] = None,
-              boundary_check: Optional[tuple[int, ...]] = None,
-             cache_modifier: Optional[str] = None,
-             eviction_policy: Optional[str] = None) -> None:
+              mask: bool | None = None,
+              boundary_check: tuple[int, ...] | None = None,
+             cache_modifier: str | None = None,
+             eviction_policy: str | None = None) -> None:
         ...
 
     @staticmethod
     @overload
     def store(pointer: PointerScalarInt,
               value: int,
-              mask: Optional[bool] = None,
-              boundary_check: Optional[tuple[int, ...]] = None,
-             cache_modifier: Optional[str] = None,
-             eviction_policy: Optional[str] = None) -> None:
+              mask: bool | None = None,
+              boundary_check: tuple[int, ...] | None = None,
+             cache_modifier: str | None = None,
+             eviction_policy: str | None = None) -> None:
         ...
 
     @staticmethod
     @overload
     def store(pointer: PointerTensor,
-              value: Union[int, float, Tensor],
-              mask: Optional[Tensor] = None,
-              boundary_check: Optional[tuple[int, ...]] = None,
-             cache_modifier: Optional[str] = None,
-             eviction_policy: Optional[str] = None) -> None:
+              value: int | float | Tensor,
+              mask: Tensor | None = None,
+              boundary_check: tuple[int, ...] | None = None,
+             cache_modifier: str | None = None,
+             eviction_policy: str | None = None) -> None:
         ...
 
     @staticmethod
     @overload
-    def store(pointer: BlockPointer, value: Union[int, float, Tensor],
-              mask: Optional[Tensor] = None,
-              boundary_check: Optional[tuple[int, ...]] = None,
-             cache_modifier: Optional[str] = None,
-             eviction_policy: Optional[str] = None) -> None:
+    def store(pointer: BlockPointer, value: int | float | Tensor,
+              mask: Tensor | None = None,
+              boundary_check: tuple[int, ...] | None = None,
+             cache_modifier: str | None = None,
+             eviction_policy: str | None = None) -> None:
         ...
 
     @staticmethod
     @pfl.configure_std_func(meta_infer=_none_infer)
-    def store(pointer: Union[PointerTensor, PointerScalarFloat,
-                             PointerScalarInt, BlockPointer],
-              value: Union[int, float, Tensor],
-              mask: Optional[Union[Tensor, bool]] = None,
-              boundary_check: Optional[tuple[int, ...]] = None,
-             cache_modifier: Optional[str] = None,
-             eviction_policy: Optional[str] = None) -> None:
+    def store(pointer: PointerTensor | PointerScalarFloat | PointerScalarInt | BlockPointer,
+              value: int | float | Tensor,
+              mask: Tensor | bool | None = None,
+              boundary_check: tuple[int, ...] | None = None,
+             cache_modifier: str | None = None,
+             eviction_policy: str | None = None) -> None:
         mask_wrapped = mask._wrapped if isinstance(mask, Tensor) else mask
         value_wrapped = value._wrapped if isinstance(value, Tensor) else value
         if isinstance(pointer, PointerScalarFloat):
@@ -1488,11 +1480,11 @@ class triton_gluon_std(triton_std_math):
             pointer._wrapped.store([0, 0], value_wrapped)
             return
         pointer._wrapped.store(value_wrapped, mask_wrapped)
-    
+
     @staticmethod
     def static_range(start: int,
-              stop: Optional[int] = None,
-              step: Optional[int] = None) -> range:
+              stop: int | None = None,
+              step: int | None = None) -> range:
         if stop is not None:
             if step is not None:
                 return range(start, stop, step)
@@ -1501,10 +1493,10 @@ class triton_gluon_std(triton_std_math):
 
     @staticmethod
     def range(start: int,
-              stop: Optional[int] = None,
-              step: Optional[int] = None,
-              num_stages: Optional[int] = None,
-              warp_specialize: Optional[int] = None,
+              stop: int | None = None,
+              step: int | None = None,
+              num_stages: int | None = None,
+              warp_specialize: int | None = None,
               flatten: bool = False) -> range:
         if stop is not None:
             if step is not None:
@@ -1515,7 +1507,7 @@ class triton_gluon_std(triton_std_math):
 
     @staticmethod
     @overload
-    def cdiv(x: Tensor, div: Union[Tensor, int, float]) -> Tensor:
+    def cdiv(x: Tensor, div: Tensor | int | float) -> Tensor:
         ...
 
     @staticmethod
@@ -1530,8 +1522,8 @@ class triton_gluon_std(triton_std_math):
 
     @staticmethod
     @pfl.configure_std_func(meta_infer=_global_binary_infer)
-    def cdiv(x: Union[Tensor, int, float],
-             div: Union[Tensor, int, float]) -> Union[int, float, Tensor]:
+    def cdiv(x: Tensor | int | float,
+             div: Tensor | int | float) -> int | float | Tensor:
         x_wrapped = x._wrapped if isinstance(x, Tensor) else x
         div_wrapped = div._wrapped if isinstance(div, Tensor) else div
         res = (x_wrapped + div_wrapped - 1) // div_wrapped
@@ -1561,13 +1553,13 @@ class triton_gluon_std(triton_std_math):
     def sum(input: Tensor,
             axis: int,
             keep_dims: bool = False,
-            dtype: Optional[int] = None) -> Tensor:
+            dtype: int | None = None) -> Tensor:
         assert isinstance(axis, int)
         return Tensor(input._wrapped.sum(axis, keep_dims))
 
     @staticmethod
     def _where_infer(fn: Callable, cond: pfl.PFLExprInfo, x: pfl.PFLExprInfo,
-                     y: pfl.PFLExprInfo) -> Optional[pfl.PFLMetaInferResult]:
+                     y: pfl.PFLExprInfo) -> pfl.PFLMetaInferResult | None:
         if x.type == pfl.PFLExprType.NUMBER:
             x_val = x.get_origin_type_checked()(1)
         else:
@@ -1580,8 +1572,8 @@ class triton_gluon_std(triton_std_math):
 
     @staticmethod
     @pfl.configure_std_func(meta_infer=_where_infer)
-    def where(cond: Tensor, x: Union[Tensor, int, float],
-              y: Union[Tensor, int, float]) -> Tensor:
+    def where(cond: Tensor, x: Tensor | int | float,
+              y: Tensor | int | float) -> Tensor:
         x_wrapped = x._wrapped if isinstance(x, Tensor) else x
         y_wrapped = y._wrapped if isinstance(y, Tensor) else y
         return Tensor(tsim.where(cond._wrapped, x_wrapped, y_wrapped))
@@ -1594,14 +1586,13 @@ class triton_gluon_std(triton_std_math):
 
     @staticmethod
     @overload
-    def reshape(x: _T_all_tensor, shape: Union[list[int], tuple[int, ...]],
+    def reshape(x: _T_all_tensor, shape: list[int] | tuple[int, ...],
                 *shapes: int) -> _T_all_tensor:
         ...
 
     @staticmethod
     @pfl.configure_std_func(meta_infer=Tensor._reshape_permute_meta_infer)
-    def reshape(x: _T_all_tensor, shape: Union[list[int], tuple[int, ...],
-                                               int], *shapes:
+    def reshape(x: _T_all_tensor, shape: list[int] | tuple[int, ...] | int, *shapes:
                 int) -> _T_all_tensor:
         if isinstance(x, Tensor):
             return Tensor(x._wrapped.reshape(shape, *shapes))
@@ -1618,14 +1609,13 @@ class triton_gluon_std(triton_std_math):
 
     @staticmethod
     @overload
-    def permute(x: _T_all_tensor, shape: Union[list[int], tuple[int, ...]],
+    def permute(x: _T_all_tensor, shape: list[int] | tuple[int, ...],
                 *shapes: int) -> _T_all_tensor:
         ...
 
     @staticmethod
     @pfl.configure_std_func(meta_infer=Tensor._reshape_permute_meta_infer)
-    def permute(x: _T_all_tensor, shape: Union[list[int], tuple[int, ...],
-                                               int], *shapes:
+    def permute(x: _T_all_tensor, shape: list[int] | tuple[int, ...] | int, *shapes:
                 int) -> _T_all_tensor:
         if isinstance(x, Tensor):
             return Tensor(x._wrapped.permute(shape))
@@ -1676,17 +1666,17 @@ class triton_gluon_std(triton_std_math):
 
     @staticmethod
     def advance(base: BlockPointer,
-                offset: Union[list[int], tuple[int, ...]]) -> BlockPointer:
+                offset: list[int] | tuple[int, ...]) -> BlockPointer:
         return base.advance(offset)
 
     @staticmethod
     def _atomic_meta_infer(
-            fn, pointer: pfl.PFLExprInfo, *args, **kwargs) -> Optional[pfl.PFLMetaInferResult]:
+            fn, pointer: pfl.PFLExprInfo, *args, **kwargs) -> pfl.PFLMetaInferResult | None:
         if not pointer.has_metadata():
-            return None 
+            return None
         pointer_meta = pointer.metadata_checked
         if isinstance(pointer_meta, (PointerScalarFloat, PointerScalarInt)):
-            return None 
+            return None
         assert isinstance(pointer_meta, (PointerTensor, BlockPointer)), \
             "pointer must be PointerTensor or BlockPointer"
         _unused = 1
@@ -1700,39 +1690,38 @@ class triton_gluon_std(triton_std_math):
     @staticmethod
     @overload
     def atomic_add(pointer: PointerScalarFloat,
-              value: float, 
-              mask: Optional[bool] = None,
-              sem: Optional[str] = None,
-              scope: Optional[str] = None) -> float:
+              value: float,
+              mask: bool | None = None,
+              sem: str | None = None,
+              scope: str | None = None) -> float:
         ...
 
     @staticmethod
     @overload
     def atomic_add(pointer: PointerScalarInt,
-              value: int, 
-              mask: Optional[bool] = None,
-              sem: Optional[str] = None,
-              scope: Optional[str] = None) -> int:
+              value: int,
+              mask: bool | None = None,
+              sem: str | None = None,
+              scope: str | None = None) -> int:
         ...
 
     @staticmethod
     @overload
     def atomic_add(pointer: PointerTensor,
-              value: Tensor, 
-              mask: Optional[Tensor] = None,
-              sem: Optional[str] = None,
-              scope: Optional[str] = None) -> Tensor:
+              value: Tensor,
+              mask: Tensor | None = None,
+              sem: str | None = None,
+              scope: str | None = None) -> Tensor:
         ...
 
 
     @staticmethod
     @pfl.configure_std_func(meta_infer=_atomic_meta_infer)
-    def atomic_add(pointer: Union[PointerTensor, PointerScalarFloat,
-                             PointerScalarInt, BlockPointer],
-              value: Union[int, float, Tensor],
-              mask: Optional[Union[Tensor, bool]] = None,
-              sem: Optional[str] = None,
-              scope: Optional[str] = None) -> Union[Tensor, int, float]:
+    def atomic_add(pointer: PointerTensor | PointerScalarFloat | PointerScalarInt | BlockPointer,
+              value: int | float | Tensor,
+              mask: Tensor | bool | None = None,
+              sem: str | None = None,
+              scope: str | None = None) -> Tensor | int | float:
         value_wrapped = value._wrapped if isinstance(value, Tensor) else value
         mask_wrapped = mask._wrapped if isinstance(mask, Tensor) else mask
         if isinstance(pointer, PointerScalarFloat):
@@ -1753,7 +1742,7 @@ class triton_gluon_std(triton_std_math):
             res1 = pointer._wrapped.store(value_wrapped, mask_wrapped, atomic_op="add")
             assert isinstance(res1, tsim.SimTensor), str(type(res1))
             res = Tensor(res1)
-        assert res is not None 
+        assert res is not None
         return res
 
 
@@ -1763,11 +1752,10 @@ class triton_gluon_std(triton_std_math):
 class triton_std(triton_gluon_std):
     @staticmethod
     def _make_block_pointer_meta_infer(
-            base_cls: Union[Type[TensorDescriptor],
-                            Type[BlockPointer]], fn, base: pfl.PFLExprInfo,
+            base_cls: type[TensorDescriptor] | type[BlockPointer], fn, base: pfl.PFLExprInfo,
             shape: pfl.PFLExprInfo, strides: pfl.PFLExprInfo,
             offsets: pfl.PFLExprInfo, block_shape: pfl.PFLExprInfo, *args,
-            **kwargs) -> Optional[pfl.PFLMetaInferResult]:
+            **kwargs) -> pfl.PFLMetaInferResult | None:
         assert base.has_metadata() and shape.has_metadata(
         ) and strides.has_metadata() and block_shape.has_metadata(
         ) and offsets.has_metadata(
@@ -1789,8 +1777,7 @@ class triton_std(triton_gluon_std):
     @staticmethod
     @pfl.configure_std_func(
         meta_infer=partial(_make_block_pointer_meta_infer, TensorDescriptor))
-    def make_tensor_descriptor(base: Union[PointerScalarFloat,
-                                           PointerScalarInt], shape: list[int],
+    def make_tensor_descriptor(base: PointerScalarFloat | PointerScalarInt, shape: list[int],
                                strides: list[int],
                                block_shape: list[int]) -> TensorDescriptor:
         return TensorDescriptor(
@@ -1801,18 +1788,14 @@ class triton_std(triton_gluon_std):
     @pfl.configure_std_func(
         meta_infer=partial(_make_block_pointer_meta_infer, BlockPointer))
     def make_block_ptr(
-            base: Union[PointerScalarFloat,
-                        PointerScalarInt], shape: Union[list[int], tuple[int,
-                                                                         ...]],
-            strides: Union[list[int],
-                           tuple[int, ...]], offsets: Union[list[int],
-                                                            tuple[int, ...]],
-            block_shape: Union[list[int], tuple[int, ...]],
-            order: Union[list[int], tuple[int, ...]]) -> BlockPointer:
+            base: PointerScalarFloat | PointerScalarInt, shape: list[int] | tuple[int, ...],
+            strides: list[int] | tuple[int, ...], offsets: list[int] | tuple[int, ...],
+            block_shape: list[int] | tuple[int, ...],
+            order: list[int] | tuple[int, ...]) -> BlockPointer:
         return BlockPointer(
             tsim.create_tensor_block_pointer(base._wrapped, list(shape), list(strides),
                                              list(block_shape), list(offsets)))
-    
+
     @staticmethod
     @overload
     def trans(x: _T_all_tensor, order: int, *orders: int) -> _T_all_tensor:
@@ -1821,14 +1804,14 @@ class triton_std(triton_gluon_std):
     @staticmethod
     @overload
     def trans(x: _T_all_tensor,
-              order: Optional[Union[list[int], tuple[int, ...]]] = None,
+              order: list[int] | tuple[int, ...] | None = None,
               *orders: int) -> _T_all_tensor:
         ...
 
     @staticmethod
     @pfl.configure_std_func(meta_infer=Tensor._reshape_permute_meta_infer)
     def trans(x: _T_all_tensor,
-              order: Optional[Union[list[int], tuple[int, ...], int]] = None,
+              order: list[int] | tuple[int, ...] | int | None = None,
               *orders: int) -> _T_all_tensor:
         if order is None:
             assert len(orders) == 0
@@ -1840,11 +1823,11 @@ class triton_std(triton_gluon_std):
                 x, PointerTensor
             ), "reshape only support Tensor and PointerTensor type"
             return PointerTensor(x._wrapped.permute(order))
-    
+
     @staticmethod
     def _cast_meta_infer(
             fn: Callable, x: pfl.PFLExprInfo,
-            dtype: pfl.PFLExprInfo) -> Optional[pfl.PFLMetaInferResult]:
+            dtype: pfl.PFLExprInfo) -> pfl.PFLMetaInferResult | None:
         dtype_val = dtype.constexpr_data_checked
         if isinstance(dtype_val, pointer_type):
             if x.type == pfl.PFLExprType.NUMBER:
@@ -1891,8 +1874,7 @@ class triton_std(triton_gluon_std):
     @pfl.configure_std_func(static_type_infer=_cast_static_infer,
                             meta_infer=_cast_meta_infer,
                             force_meta_infer=True)
-    def cast(x: Union[int, float, Tensor], dtype: Union[int,
-                                                        pointer_type]) -> Any:
+    def cast(x: int | float | Tensor, dtype: int | pointer_type) -> Any:
         dtype_val = dtype
         if isinstance(dtype_val, pointer_type):
             if isinstance(x, (int, float)):
@@ -1920,13 +1902,13 @@ class triton_std(triton_gluon_std):
                 else:
                     raise NotImplementedError(
                         f"Unsupported dtype {dtype_v} for cast operation")
-    
+
     @staticmethod
     def _dot_infer(fn: Callable,
                    x: pfl.PFLExprInfo,
                    y: pfl.PFLExprInfo,
-                   acc: Optional[pfl.PFLExprInfo] = None,
-                   **kwargs_dontcare) -> Optional[pfl.PFLMetaInferResult]:
+                   acc: pfl.PFLExprInfo | None = None,
+                   **kwargs_dontcare) -> pfl.PFLMetaInferResult | None:
         if acc is None:
             acc_value = None
         else:
@@ -1938,7 +1920,7 @@ class triton_std(triton_gluon_std):
     @pfl.configure_std_func(meta_infer=_dot_infer)
     def dot(x: Tensor,
             y: Tensor,
-            acc: Optional[Tensor] = None,
+            acc: Tensor | None = None,
             allow_tf32: bool = True) -> Tensor:
         res_wrapped = x._wrapped @ y._wrapped
         if acc is not None:
@@ -1968,5 +1950,4 @@ class triton_std(triton_gluon_std):
 
     @staticmethod
     def debug_barrier() -> None:
-        return None 
-
+        return None

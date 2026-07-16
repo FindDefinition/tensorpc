@@ -31,14 +31,14 @@ from tensorpc.utils.rich_logging import get_logger
 LOGGER = get_logger("tensorpc.http", log_time_format="[%x %X]")
 
 class GrpcFileProxy(FileProxy):
-    def __init__(self, sc: ServiceCore,node_uid: str, resource_key: str, comp_id: Optional[str],  metadata: defs.FileResource) -> None:
+    def __init__(self, sc: ServiceCore,node_uid: str, resource_key: str, comp_id: str | None,  metadata: defs.FileResource) -> None:
         self._sc = sc
         self._metadata = metadata
         self._node_uid = node_uid
         self._resource_key = resource_key
         self._comp_id = comp_id
 
-    async def get_file(self, offset: int, count: int) -> AsyncGenerator[Tuple[Union[bytes, str], bool], None]:
+    async def get_file(self, offset: int, count: int) -> AsyncGenerator[tuple[bytes | str, bool], None]:
         async for x, is_exc in  self._sc.execute_async_generator_service(
             "tensorpc.dock.serv.core::Flow.app_get_file",
             [self._node_uid, self._resource_key, offset, count, self._comp_id], {},
@@ -63,8 +63,8 @@ class AiohttpWebsocketClient(WebsocketClientBase):
     def __init__(self,
                  id: str,
                  ws: web.WebSocketResponse,
-                 serv_id_to_name: Dict[int, str],
-                 uid: Optional[int] = None):
+                 serv_id_to_name: dict[int, str],
+                 uid: int | None = None):
         super().__init__(id, serv_id_to_name, uid)
         self.ws = ws
 
@@ -366,8 +366,8 @@ def serve_service_core(server_core: ProtobufServiceCore,
                                   simple_json_rpc_name="/api/simple_json_rpc",
                                   ws_backup_name="/api/ws_backup/{client_id}",
                                   langserver_name="/api/langserver/{type}"):
-    http_task = serve_service_core_task(server_core, port, rpc_name, 
-        ws_name, is_sync, rpc_pickle_name, client_max_size, standalone, 
+    http_task = serve_service_core_task(server_core, port, rpc_name,
+        ws_name, is_sync, rpc_pickle_name, client_max_size, standalone,
         ssl_key_path, ssl_crt_path, simple_json_rpc_name, ws_backup_name,
         langserver_name)
     try:

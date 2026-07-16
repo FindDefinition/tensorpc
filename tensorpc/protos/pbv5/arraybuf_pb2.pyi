@@ -52,7 +52,7 @@ class dtype(_message.Message):
     BYTE_ORDER_FIELD_NUMBER: _ClassVar[int]
     type: dtype.DataType
     byte_order: dtype.ByteOrder
-    def __init__(self, type: _Optional[_Union[dtype.DataType, str]] = ..., byte_order: _Optional[_Union[dtype.ByteOrder, str]] = ...) -> None: ...
+    def __init__(self, type: dtype.DataType | str | None = ..., byte_order: dtype.ByteOrder | str | None = ...) -> None: ...
 
 class ndarray(_message.Message):
     __slots__ = ("shape", "dtype", "data")
@@ -62,7 +62,7 @@ class ndarray(_message.Message):
     shape: _containers.RepeatedScalarFieldContainer[int]
     dtype: dtype
     data: bytes
-    def __init__(self, shape: _Optional[_Iterable[int]] = ..., dtype: _Optional[_Union[dtype, _Mapping]] = ..., data: _Optional[bytes] = ...) -> None: ...
+    def __init__(self, shape: _Iterable[int] | None = ..., dtype: dtype | _Mapping | None = ..., data: bytes | None = ...) -> None: ...
 
 class arrayjson(_message.Message):
     __slots__ = ("arrays", "data")
@@ -70,4 +70,4 @@ class arrayjson(_message.Message):
     DATA_FIELD_NUMBER: _ClassVar[int]
     arrays: _containers.RepeatedCompositeFieldContainer[ndarray]
     data: str
-    def __init__(self, arrays: _Optional[_Iterable[_Union[ndarray, _Mapping]]] = ..., data: _Optional[str] = ...) -> None: ...
+    def __init__(self, arrays: _Iterable[ndarray | _Mapping] | None = ..., data: str | None = ...) -> None: ...

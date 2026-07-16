@@ -5,10 +5,10 @@ from tensorpc.core.tree_id import UniqueTreeId, UniqueTreeIdForTree
 
 from tensorpc.core.annolib import Undefined, BackendOnlyProp, undefined
 import tensorpc.core.dataclass_dispatch as dataclasses
-import copy 
+import copy
 
 def undefined_dict_factory(x: list[tuple[str, Any]]):
-    res: Dict[str, Any] = {}
+    res: dict[str, Any] = {}
     for k, v in x:
         if isinstance(v, UniqueTreeId):
             res[k] = v.uid_encoded
@@ -17,7 +17,7 @@ def undefined_dict_factory(x: list[tuple[str, Any]]):
     return res
 
 def undefined_dict_factory_with_field(x: list[tuple[str, Any, Any]]):
-    res: Dict[str, Any] = {}
+    res: dict[str, Any] = {}
     for k, v, f in x:
         if isinstance(v, UniqueTreeId):
             res[k] = v.uid_encoded
@@ -26,7 +26,7 @@ def undefined_dict_factory_with_field(x: list[tuple[str, Any, Any]]):
     return res
 
 def undefined_dict_factory_with_exclude(x: list[tuple[str, Any, Any]], exclude_field_ids: set[int]):
-    res: Dict[str, Any] = {}
+    res: dict[str, Any] = {}
     for k, v, f in x:
         if id(f) in exclude_field_ids:
             continue
@@ -53,7 +53,7 @@ def as_dict_no_undefined(obj: Any):
 def asdict_field_only(obj,
                       *,
                       dict_factory: Callable[[list[tuple[str, Any]]],
-                                             Dict[str, Any]] = dict):
+                                             dict[str, Any]] = dict):
     "(list[tuple[str, Any]]) -> dict[str, Any]"
     """same as dataclasses.asdict except that this function
     won't recurse into nested container.
@@ -78,7 +78,7 @@ def _asdict_field_only_inner(obj, dict_factory):
 def asdict_flatten_field_only(obj,
                               *,
                               dict_factory: Callable[[list[tuple[str, Any]]],
-                                                     Dict[str, Any]] = dict):
+                                                     dict[str, Any]] = dict):
     """same as dataclasses.asdict except that this function
     won't recurse into nested container.
     """
@@ -118,8 +118,8 @@ def _asdict_flatten_field_only(obj,
 def asdict_no_deepcopy(obj,
                        *,
                        dict_factory: Callable[[list[tuple[str, Any]]],
-                                              Dict[str, Any]] = dict,
-                       obj_factory: Optional[Callable[[Any], Any]] = None):
+                                              dict[str, Any]] = dict,
+                       obj_factory: Callable[[Any], Any] | None = None):
     """Return the fields of a dataclass instance as a new dictionary mapping
     field names to field values.
 
@@ -148,8 +148,8 @@ def _default_dict_factory_with_field(val: list[tuple[str, Any, Any]]):
 def asdict_no_deepcopy_with_field(obj,
                        *,
                        dict_factory_with_field: Callable[[list[tuple[str, Any, Any]]],
-                                              Dict[str, Any]] = _default_dict_factory_with_field,
-                       obj_factory: Optional[Callable[[Any], Any]] = None):
+                                              dict[str, Any]] = _default_dict_factory_with_field,
+                       obj_factory: Callable[[Any], Any] | None = None):
     """Return the fields of a dataclass instance as a new dictionary mapping
     field names to field values.
 
@@ -250,7 +250,7 @@ def _asdict_inner_with_field(obj, dict_factory, obj_factory=None) -> Any:
 
 def as_dict_no_undefined_no_deepcopy(obj,
                                      *,
-                                     obj_factory: Optional[Callable[[Any], Any]] = None):
+                                     obj_factory: Callable[[Any], Any] | None = None):
     if not dataclasses.is_dataclass(obj):
         raise TypeError("asdict() should be called on dataclass instances")
     res = asdict_no_deepcopy(obj,
@@ -264,10 +264,10 @@ class DataClassWithUndefined:
 
     def get_dict_and_undefined(
             self,
-            state: Dict[str, Any],
+            state: dict[str, Any],
             dict_factory: Callable[[list[tuple[str, Any]]],
-                                   Dict[str, Any]] = undefined_dict_factory,
-            obj_factory: Optional[Callable[[Any], Any]] = None):
+                                   dict[str, Any]] = undefined_dict_factory,
+            obj_factory: Callable[[Any], Any] | None = None):
         this_type = type(self)
         res = {}
         # we only support update in first-level dict,
@@ -292,9 +292,9 @@ class DataClassWithUndefined:
 
     def get_dict(self,
                  dict_factory: Callable[[list[tuple[str, Any]]],
-                                        Dict[str,
+                                        dict[str,
                                              Any]] = undefined_dict_factory,
-                 obj_factory: Optional[Callable[[Any], Any]] = None):
+                 obj_factory: Callable[[Any], Any] | None = None):
         this_type = type(self)
         res = {}
         ref_dict = asdict_no_deepcopy(self,
@@ -312,9 +312,9 @@ class DataClassWithUndefined:
 
     def get_dict_with_fields(self,
                  dict_factory: Callable[[list[tuple[str, Any, Any]]],
-                                        Dict[str,
+                                        dict[str,
                                              Any]] = undefined_dict_factory_with_field,
-                 obj_factory: Optional[Callable[[Any], Any]] = None):
+                 obj_factory: Callable[[Any], Any] | None = None):
         this_type = type(self)
         res = {}
         ref_dict = asdict_no_deepcopy_with_field(self,
@@ -333,7 +333,7 @@ class DataClassWithUndefined:
     def get_flatten_dict(
         self,
         dict_factory: Callable[[list[tuple[str, Any]]],
-                               Dict[str, Any]] = undefined_dict_factory):
+                               dict[str, Any]] = undefined_dict_factory):
         this_type = type(self)
         res = {}
         ref_dict = asdict_flatten_field_only(self, dict_factory=dict_factory)

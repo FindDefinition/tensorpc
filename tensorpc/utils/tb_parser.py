@@ -1,14 +1,14 @@
 import re
-import os 
-from pathlib import Path 
+import os
+from pathlib import Path
 from typing import List, Tuple, Optional, Callable
 
 # from vscode terminalLocalLinkDetector.ts
 _STACK_TRACE_PYTHON_RE = re.compile(r"^ *File \"(?P<path>.+)\"(, line (?P<line>\d+))?")
 
-def parse_python_traceback(tb_str: str, path_validator: Optional[Callable[[str], bool]] = None) -> List[Tuple[Tuple[str, str], List[str]]]:
+def parse_python_traceback(tb_str: str, path_validator: Callable[[str], bool] | None = None) -> list[tuple[tuple[str, str], list[str]]]:
     stack_trace_lines = tb_str.split("\n")
-    stack_trace: List[Tuple[Tuple[str, str], List[str]]] = []
+    stack_trace: list[tuple[tuple[str, str], list[str]]] = []
     current_is_invalid_path = False
     for i, line in enumerate(stack_trace_lines):
         m = _STACK_TRACE_PYTHON_RE.match(line)
