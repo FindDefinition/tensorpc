@@ -2,8 +2,12 @@ import ast
 from dataclasses import is_dataclass
 from functools import partial
 import inspect
+import linecache
 import dataclasses as dataclasses_plain
 from collections.abc import Sequence
+from pathlib import Path
+import sys
+import traceback
 from typing import Any, Callable, ForwardRef, Optional, Type, Union, cast
 
 import tensorpc.core.dataclass_dispatch as dataclasses
@@ -94,6 +98,136 @@ _AST_COMPARE_TO_PFL_COMPARE = {
 }
 
 _ALLOWED_SPEC_AST_TYPES = set([PFLASTType.ARRAY, PFLASTType.TUPLE])
+
+
+def _display_column(line: str, utf8_column: int) -> int:
+    """Convert an AST UTF-8 byte offset to a terminal display column."""
+    prefix = line.encode("utf-8")[:max(utf8_column, 0)].decode(
+        "utf-8", errors="ignore")
+    return len(prefix.expandtabs())
+
+
+def _format_pfl_source_frame(path: str, function_name: str, lines: list[str],
+                             node: ast.AST) -> list[str]:
+    lineno = getattr(node, "lineno", None)
+    if lineno is None:
+        return [f'  File "{path}", in {function_name}']
+
+    result = [f'  File "{path}", line {lineno}, in {function_name}']
+    if not 1 <= lineno <= len(lines):
+        return result
+
+    original_line = lines[lineno - 1]
+    leading_chars = len(original_line) - len(original_line.lstrip())
+    leading_display = len(original_line[:leading_chars].expandtabs())
+    source_line = original_line.expandtabs().lstrip()
+    result.append(f"    {source_line}")
+    start_col = _display_column(original_line,
+                                getattr(node, "col_offset", 0))
+    end_lineno = getattr(node, "end_lineno", None) or lineno
+    if end_lineno == lineno:
+        default_end_col = getattr(node, "col_offset", 0) + 1
+        end_col = _display_column(
+            original_line,
+            getattr(node, "end_col_offset", None) or default_end_col)
+    else:
+        # The AST end column belongs to the last line of a multi-line span.
+        # On the first displayed line, underline through the line's end.
+        end_col = len(original_line.expandtabs())
+    marker_start = max(0, start_col - leading_display)
+    marker_len = max(1, end_col - start_col)
+    result.append(f"    {' ' * marker_start}{'^' * marker_len}")
+    return result
+
+
+def _find_parser_frame(exc: BaseException) -> traceback.FrameSummary | None:
+    """Find the parser frame nearest to the underlying implementation error."""
+    seen: set[int] = set()
+
+    def visit(current: BaseException | None) -> traceback.FrameSummary | None:
+        if current is None or id(current) in seen:
+            return None
+        seen.add(id(current))
+        cause = (current.original_error
+                 if isinstance(current, PFLAstParseError) else None)
+        if cause is None:
+            cause = current.__cause__
+        if cause is None and not current.__suppress_context__:
+            cause = current.__context__
+        cause_frame = visit(cause)
+        if cause_frame is not None:
+            return cause_frame
+        frames = traceback.extract_tb(current.__traceback__)
+        for frame in reversed(frames):
+            if frame.filename == __file__:
+                return frame
+        return None
+
+    return visit(exc)
+
+
+def _get_pfl_implementation_frames(
+        error: PFLAstParseError) -> list[traceback.FrameSummary]:
+    """Return the concise internal stack that led to a wrapped parse error."""
+    if error.original_error is not None:
+        pfl_dir = Path(__file__).resolve().parent
+        result: list[traceback.FrameSummary] = []
+        for frame in traceback.extract_tb(error.original_error.__traceback__):
+            try:
+                Path(frame.filename).resolve().relative_to(pfl_dir)
+            except ValueError:
+                continue
+            result.append(frame)
+        if result:
+            return result
+
+    parser_frame = _find_parser_frame(error)
+    return [] if parser_frame is None else [parser_frame]
+
+
+def format_pfl_ast_parse_error(error: PFLAstParseError, *, path: str,
+                               function_name: str,
+                               source_lines: list[str]) -> str:
+    """Render a concise Python-style traceback for a PFL parser error."""
+    result = ["PFL user code traceback (most recent call last):"]
+    result.extend(
+        _format_pfl_source_frame(path, function_name, source_lines,
+                                 error.node))
+
+    implementation_frames = _get_pfl_implementation_frames(error)
+    if implementation_frames:
+        result.append("PFL parser traceback (most recent call last):")
+    for parser_frame in implementation_frames:
+        result.append(
+            f'  File "{parser_frame.filename}", line {parser_frame.lineno}, '
+            f'in {parser_frame.name}')
+        parser_line = parser_frame.line or linecache.getline(
+            parser_frame.filename, parser_frame.lineno).strip()
+        if parser_line:
+            result.append(f"    {parser_line.strip()}")
+
+    message = str(error)
+    if error.original_error is not None and message.startswith("Unknown error "):
+        message = str(error.original_error) or type(
+            error.original_error).__name__
+    message = message.rstrip()
+    result.append(f"{type(error).__name__}: {message}")
+    return "\n".join(result)
+
+
+def _emit_pfl_ast_parse_error(error: PFLAstParseError, *, path: str,
+                              function_name: str,
+                              source_lines: list[str]) -> None:
+    # A nested/template parse can cross more than one parser boundary. Attach
+    # and emit the diagnostic once at the innermost boundary, where its source
+    # file and function are unambiguous.
+    if error.formatted_diagnostic is None:
+        error.formatted_diagnostic = format_pfl_ast_parse_error(
+            error,
+            path=path,
+            function_name=function_name,
+            source_lines=source_lines)
+        print(error.formatted_diagnostic, file=sys.stderr)
 
 class PFLLibrary:
 
@@ -835,7 +969,7 @@ class PFLParser:
                             args_from_call=arg_infos_from_call)
                         # only template and inline function allow inline expand
                         # print(req.get_func_compile_uid())
-                        PFL_LOGGER.warning("%s",
+                        PFL_LOGGER.debug("%s",
                                         str(func.st.delayed_compile_req))
                         compiled_func = self.parse_compile_req_to_pfl_ast(
                             req, allow_inline_expand=True)
@@ -912,7 +1046,8 @@ class PFLParser:
         except PFLAstParseError:
             raise
         except BaseException as e:
-            raise PFLAstParseError(f"Unknown error {e}", expr) from e
+            raise PFLAstParseError(
+                f"Unknown error {e}", expr, original_error=e) from None
         return res
 
     def _get_plain_attribute_chain_qualname(self, expr: PFLExpr) -> str | None:
@@ -1058,7 +1193,9 @@ class PFLParser:
 
                     if isinstance(stmt, ast.Assign):
                         assert value is not None
-                        target.st = dataclasses.replace(value.st)
+                        if isinstance(target, PFLName):
+                            # attr assign don't set type.
+                            target.st = dataclasses.replace(value.st)
                         node = PFLAssign(PFLASTType.ASSIGN,
                                          source_loc,
                                          target=target,
@@ -1282,7 +1419,8 @@ class PFLParser:
             except PFLAstParseError:
                 raise
             except BaseException as e:
-                raise PFLAstParseError(f"Unknown error {e}", stmt) from e
+                raise PFLAstParseError(
+                    f"Unknown error {e}", stmt, original_error=e) from None
         return block, return_info
 
     def _map_call_args_to_func_def(self, args: list[PFLExprInfo],
@@ -1528,29 +1666,37 @@ class PFLParser:
             backend=self._backend,
             var_preproc=self._var_preproc)
         # use MapAstNodeToConstant to preprocess scope.
-        transformer.visit(expr_node)
-        parse_cfg = self._parse_cfg
-        backend = self._backend
-        if partial_type_infer:
-            parse_cfg = dataclasses.replace(parse_cfg,
-                allow_partial_type_infer=True)
-        parse_ctx = PFLParseContext(
-            func_code_lines,
-            {},
-            self._var_preproc,
-            cfg=parse_cfg,
-            backend=backend,
-            node_to_constants=transformer._node_to_compile_constant,
-            compile_req=None,
-            allow_inline_expand=False)
-        with enter_parse_context(parse_ctx) as ctx:
-            # scope is used as constant.
-            init_scope = {}
-            for k, v in init_scope_types.items():
-                init_scope[k] = PFLExprInfo.from_annotype(
-                    parse_type_may_optional_undefined(v), is_type=True)
+        try:
+            transformer.visit(expr_node)
+            parse_cfg = self._parse_cfg
+            backend = self._backend
+            if partial_type_infer:
+                parse_cfg = dataclasses.replace(parse_cfg,
+                    allow_partial_type_infer=True)
+            parse_ctx = PFLParseContext(
+                func_code_lines,
+                {},
+                self._var_preproc,
+                cfg=parse_cfg,
+                backend=backend,
+                node_to_constants=transformer._node_to_compile_constant,
+                compile_req=None,
+                allow_inline_expand=False)
+            with enter_parse_context(parse_ctx):
+                # scope is used as constant.
+                init_scope = {}
+                for k, v in init_scope_types.items():
+                    init_scope[k] = PFLExprInfo.from_annotype(
+                        parse_type_may_optional_undefined(v), is_type=True)
 
-            pfl_node = self._parse_expr_to_pfl(expr_node, init_scope)
+                pfl_node = self._parse_expr_to_pfl(expr_node, init_scope)
+        except PFLAstParseError as e:
+            _emit_pfl_ast_parse_error(
+                e,
+                path="<pfl-expression>",
+                function_name="<expression>",
+                source_lines=func_code_lines)
+            raise
         return pfl_node
 
     def parse_func_compile_req_to_pfl_ast(
@@ -1692,11 +1838,12 @@ class PFLParser:
                     func_pfl_node = cast(PFLFunc, self._all_compiled[func_compile_uid])
 
             except PFLAstParseError as e:
-                print(f"In parsing function {func.__name__} at {module_path}:{first_lineno}")
-                error_line = get_parse_context_checked(
-                ).format_error_from_lines_node(e.node)
-                print(error_line)
-                raise e
+                _emit_pfl_ast_parse_error(
+                    e,
+                    path=module_path,
+                    function_name=func.__qualname__,
+                    source_lines=module_code_lines)
+                raise
         return func_pfl_node
 
 
@@ -1907,7 +2054,7 @@ class PFLParser:
                 compile_req = func_need_to_compile.pop()
                 if compile_req.get_func_compile_uid(
                 ) not in self._all_compiled:
-                    PFL_LOGGER.warning("%s", str(compile_req))
+                    PFL_LOGGER.debug("%s", str(compile_req))
                     self.parse_compile_req_to_pfl_ast(compile_req)
         return cast(PFLFunc, self._all_compiled[req.get_func_compile_uid()])
 
@@ -1932,7 +2079,7 @@ class PFLParser:
                 compile_req = func_need_to_compile.pop()
                 if compile_req.get_func_compile_uid(
                 ) not in self._all_compiled:
-                    PFL_LOGGER.warning("%s", str(compile_req))
+                    PFL_LOGGER.debug("%s", str(compile_req))
                     self.parse_compile_req_to_pfl_ast(compile_req)
         return self._all_compiled_to_pfl_library(self._all_compiled)
 
@@ -2086,5 +2233,3 @@ def pfl_ast_to_dict(node: PFLAstNodeBase):
 
 def ast_dump(node: PFLAstNodeBase):
     return _AstAsDict()._ast_as_dict_for_dump(node)
-
-

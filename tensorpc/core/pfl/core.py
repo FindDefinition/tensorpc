@@ -1603,6 +1603,9 @@ class PFLExprInfo:
     def is_convertable(self, tgt: "PFLExprInfo"):
         assert self.type != PFLExprType.UNKNOWN, "source type is UNKNOWN"
         assert tgt.type != PFLExprType.UNKNOWN, "target type is UNKNOWN"
+        # None -> Optional
+        if self.type == PFLExprType.NONE_TYPE and tgt.is_optional():
+            return True
         if tgt.type == PFLExprType.ANY:
             return True
         if not tgt.is_optional() and self.is_optional():
@@ -1741,13 +1744,17 @@ class PFLExprInfo:
         return dataclasses.replace(self, childs=self.childs.copy())
 
     def _check_equal_type_and_promption(self, other: Self, msg: str = "", check: bool = True) -> Self:
-        unk_or_any_types = [PFLExprType.UNKNOWN, PFLExprType.ANY]
-        self_is_unk_or_any = self.type in unk_or_any_types
-        other_is_unk_or_any = other.type in unk_or_any_types
-        if self_is_unk_or_any:
+        self_is_any = self.type == PFLExprType.ANY
+        other_is_any = other.type == PFLExprType.ANY
+        self_is_unk = self.type == PFLExprType.UNKNOWN
+        other_is_unk = other.type == PFLExprType.UNKNOWN
+
+        if self_is_unk:
             return other
-        elif other_is_unk_or_any:
+        elif other_is_unk:
             return self
+        elif self_is_any or other_is_any:
+            return self.__class__(PFLExprType.ANY)
         else:
             is_equal_type = self.is_equal_type(other, check_nested=False)
             if check:

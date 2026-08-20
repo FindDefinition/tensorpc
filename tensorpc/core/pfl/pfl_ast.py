@@ -19,7 +19,6 @@ from tensorpc.core.tree_id import UniqueTreeId
 from .core import (FuncMatchResult, PFLCompileFuncMeta, PFLCompileReq, PFLExprFuncArgInfo, PFLExprFuncInfo, PFLExprInfo, PFLExprType, PFLStdlibFuncMeta, PFLMetaInferResult, get_eval_cfg_in_parse_ctx, get_parse_cache_checked,
                    get_parse_context_checked, param_fn, varparam_fn)
 from .typedefs import (BoolOpType, BinOpType, CompareType, UnaryOpType)
-from .loggers import PFL_LOGGER
 _PFLTYPE_TO_SUPPORTED_METHODS = {
     PFLExprType.STRING: {
         "startswith":
@@ -422,6 +421,15 @@ class PFLAssign(PFLAstStmt):
 
     def check_and_infer_type(self):
         load_st = self.value.st.get_load_st()
+        if not isinstance(load_st._constexpr_data, Undefined):
+            # handle [], {}, etc
+            if isinstance(load_st._constexpr_data, list) and self.target.st.type == PFLExprType.ARRAY:
+                self.value.st = dataclasses.replace(self.target.st)
+                load_st = self.value.st.get_load_st()
+            elif isinstance(load_st._constexpr_data, dict) and self.target.st.type == PFLExprType.OBJECT:
+                self.value.st = dataclasses.replace(self.target.st)
+                load_st = self.value.st.get_load_st()
+
         assert load_st.is_convertable(
             self.target.st
         ), f"{load_st} not convertable to {self.target.st}"
@@ -876,7 +884,6 @@ class PFLBinOpBase(PFLExpr):
                     error_msg = f"func {op_func_st} overloads not match args {[left_st, right_st]} error:\n"
                     for e in errors:
                         error_msg += f"  - {e}\n"
-                    print(error_msg)
                     raise ValueError(error_msg)
                 # find best overload
                 overload_scores.sort(key=lambda x: x[0], reverse=True)
@@ -1104,10 +1111,12 @@ class PFLCall(PFLExpr):
                 assert overload_info.return_type is not None, f"func {self.func} overload {overload_info} must have return type"
                 overloads.append((match_res, overload_info))
             if not overloads:
-                error_msg = f"func {self.func.st} overloads not match args {[a.st.get_load_st() for a in self.args]} kws {self.keys}. match errors:\n"
+                arg_types = ", ".join(
+                    str(a.st.get_load_st()) for a in self.args)
+                func_name = unparse_pfl_expr(self.func)
+                error_msg = f"no overload of {func_name} matches arguments ({arg_types}). match errors:\n"
                 for e in match_errors:
                     error_msg += f"  - {e}\n"
-                PFL_LOGGER.error(error_msg)
                 raise ValueError(error_msg)
 
         elif self.func.st.type == PFLExprType.DATACLASS_TYPE:
@@ -1156,10 +1165,12 @@ class PFLCall(PFLExpr):
                 # traceback.print_exc()
                 errors.append(str(e))
         if not overload_scores:
-            error_msg = f"func {self.func.st} overloads not match args {[a.st.get_load_st() for a in self.args]} kws {self.keys}. error:\n"
+            arg_types = ", ".join(
+                str(a.st.get_load_st()) for a in self.args)
+            func_name = unparse_pfl_expr(self.func)
+            error_msg = f"no overload of {func_name} matches arguments ({arg_types}). errors:\n"
             for e in errors:
                 error_msg += f"  - {e}\n"
-            PFL_LOGGER.error(error_msg)
             raise ValueError(error_msg)
         else:
             # find best overload
@@ -1900,21 +1911,21 @@ class PFLDict(PFLExpr):
         cfg = get_parse_context_checked().cfg
         allow_partial = cfg.allow_partial_type_infer
         allow_dynamic_container_literal = cfg.allow_dynamic_container_literal
-        for key, value in zip(self.keys, self.values):
+        for key, value in zip(self.keys, self.values, strict=True):
             if key is not None:
                 value_st = value.st.get_load_st()
                 if _is_unknown_or_any(value_st):
                     value_is_unknown = True
                 break
         if value_st is None:
-            for key, value in zip(self.keys, self.values):
+            for key, value in zip(self.keys, self.values, strict=True):
                 if key is None:
                     assert value.st.get_load_st().type == PFLExprType.OBJECT
                     value_st = value.st.get_load_st().childs[0]
                     break
         assert value_st is not None, "shouldn't happen"
         # all keys and values must be same type
-        for key, value in zip(self.keys, self.values):
+        for key, value in zip(self.keys, self.values, strict=True):
             value_st_cur = value.st.get_load_st()
             if key is not None:
                 assert key.st.get_load_st().type == PFLExprType.STRING, "object key must be string"
@@ -2363,9 +2374,19 @@ def unparse_pfl_ast(node: PFLAstNodeBase) -> str:
 
 class PFLAstParseError(Exception):
 
-    def __init__(self, msg: str, node: ast.AST):
+    def __init__(self, msg: str, node: ast.AST,
+                 original_error: BaseException | None = None):
         super().__init__(msg)
         self.node = node
+        # Parser implementation errors are retained for debuggers and the
+        # developer frame in the PFL diagnostic, but aren't installed as the
+        # Python exception cause. The native cause chain would duplicate the
+        # diagnostic when this exception is uncaught.
+        self.original_error = original_error
+        # Set by the parser boundary after source paths and source text are
+        # available. Keeping this separate from ``args`` preserves the
+        # machine-readable message.
+        self.formatted_diagnostic: str | None = None
 
 class PFLEvalError(Exception):
 
