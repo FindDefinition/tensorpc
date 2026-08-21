@@ -303,10 +303,17 @@ class PFLParseCache:
             external_local_ids=external_local_ids)
         has_user_init = is_dcls_init_defined_by_user(dcls)
         if has_user_init:
+            dcls_type = parse_type_may_optional_undefined(dcls)
             init_fn = self.cached_parse_func(dcls.__init__,
-                self_type=parse_type_may_optional_undefined(dcls))
+                self_type=dcls_type)
             res.func_info = init_fn.get_func_info_checked()
             res.func_info.func_uid = get_module_id_of_type(dcls.__init__)
+            return_type = PFLExprInfo(
+                PFLExprType.DATACLASS_OBJECT,
+                annotype=dcls_type,
+            )
+            res.func_info.return_type = return_type
+            return_type.dcls_info = res.dcls_info
         else:
             assert res.dcls_info is not None
             res.func_info = dataclasses.replace(res.dcls_info)
@@ -2051,15 +2058,18 @@ def evaluate_annotation_expr(annotation: ast.expr | str):
     ann_fref = ForwardRef(ann_str,
                             is_argument=True,
                             is_class=False)
-    if sys.version_info < (3, 9):
+    globalns = get_parse_context_checked().anno_evaluate_globals
+    localns: dict[str, Any] = {}
+    # 3.13+ requires type_params; () means the annotation is not in a PEP 695
+    # type-parameter scope. Omitting it is deprecated and removed in 3.15.
+    if sys.version_info >= (3, 13):
         ann_res = ann_fref._evaluate(
-            get_parse_context_checked().anno_evaluate_globals,
-            {})
+            globalns, localns, (), recursive_guard=set()) # type: ignore[call-arg]
+    elif sys.version_info >= (3, 9):
+        ann_res = ann_fref._evaluate(
+            globalns, localns, recursive_guard=set()) # type: ignore[call-arg]
     else:
-        ann_res = ann_fref._evaluate(
-            get_parse_context_checked().anno_evaluate_globals,
-            {},
-            recursive_guard=set())  # type: ignore
+        ann_res = ann_fref._evaluate(globalns, localns)  # type: ignore[call-arg]
     return ann_res
 
 class PFLCompileConstantType(enum.IntEnum):

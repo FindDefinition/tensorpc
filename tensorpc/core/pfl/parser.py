@@ -99,6 +99,44 @@ _AST_COMPARE_TO_PFL_COMPARE = {
 
 _ALLOWED_SPEC_AST_TYPES = set([PFLASTType.ARRAY, PFLASTType.TUPLE])
 
+PFLAccessPath = tuple[str, ...]
+PFLTypeNarrowings = dict[PFLAccessPath, PFLExprInfo]
+
+
+class _PFLTypeScope(dict[str, PFLExprInfo]):
+    """Symbol types plus branch-local, load-only flow refinements."""
+
+    def __init__(self,
+                 values: dict[str, PFLExprInfo] | None = None,
+                 refinements: dict[PFLAccessPath, PFLExprInfo] | None = None,
+                 declared_names: set[str] | None = None):
+        super().__init__({} if values is None else values)
+        self.refinements = {} if refinements is None else refinements
+        self.declared_names = (set() if declared_names is None
+                               else declared_names)
+
+    def copy(self) -> "_PFLTypeScope":
+        return _PFLTypeScope(dict(self), self.refinements.copy(),
+                             self.declared_names.copy())
+
+    def get_refinement(self,
+                       path: PFLAccessPath) -> PFLExprInfo | None:
+        return self.refinements.get(path)
+
+    def invalidate_refinements(self, path: PFLAccessPath) -> None:
+        """Invalidate a written path and all of its descendants."""
+        for refined_path in list(self.refinements):
+            if refined_path[:len(path)] == path:
+                self.refinements.pop(refined_path)
+
+    def set_refinement(self, path: PFLAccessPath,
+                       st: PFLExprInfo) -> None:
+        self.invalidate_refinements(path)
+        # A refinement is itself a load type. Avoid retaining another nested
+        # load override when a refined RHS is assigned to a new path.
+        self.refinements[path] = dataclasses.replace(
+            st.get_load_st(), _ld_st=undefined)
+
 
 def _display_column(line: str, utf8_column: int) -> int:
     """Convert an AST UTF-8 byte offset to a terminal display column."""
@@ -653,7 +691,7 @@ class PFLParser:
         raise NotImplementedError
 
     def _parse_expr_to_pfl(self, expr: ast.expr,
-                              scope: dict[str, PFLExprInfo]) -> PFLExpr:
+                              scope: _PFLTypeScope) -> PFLExpr:
         source_loc = (expr.lineno, expr.col_offset, expr.end_lineno,
                       expr.end_col_offset)
         try:
@@ -782,6 +820,13 @@ class PFLParser:
                                            attr=attr,
                                            st=st)
                 res.check_and_infer_type()
+                if isinstance(expr.ctx, ast.Load):
+                    access_path = self._get_access_path(res)
+                    if access_path is not None:
+                        refined_st = scope.get_refinement(access_path)
+                        if refined_st is not None:
+                            res.st = dataclasses.replace(
+                                res.st, _ld_st=refined_st)
 
             elif isinstance(expr, ast.Constant):
                 res = PFLConstant(PFLASTType.CONSTANT,
@@ -877,10 +922,19 @@ class PFLParser:
             elif isinstance(expr, ast.BoolOp):
                 op = BoolOpType.AND if isinstance(expr.op,
                                                   ast.And) else BoolOpType.OR
-                values = [
-                    self._parse_expr_to_pfl(value, scope)
-                    for value in expr.values
-                ]
+                values: list[PFLExpr] = []
+                bool_scope = scope.copy()
+                for value in expr.values:
+                    parsed_value = self._parse_expr_to_pfl(
+                        value, bool_scope)
+                    values.append(parsed_value)
+                    if ctx.cfg.allow_remove_optional_based_on_cond:
+                        true_narrowings, false_narrowings = \
+                            self._condition_type_narrowings(parsed_value)
+                        self._apply_type_narrowings(
+                            bool_scope,
+                            true_narrowings if op == BoolOpType.AND else
+                            false_narrowings)
                 res = PFLBoolOp(PFLASTType.BOOL_OP,
                                 source_loc,
                                 op=op,
@@ -1050,46 +1104,72 @@ class PFLParser:
                 f"Unknown error {e}", expr, original_error=e) from None
         return res
 
-    def _get_plain_attribute_chain_qualname(self, expr: PFLExpr) -> str | None:
+    def _get_access_path(self, expr: PFLExpr) -> PFLAccessPath | None:
         if isinstance(expr, PFLAttribute):
-            value_str = self._get_plain_attribute_chain_qualname(expr.value)
-            return f"{value_str}.{expr.attr}"
+            value_path = self._get_access_path(expr.value)
+            if value_path is None:
+                return None
+            return (*value_path, expr.attr)
         elif isinstance(expr, PFLName):
-            return expr.id
+            return (expr.id, )
         else:
             return None
 
-    def _if_test_optional_removal(self, expr: PFLExpr) -> dict[str, PFLAttribute | PFLName]:
-        # TODO better match
-        res: dict[str, PFLAttribute | PFLName] = {}
-        # TODO add dataclass field support
+    def _condition_type_narrowings(
+            self, expr: PFLExpr
+    ) -> tuple[PFLTypeNarrowings, PFLTypeNarrowings]:
+        """Return path types known in the true and false branches.
+
+        Facts carry complete load types, rather than an ``Optional``-specific
+        marker. This keeps the flow scope ready for future ``isinstance`` and
+        general Union narrowing without changing how facts are propagated.
+        """
+        true_res: PFLTypeNarrowings = {}
+        false_res: PFLTypeNarrowings = {}
         if isinstance(expr, PFLBoolOp):
             if expr.op == BoolOpType.AND:
                 for value in expr.values:
-                    res.update(self._if_test_optional_removal(value))
+                    value_true, _ = self._condition_type_narrowings(value)
+                    true_res.update(value_true)
+            elif expr.op == BoolOpType.OR:
+                for value in expr.values:
+                    _, value_false = self._condition_type_narrowings(value)
+                    false_res.update(value_false)
+        elif isinstance(expr, PFLUnaryOp) and expr.op == UnaryOpType.NOT:
+            nested_true, nested_false = self._condition_type_narrowings(
+                expr.operand)
+            true_res.update(nested_false)
+            false_res.update(nested_true)
         elif isinstance(expr, PFLCompare):
-            if expr.op == CompareType.IS_NOT:
+            if expr.op in (CompareType.IS, CompareType.IS_NOT):
                 if isinstance(expr.right, PFLConstant) and expr.right.value is None:
-                    const_node = expr.right
                     tgt_node = expr.left
                 elif isinstance(expr.left, PFLConstant) and expr.left.value is None:
-                    const_node = expr.left
                     tgt_node = expr.right
                 else:
-                    const_node = None
                     tgt_node = None
-                if const_node is not None and tgt_node is not None:
-                    nested_name = self._get_plain_attribute_chain_qualname(tgt_node)
-                    if nested_name is not None:
-                        attr_expr = tgt_node
-                        assert isinstance(attr_expr, (PFLAttribute, PFLName))
-                        res[nested_name] = attr_expr
-        return res
+                if tgt_node is not None:
+                    access_path = self._get_access_path(tgt_node)
+                    if access_path is not None:
+                        narrowed = tgt_node.st.get_load_st()._remove_optional(
+                        ).get_load_st()
+                        if narrowed.is_optional():
+                            return true_res, false_res
+                        if expr.op == CompareType.IS_NOT:
+                            true_res[access_path] = narrowed
+                        else:
+                            false_res[access_path] = narrowed
+        return true_res, false_res
+
+    def _apply_type_narrowings(
+            self, scope: _PFLTypeScope,
+            narrowings: PFLTypeNarrowings) -> None:
+        for access_path, narrowed in narrowings.items():
+            scope.set_refinement(access_path, narrowed)
 
     def _parse_block_to_pfl_ast(
             self, body: list[ast.stmt],
-            scope: dict[str,
-                        PFLExprInfo]) -> tuple[list[PFLAstStmt], ReturnInfo]:
+            scope: _PFLTypeScope) -> tuple[list[PFLAstStmt], ReturnInfo]:
         # TODO add return type support
         block: list[PFLAstStmt] = []
         # block = PFLFunc(PFLASTType.BLOCK, -1, -1, "", [], [])
@@ -1110,8 +1190,10 @@ class PFLParser:
                                 "only support single assign", stmt)
                     if stmt.value is not None:
                         value = self._parse_expr_to_pfl(stmt.value, scope)
+                        assigned_load_st = value.st.get_load_st()
                     else:
                         value = None
+                        assigned_load_st = None
                     if value is not None and req is not None and req.dcls_infer_field_type:
                         attr_target: ast.Attribute | None = None
                         if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Attribute):
@@ -1139,10 +1221,15 @@ class PFLParser:
                         else:
                             anno_st = PFLExprInfo.from_annotype(
                                 parse_type_may_optional_undefined(anno_in_ast))
+                        value.apply_expected_type(anno_st)
                         # TODO better unknown type handling
                         # a: list[int] = [], value type is list[unknown], so we always assign value.st to anno_st
                         # TODO may need to check if value.st is compatible with anno_st
                         value.st = dataclasses.replace(anno_st)
+                        # An annotated assignment is a new declaration. Its
+                        # load and store type both follow the annotation;
+                        # RHS-based flow refinement is only for plain Assign.
+                        assigned_load_st = anno_st.get_load_st()
                     if isinstance(stmt, ast.Assign):
                         tgt = stmt.targets[0]
                     else:
@@ -1154,9 +1241,19 @@ class PFLParser:
                         if tgt.id not in scope:
                             is_new_var = True
                         elif not ctx.cfg.allow_var_type_override:
-                            value.st.check_convertable(scope[tgt.id],
-                                                       "assign value")
-                        scope[tgt.id] = value.st
+                            value.apply_expected_type(scope[tgt.id])
+                            assigned_load_st = value.st.get_load_st()
+                            assert assigned_load_st is not None
+                            assigned_load_st.check_convertable(
+                                scope[tgt.id], "assign value")
+                        is_declared_name = tgt.id in scope.declared_names
+                        if is_new_var or ctx.cfg.allow_var_type_override or \
+                                isinstance(stmt, ast.AnnAssign) or \
+                                not is_declared_name:
+                            scope[tgt.id] = (anno_st if anno_st is not None
+                                             else value.st)
+                        if isinstance(stmt, ast.AnnAssign):
+                            scope.declared_names.add(tgt.id)
                         target = self._parse_expr_to_pfl(tgt, scope)
 
                         assert isinstance(target, PFLName)
@@ -1193,8 +1290,10 @@ class PFLParser:
 
                     if isinstance(stmt, ast.Assign):
                         assert value is not None
-                        if isinstance(target, PFLName):
-                            # attr assign don't set type.
+                        if isinstance(target, PFLName) and \
+                                target.id not in scope.declared_names:
+                            # Preserve the existing inferred-local behavior.
+                            # Declared names keep their store type instead.
                             target.st = dataclasses.replace(value.st)
                         node = PFLAssign(PFLASTType.ASSIGN,
                                          source_loc,
@@ -1213,6 +1312,21 @@ class PFLParser:
                                             value=value)
                         node.check_and_infer_type()
                         block.append(node)
+                    if value is not None:
+                        assigned_load_st = value.st.get_load_st()
+                    # A new, unannotated name already has the exact RHS type
+                    # in the symbol table. Keep refinements for writes whose
+                    # declared type must remain stable (parameters, annotated
+                    # locals, and attributes).
+                    needs_assignment_refinement = (
+                        not isinstance(target, PFLName)
+                        or target.id in scope.declared_names)
+                    if assigned_load_st is not None and \
+                            needs_assignment_refinement:
+                        target_path = self._get_access_path(target)
+                        if target_path is not None:
+                            scope.set_refinement(target_path,
+                                                 assigned_load_st)
                     # if isinstance(target, PFLAttribute) and value is not None and req is not None and req.dcls_infer_field_type:
                     #     maybe_template_dcls = target.value
                     #     if maybe_template_dcls.st.type == PFLExprType.DATACLASS_OBJECT:
@@ -1254,16 +1368,18 @@ class PFLParser:
                             return_info.complete = True
                         continue
                     private_scope_if = scope.copy()
+                    false_narrowings: PFLTypeNarrowings | None = None
                     if ctx.cfg.allow_remove_optional_based_on_cond:
-                        test_optional_removals = self._if_test_optional_removal(test)
-                        for var_name, attr_expr in test_optional_removals.items():
-                            # TODO support dataclass neste fields
-                            if isinstance(attr_expr, PFLName) and var_name in private_scope_if:
-                                private_scope_if[var_name] = private_scope_if[var_name]._remove_optional()
+                        true_narrowings, false_narrowings = \
+                            self._condition_type_narrowings(test)
+                        self._apply_type_narrowings(
+                            private_scope_if, true_narrowings)
                     ifbody, if_rinfo = self._parse_block_to_pfl_ast(
                         stmt.body, private_scope_if)
                     private_scope_else = scope.copy()
-                    # TODO support remove-optional in else scope
+                    if false_narrowings is not None:
+                        self._apply_type_narrowings(
+                            private_scope_else, false_narrowings)
                     orelse, orelse_rinfo = self._parse_block_to_pfl_ast(
                         stmt.orelse, private_scope_else)
                     if if_rinfo.complete and orelse_rinfo.complete:
@@ -1374,6 +1490,10 @@ class PFLParser:
                 elif isinstance(stmt, ast.While):
                     private_scope = scope.copy()
                     test = self._parse_expr_to_pfl(stmt.test, private_scope)
+                    if get_parse_context_checked().cfg.allow_remove_optional_based_on_cond:
+                        true_narrowings, _ = self._condition_type_narrowings(test)
+                        self._apply_type_narrowings(
+                            private_scope, true_narrowings)
                     forbody, rinfo = self._parse_block_to_pfl_ast(
                         stmt.body, private_scope)
                     return_info.all_return_stmts.extend(rinfo.all_return_stmts)
@@ -1449,7 +1569,7 @@ class PFLParser:
     def _parse_funcdef_to_pfl_ast(
             self,
             stmt: ast.FunctionDef,
-            scope: dict[str, PFLExprInfo],
+            scope: _PFLTypeScope,
             external_annos: tuple[dict[str, Any], Any] | None = None,
             arg_infos_from_call: tuple[list[PFLExprInfo], dict[str, PFLExprInfo]] | None = None,
             self_type: PFLExprInfo | None = None,
@@ -1566,12 +1686,22 @@ class PFLParser:
                 arg_obj.default = default
             args.append(arg_obj)
             private_scope[arg_obj.arg] = arg_obj.st
+            private_scope.declared_names.add(arg_obj.arg)
         # for pfl_arg, default in zip(args[num_arg_no_default:],
         #                             stmt.args.defaults):
         #     default_pfl = self._parse_expr_to_pfl(default, scope)
         #     assert default_pfl.is_const, \
         #         f"default value of arg {pfl_arg.arg} must be constant, but got {default_pfl}"
         #     pfl_arg.default = default_pfl
+        declared_ret_st: PFLExprInfo | None = None
+        if stmt.returns is not None:
+            ann_res = evaluate_annotation_expr(stmt.returns)
+            declared_ret_st = PFLExprInfo.from_annotype(
+                parse_type_may_optional_undefined(ann_res))
+        elif external_ret_anno is not None:
+            declared_ret_st = PFLExprInfo.from_annotype(
+                parse_type_may_optional_undefined(external_ret_anno))
+
         funbody, rinfo = self._parse_block_to_pfl_ast(stmt.body, private_scope)
 
         if not rinfo.complete:
@@ -1582,6 +1712,11 @@ class PFLParser:
             ret = PFLReturn(PFLASTType.RETURN, (-1, -1, None, None),
                             value=ret_none_value)
             rinfo.all_return_stmts.append(ret)
+
+        if declared_ret_st is not None:
+            for ret_stmt in rinfo.all_return_stmts:
+                if ret_stmt.value is not None:
+                    ret_stmt.value.apply_expected_type(declared_ret_st)
 
         ret_sts: list[PFLExprInfo] = []
         if rinfo.all_return_stmts:
@@ -1621,21 +1756,12 @@ class PFLParser:
                             body=funbody)
         if meta.userdata is not None:
             func_node.userdata = meta.userdata
-        if stmt.returns is not None:
-            ann_res = evaluate_annotation_expr(stmt.returns)
-            st = PFLExprInfo.from_annotype(
-                parse_type_may_optional_undefined(ann_res))
+        if declared_ret_st is not None:
             if ret_sts:
                 for ret_st in ret_sts:
-                    assert ret_st.is_convertable(st), f"{st} vs {ret_st}"
-            func_node.ret_st = st
-        if func_node.ret_st is None and external_ret_anno is not None:
-            st = PFLExprInfo.from_annotype(
-                parse_type_may_optional_undefined(external_ret_anno))
-            if ret_sts:
-                for ret_st in ret_sts:
-                    assert ret_st.is_convertable(st), f"{st} vs {ret_st}"
-            func_node.ret_st = st
+                    assert ret_st.is_convertable(declared_ret_st), \
+                        f"{declared_ret_st} vs {ret_st}"
+            func_node.ret_st = declared_ret_st
         if ret_sts and func_node.ret_st is None:
             func_node.ret_st = ret_sts[0]
         # if stmt.decorator_list:
@@ -1684,7 +1810,7 @@ class PFLParser:
                 allow_inline_expand=False)
             with enter_parse_context(parse_ctx):
                 # scope is used as constant.
-                init_scope = {}
+                init_scope = _PFLTypeScope()
                 for k, v in init_scope_types.items():
                     init_scope[k] = PFLExprInfo.from_annotype(
                         parse_type_may_optional_undefined(v), is_type=True)
@@ -1803,7 +1929,7 @@ class PFLParser:
             self.func_node_to_meta[func_node] = func_meta
         with enter_parse_context(parse_ctx) as ctx:
             # if is_root:
-            init_scope: dict[str, PFLExprInfo] = {}
+            init_scope = _PFLTypeScope()
             # for k, v in STD_REGISTRY.global_dict.items():
             #     if v.backend is None or v.backend == backend:
             #         init_scope[v.mapped_name] = ctx.cache.cached_parse_std_item(v)

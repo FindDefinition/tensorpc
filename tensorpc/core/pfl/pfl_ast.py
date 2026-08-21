@@ -351,6 +351,69 @@ class PFLExpr(PFLAstNodeBase):
         """
         return self.consteval()
 
+    def has_contextual_type_hole(self) -> bool:
+        """Whether this expression contains an unresolved literal type."""
+        return self._type_has_contextual_hole(self.st.get_load_st())
+
+    @staticmethod
+    def _type_has_contextual_hole(st: PFLExprInfo) -> bool:
+        return st.type == PFLExprType.UNKNOWN or any(
+            PFLExpr._type_has_contextual_hole(child) for child in st.childs)
+
+    def can_apply_expected_type(self, expected: PFLExprInfo) -> bool:
+        """Check whether an expected type can fill this literal's holes."""
+        expected = expected.get_load_st()._remove_optional()
+        actual = self.st.get_load_st()
+        if not self.has_contextual_type_hole():
+            return actual.is_convertable(expected)
+        if isinstance(self, PFLArray) and expected.type == PFLExprType.ARRAY:
+            return all(elt.can_apply_expected_type(expected.childs[0])
+                       for elt in self.elts)
+        if isinstance(self, PFLDict) and expected.type == PFLExprType.OBJECT:
+            for key, value in zip(self.keys, self.values, strict=True):
+                value_expected = expected if key is None else expected.childs[0]
+                if not value.can_apply_expected_type(value_expected):
+                    return False
+            return True
+        if isinstance(self, PFLTuple) and expected.type == PFLExprType.TUPLE:
+            if expected.annotype is not None and expected.annotype.is_homogeneous:
+                expected_elts = [expected.childs[0]] * len(self.elts)
+            elif len(self.elts) == len(expected.childs):
+                expected_elts = expected.childs
+            else:
+                return False
+            return all(elt.can_apply_expected_type(expected_elt)
+                       for elt, expected_elt in zip(
+                           self.elts, expected_elts, strict=True))
+        return False
+
+    def apply_expected_type(self, expected: PFLExprInfo) -> bool:
+        """Contextually type unresolved container literals in this expression."""
+        if not self.has_contextual_type_hole():
+            return False
+        expected = expected.get_load_st()._remove_optional()
+        if not self.can_apply_expected_type(expected):
+            return False
+        if isinstance(self, PFLArray):
+            for elt in self.elts:
+                elt.apply_expected_type(expected.childs[0])
+        elif isinstance(self, PFLDict):
+            for key, value in zip(self.keys, self.values, strict=True):
+                value.apply_expected_type(
+                    expected if key is None else expected.childs[0])
+        elif isinstance(self, PFLTuple):
+            if expected.annotype is not None and expected.annotype.is_homogeneous:
+                expected_elts = [expected.childs[0]] * len(self.elts)
+            else:
+                expected_elts = expected.childs
+            for elt, expected_elt in zip(
+                    self.elts, expected_elts, strict=True):
+                elt.apply_expected_type(expected_elt)
+        constexpr_data = self.st.get_load_st()._constexpr_data
+        self.st = dataclasses.replace(expected, _ld_st=undefined)
+        self.st._constexpr_data = constexpr_data
+        return True
+
     def _update_std_func_meta(self, fn: Callable):
         pfl_meta = getattr(fn, PFL_STDLIB_FUNC_META_ATTR, None)
         if pfl_meta is not None:
@@ -420,16 +483,8 @@ class PFLAssign(PFLAstStmt):
     value: PFLExpr
 
     def check_and_infer_type(self):
+        self.value.apply_expected_type(self.target.st)
         load_st = self.value.st.get_load_st()
-        if not isinstance(load_st._constexpr_data, Undefined):
-            # handle [], {}, etc
-            if isinstance(load_st._constexpr_data, list) and self.target.st.type == PFLExprType.ARRAY:
-                self.value.st = dataclasses.replace(self.target.st)
-                load_st = self.value.st.get_load_st()
-            elif isinstance(load_st._constexpr_data, dict) and self.target.st.type == PFLExprType.OBJECT:
-                self.value.st = dataclasses.replace(self.target.st)
-                load_st = self.value.st.get_load_st()
-
         assert load_st.is_convertable(
             self.target.st
         ), f"{load_st} not convertable to {self.target.st}"
@@ -1175,7 +1230,27 @@ class PFLCall(PFLExpr):
         else:
             # find best overload
             overload_scores.sort(key=lambda x: x[0], reverse=True)
+            best_score = overload_scores[0][0]
+            best_candidates = [
+                overloads[idx] for score, idx, _ in overload_scores
+                if score == best_score
+            ]
+            if len(best_candidates) > 1:
+                first_context = self._get_contextual_expected_types(
+                    best_candidates[0][0])
+                for candidate_match, _ in best_candidates[1:]:
+                    candidate_context = self._get_contextual_expected_types(
+                        candidate_match)
+                    if first_context.keys() != candidate_context.keys() or any(
+                            not first_context[key].is_equal_type(
+                                candidate_context[key])
+                            for key in first_context):
+                        raise ValueError(
+                            "ambiguous overload for contextually typed "
+                            "container literal")
             _, best_idx, best_return_type = overload_scores[0]
+            best_match, best_overload = overloads[best_idx]
+            self._apply_matched_expected_types(best_match)
             # if user define a static type infer function, we use this instead of static type check.
             args_st = []
             kwargs_st = {}
@@ -1215,7 +1290,7 @@ class PFLCall(PFLExpr):
                         self.st._constexpr_data = inspect.getattr_static(self.func.st.proxy_dcls, PFL_BUILTIN_PROXY_INIT_FN)(*args, **kwargs)
                     else:
                         self.st._constexpr_data = self.func.st.get_origin_type_checked()(*args, **kwargs)
-            return overloads[best_idx]
+            return best_match, best_overload
 
     def _get_matched_args(self, info: PFLExprFuncInfo):
         args = self.args
@@ -1271,49 +1346,81 @@ class PFLCall(PFLExpr):
                     self._check_typevar_substitution(arg_expr.st.get_load_st(), kwarg_info.type, res)
         return res
 
+    def _apply_matched_expected_types(
+            self, match_res: FuncMatchResult[PFLExpr]) -> None:
+        for arg_info, arg_expr in match_res.args:
+            if not is_undefined(arg_expr):
+                arg_expr.apply_expected_type(arg_info.type)
+        if match_res.vararg is not None:
+            vararg_info, varargs = match_res.vararg
+            for arg_expr in varargs:
+                arg_expr.apply_expected_type(vararg_info.type)
+        if match_res.var_kwarg is not None:
+            kwarg_info, kwargs = match_res.var_kwarg
+            for arg_expr in kwargs.values():
+                arg_expr.apply_expected_type(kwarg_info.type)
+
+    @staticmethod
+    def _get_contextual_expected_types(
+            match_res: FuncMatchResult[PFLExpr]) -> dict[int, PFLExprInfo]:
+        result: dict[int, PFLExprInfo] = {}
+
+        def add(arg_expr: PFLExpr, expected: PFLExprInfo) -> None:
+            if arg_expr.has_contextual_type_hole() and \
+                    arg_expr.can_apply_expected_type(expected):
+                result[id(arg_expr)] = expected
+
+        for arg_info, arg_expr in match_res.args:
+            if not is_undefined(arg_expr):
+                add(arg_expr, arg_info.type)
+        if match_res.vararg is not None:
+            vararg_info, varargs = match_res.vararg
+            for arg_expr in varargs:
+                add(arg_expr, vararg_info.type)
+        if match_res.var_kwarg is not None:
+            kwarg_info, kwargs = match_res.var_kwarg
+            for arg_expr in kwargs.values():
+                add(arg_expr, kwarg_info.type)
+        return result
+
+    @staticmethod
+    def _score_arg_against_expected(arg_expr: PFLExpr,
+                                    expected: PFLExprInfo,
+                                    log_prefix: str,
+                                    allow_partial: bool) -> int:
+        arg_expr_st = arg_expr.st.get_load_st()
+        if arg_expr.has_contextual_type_hole() and \
+                arg_expr.can_apply_expected_type(expected):
+            # Context-filled literals are compatible but rank below an exact
+            # non-contextual match during overload selection.
+            return 1
+        if allow_partial and _is_unknown_or_any(arg_expr_st):
+            return 1
+        arg_expr_st.check_convertable(expected, log_prefix)
+        return 2 if arg_expr_st.is_equal_type(expected) else 1
+
 
     def _check_single_overload(self, match_res: FuncMatchResult[PFLExpr], func_info: PFLExprFuncInfo, allow_partial: bool = False) -> int:
         match_score = 0
         for arg_info, arg_expr in match_res.args:
             log_prefix = f"func {func_info.name} arg {arg_info.name}"
             if not is_undefined(arg_expr):
-                arg_expr_st = arg_expr.st.get_load_st()
-                if not allow_partial or (not _is_unknown_or_any(arg_expr_st)):
-                    arg_expr_st.check_convertable(arg_info.type, log_prefix)
-                    if arg_expr_st.is_equal_type(arg_info.type):
-                        match_score += 2
-                    else:
-                        match_score += 1
-                else:
-                    match_score += 1
+                match_score += self._score_arg_against_expected(
+                    arg_expr, arg_info.type, log_prefix, allow_partial)
             else:
                 assert not is_undefined(arg_info.default_type), f"{log_prefix} don't have both arg value and default value"
         if match_res.vararg is not None:
             vararg_info = match_res.vararg[0]
             log_prefix = f"func {func_info.name} vararg {vararg_info.name}"
             for arg_expr in match_res.vararg[1]:
-                arg_expr_st = arg_expr.st.get_load_st()
-                if not allow_partial or (not _is_unknown_or_any(arg_expr_st)):
-                    arg_expr_st.check_convertable(vararg_info.type, log_prefix)
-                    if arg_expr_st.is_equal_type(vararg_info.type):
-                        match_score += 2
-                    else:
-                        match_score += 1
-                else:
-                    match_score += 1
+                match_score += self._score_arg_against_expected(
+                    arg_expr, vararg_info.type, log_prefix, allow_partial)
         if match_res.var_kwarg is not None:
             kwarg_info = match_res.var_kwarg[0]
             log_prefix = f"func {func_info.name} varkwarg {kwarg_info.name}"
             for _, arg_expr in match_res.var_kwarg[1].items():
-                arg_expr_st = arg_expr.st.get_load_st()
-                if not allow_partial or (not _is_unknown_or_any(arg_expr_st)):
-                    arg_expr_st.check_convertable(kwarg_info.type, log_prefix)
-                    if arg_expr_st.is_equal_type(kwarg_info.type):
-                        match_score += 2
-                    else:
-                        match_score += 1
-                else:
-                    match_score += 1
+                match_score += self._score_arg_against_expected(
+                    arg_expr, kwarg_info.type, log_prefix, allow_partial)
         return match_score
 
     def consteval(self):
@@ -2197,6 +2304,9 @@ _PFL_UNPARSE_COMPARE_TYPE_TO_OP = {
     CompareType.GREATER_EQUAL: ">=",
     CompareType.IN: "in",
     CompareType.NOT_IN: "not in",
+    CompareType.IS: "is",
+    CompareType.IS_NOT: "is not",
+
 }
 
 def unparse_pfl_expr(expr: PFLExpr) -> str:
