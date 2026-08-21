@@ -107,6 +107,7 @@ class ADVFlowCodeDesc:
     class_node_descs: list[ClassNodeDesc]
     class_def_descs: list[ClassDefDesc]
     user_edge_nodes: list[SingleADVMarker] = dataclasses_plain.field(default_factory=list)
+    user_code_lines: list[str] = dataclasses_plain.field(default_factory=list)
 
 
 class ADVProjectParser:
@@ -138,6 +139,7 @@ class ADVProjectParser:
         markdown_descs: list[MarkdownDesc] = []
         # import rich
         # rich.print(markers)
+        remain_code_lines: list[str] = []
         while marker_idx < len(markers):
             marker = markers[marker_idx]
             if isinstance(marker, SingleADVMarker):
@@ -207,6 +209,9 @@ class ADVProjectParser:
                 elif marker.marker_name == adv_markers.mark_markdown_node.__name__:
                     markdown_descs.append(MarkdownDesc(marker))
                     marker_idx += 1
+                elif marker.marker_name == adv_markers.mark_adv_flow_end.__name__:
+                    assert marker_idx == len(markers) - 1, "ADV flow end marker must be the last marker."
+                    remain_code_lines = lines[marker.marker_node.lineno:]
                 else:
                     raise ValueError(f"Unknown single ADV marker {marker.marker_name}.")
             else:
@@ -265,6 +270,7 @@ class ADVProjectParser:
             markdown_descs=markdown_descs,
             class_node_descs=class_node_descs,
             class_def_descs=class_def_descs,
+            user_code_lines=remain_code_lines,
             # class_marker=class_marker,
         )
         return desc
@@ -600,6 +606,7 @@ class ADVProjectParser:
         flow_model = ADVFlowModel(
             nodes=node_id_to_node,
             edges=edge_id_to_edge,
+            user_code_lines=flow_desc.user_code_lines
         )
         parsed_flows[fspath] = flow_model
         return flow_model, cls_inherit_ref

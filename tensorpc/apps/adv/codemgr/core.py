@@ -89,12 +89,19 @@ class BackendHandle:
 
     def copy(self, node_id: str | None = None, offset: int | None = None, is_sym_handle: bool = False, prefix: str | None = None) -> Self:
         source_info = self.handle.source_info
+        sym_info = self.handle.sym_info
+
         if node_id is not None:
             assert source_info is not None
             source_info = dataclasses.replace(
                 source_info,
                 node_id=node_id,
             )
+            if sym_info is not None:
+                sym_info = dataclasses.replace(
+                    sym_info,
+                    node_id=node_id,
+                )
         if offset is None:
             offset = 0
         new_id = self.handle.id
@@ -105,6 +112,7 @@ class BackendHandle:
             self.handle,
             id=new_id,
             source_info=source_info,
+            sym_info=sym_info,
         )
         if is_sym_handle:
             new_handle.flags |= int(ADVHandleFlags.IS_SYM_HANDLE)
@@ -117,19 +125,22 @@ class BackendHandle:
             target_node_handle_id=[],
         )
 
-    def rename_symbol(self, new_name: str) -> Self:
-        new_handle = dataclasses.replace(
-            self.handle,
-            symbol_name=new_name,
-        )
-        return dataclasses.replace(
-            self,
-            handle=new_handle,
-        )
-
     @property
     def is_method_self(self) -> bool:
         return self.handle.flags & ADVHandleFlags.IS_METHOD_SELF != 0
+
+    def is_handle_changed(self, other_res: Self):
+        """Compare io handles between two flow parse result. 
+        if changed, all flows that depend on this fragment node (may flow) need to be re-parsed.
+        TODO default change?
+        """
+        h1 = self 
+        h2 = other_res
+        cmp1 = h1.name != h2.name or h1.handle.type != h2.handle.type or h1.handle.default != h2.handle.default
+        cmp2 = h1.handle.source_info != h2.handle.source_info or h1.handle.sym_info != h2.handle.sym_info
+        if cmp1 or cmp2:
+            return True
+        return False
 
 @dataclasses.dataclass
 class BaseNodeCodeMeta:
@@ -156,6 +167,8 @@ _T = TypeVar("_T", bound=BaseParseResult)
 class BackendNode:
     node: ADVNodeModel
     node_def: ADVNodeModel
+    def_flow_gid: str
+
     node_def_parent: ADVNodeModel | None
 
     parse_res: BaseParseResult | None = None
@@ -235,8 +248,8 @@ class BackendNode:
         return res
 
     @staticmethod
-    def get_class_import_stmt(node: ADVNodeModel, dot_prefix: str) -> str:
-        assert node.nType == ADVNodeType.CLASS
+    def get_class_or_sym_import_stmt(node: ADVNodeModel, dot_prefix: str) -> str:
+        assert node.nType == ADVNodeType.CLASS or node.nType == ADVNodeType.SYMBOLS
         ref_import_path = node.path
         ref_import_path = ref_import_path + [node.name]
         import_stmt = f"from {dot_prefix}{'.'.join(ref_import_path)} import {node.name}"

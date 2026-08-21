@@ -69,6 +69,7 @@ class ADVHandleFlags(enum.IntFlag):
     ERROR_IS_MISSING = enum.auto()
     IS_METHOD_SELF = enum.auto()
     IS_CLSMETHOD_CLS = enum.auto()
+    IS_DISABLED = enum.auto()
 
 class ADVNodeFlags(enum.IntFlag):
     # fragment flags
@@ -108,6 +109,7 @@ class ADVPaneContextMenu(enum.Enum):
 class ADVHandleSourceInfo:
     node_id: str
     handle_id: str
+    name: str = ""
 
 @dataclasses.dataclass(kw_only=True)
 class ADVNodeHandle:
@@ -115,12 +117,11 @@ class ADVNodeHandle:
     # display name
     name: str
     type: str
-    # symbol_name: indicate which symbol this handle bind to in symbol groups
-    symbol_name: str = ""
     default: str | None = None
     # ADVHandleFlags
     flags: int = 0
     source_info: ADVHandleSourceInfo | None = None
+    sym_info: ADVHandleSourceInfo | None = None
     sym_depth: int = -1
     # used when output of fragment node is dict.
     dict_key: Undefined | str = undefined
@@ -130,8 +131,23 @@ class ADVNodeHandle:
     def set_source_info_inplace(self, node_id: str, handle_id: str):
         self.source_info = ADVHandleSourceInfo(node_id, handle_id)
 
+    def clear_source_info_inplace(self):
+        self.source_info = None
+
+    def set_sym_info_inplace(self, node_id: str, handle_id: str):
+        self.sym_info = ADVHandleSourceInfo(node_id, handle_id)
+
+    def clear_sym_info_inplace(self):
+        self.sym_info = None
+
     def is_method_self(self) -> bool:
         return self.flags & ADVHandleFlags.IS_METHOD_SELF != 0
+
+    @property
+    def symbol_name(self) -> str:
+        if self.sym_info is None:
+            return ""
+        return self.sym_info.name
 
 @dataclasses.dataclass
 class ADVNodeRefInfo:
@@ -284,6 +300,8 @@ class ADVEdgeModel(BaseEdgeModel):
 @dataclasses.dataclass(kw_only=True)
 class ADVFlowModel(BaseFlowModel[ADVNodeModel, ADVEdgeModel]):
     selected_nodes: list[str] = dataclasses.field(default_factory=list)
+    
+    user_code_lines: Annotated[list[str], DraftFieldMeta(is_external=True)] = dataclasses.field(default_factory=list)
 
     def _make_unique_name(self, target: Mapping[str, Any], name, max_count=10000) -> str:
         if name not in target:
@@ -503,6 +521,16 @@ class ADVProject:
                                 ADVFlowModel | None), ADVFlowModel | None))
         return prev_path_draft, preview_model_draft
 
+    def update_tree_metadata(self):
+        ngid_to_path, ngid_to_fpath = self.assign_path_to_all_node()
+        self.node_gid_to_path = ngid_to_path
+        self.node_gid_to_frontend_path = ngid_to_fpath
+        self.update_ref_path(ngid_to_fpath)
+
+@dataclasses.dataclass(kw_only=True)
+class ADVModelFrontendCache:
+    selected_handle_map: dict[str, int] = dataclasses.field(default_factory=dict)
+
 @dataclasses.dataclass(kw_only=True)
 class ADVRoot:
     # don't support empty adv project, all project must exists before init.
@@ -511,6 +539,14 @@ class ADVRoot:
         default_factory=dict)
     running_adv_flows: dict[str, ADVFlowModel] = dataclasses.field(
         default_factory=dict)
+
+    runtime_cache: Annotated[ADVModelFrontendCache, DraftFieldMeta(is_store_external=True)] = dataclasses.field(default_factory=ADVModelFrontendCache)
+
+    def __post_init__(self):
+        assert self.cur_adv_project in self.adv_projects, f"cur_adv_project {self.cur_adv_project} not in adv_projects {list(self.adv_projects.keys())}"
+        # assign uids and paths
+        for proj in self.adv_projects.values():
+            proj.update_tree_metadata()
 
     def get_cur_adv_project(self) -> ADVProject:
         return self.adv_projects[self.cur_adv_project]
@@ -582,8 +618,6 @@ class ADVRoot:
     @mui.DataModel.mark_pfl_query_func
     def get_cur_flow_props(self) -> dict[str, Any]:
         cur_proj = self.adv_projects[self.cur_adv_project]
-        # cur_flow = cast(Optional[ADVFlowModel], pfl.js.Common.getItemPath(
-        #     cur_proj.flow, cur_proj.cur_path))
         cur_flow: ADVFlowModel | None = pfl.js.Common.getItemPath(
             cur_proj.flow, cur_proj.cur_path)
         res: dict[str, Any] = {
@@ -634,6 +668,45 @@ class ADVRoot:
         return node, node_is_ref
 
     @mui.DataModel.mark_pfl_func
+    def after_model_update(self):
+        cur_proj = self.adv_projects[self.cur_adv_project]
+        cur_flow: ADVFlowModel | None = pfl.js.Common.getItemPath(
+            cur_proj.flow, cur_proj.cur_path)
+        if cur_flow is None:
+            return
+
+        selected_node_ids = cur_flow.selected_nodes
+        if len(selected_node_ids) == 1:
+            node = cur_flow.nodes[selected_node_ids[0]]
+            node_is_ref = node.ref is not None
+            selected_handle_map: dict[str, int] = {}
+            if not node_is_ref:
+                for handle in node.handles:
+                    sym_info = handle.sym_info
+                    if sym_info is not None:
+                        selected_handle_map[f"{sym_info.node_id}:{sym_info.handle_id}"] = handle.flags
+            self.runtime_cache.selected_handle_map = selected_handle_map
+            return
+        else:
+            self.runtime_cache.selected_handle_map = {}
+            return
+
+    @mui.DataModel.mark_pfl_func
+    def get_current_selected_node(self) -> tuple[ADVNodeModel | None, bool]:
+        cur_proj = self.adv_projects[self.cur_adv_project]
+        cur_flow: ADVFlowModel | None = pfl.js.Common.getItemPath(
+            cur_proj.flow, cur_proj.cur_path)
+        if cur_flow is None:
+            return (None, False)
+
+        selected_node_ids = cur_flow.selected_nodes
+        if len(selected_node_ids) == 1:
+            node = cur_flow.nodes[selected_node_ids[0]]
+            return (node, node.ref is not None)
+        else:
+            return (None, False)
+
+    @mui.DataModel.mark_pfl_func
     def get_real_node_pair_by_gid(self, node_gid: str) -> tuple[ADVNodeModel | None, ADVNodeModel | None, ADVNodeModel | None, bool]:
         cur_proj = self.adv_projects[self.cur_adv_project]
         node_frontend_path = cur_proj.node_gid_to_frontend_path[node_gid]
@@ -643,15 +716,14 @@ class ADVRoot:
         real_node: ADVNodeModel | None = node
         real_node_parent: ADVNodeModel | None = None
         if node is not None:
-            ref = node.ref
-            if ref is not None:
-                fe_path = ref.fe_path
+            if node.ref is not None:
+                fe_path = node.ref.fe_path
                 if fe_path is not None:
-                    real_node: ADVNodeModel | None = pfl.js.Common.getItemPath(
-                        cur_proj.flow, fe_path)
+                    real_node = cast(ADVNodeModel | None, pfl.js.Common.getItemPath(
+                        cur_proj.flow, fe_path))
                     if len(fe_path) >= 3:
-                        real_node_parent: ADVNodeModel | None = pfl.js.Common.getItemPath(
-                            cur_proj.flow, fe_path[:-3])
+                        real_node_parent = cast(ADVNodeModel | None, pfl.js.Common.getItemPath(
+                            cur_proj.flow, fe_path[:-3]))
 
                 node_is_ref = True
         return node, real_node, real_node_parent, node_is_ref
@@ -661,6 +733,7 @@ class ADVRoot:
         node, real_node, real_node_parent, real_node_is_ref = self.get_real_node_pair_by_gid(node_gid)
         res: dict[str, Any] = {}
         if node is not None and real_node is not None:
+
             handle_idx: int = paths[0]
             # paths may contains invalid index. see doc of `mark_pfl_query_nested_func`.
             if handle_idx >= len(node.handles):
@@ -671,6 +744,8 @@ class ADVRoot:
             is_sym_handle = (handle.flags & ADVHandleFlags.IS_SYM_HANDLE) != 0
             is_error_missing = (handle.flags & ADVHandleFlags.ERROR_IS_MISSING) != 0
             is_self = (handle.flags & ADVHandleFlags.IS_METHOD_SELF) != 0
+            has_source = (handle.source_info is not None and is_input)
+            is_connectable = not (handle.flags & ADVHandleFlags.IS_DISABLED) and not has_source
             if handle.dict_key:
                 # we need to show original key if dict output.
                 # otherwise users won't know the real key
@@ -692,13 +767,27 @@ class ADVRoot:
                 "textAlign": "start" if (is_input or is_sym_handle) else "end",
                 "is_input": is_input,
                 "tooltip": handle.type,
+                "tooltip_placement": "right" if is_input else "left",
+
+                "isConnectable": is_connectable,
             }
+            if node.nType == ADVNodeType.SYMBOLS and not is_error_missing:
+                handle_key = f"{node.id}:{handle.id}"
+                if handle_key in self.runtime_cache.selected_handle_map:
+                    flag = self.runtime_cache.selected_handle_map[handle_key]
+                    if flag & ADVHandleFlags.IS_INPUT:
+                        res["outline"] = "2px solid #4caf50"
+                    else:
+                        res["outline"] = "2px solid #2196f3"
+
             if is_self:
                 res["textColor"] = CodeStyles.VscodeClassColorLight
             if is_error_missing:
                 res["outline"] = "3px solid red"
             if is_input:
                 res["hborder"] = "1px solid #4caf50"
+            # if not is_connectable:
+            #     res["hborder"] = "1px solid #f44336"
         return res
 
     def get_tags_from_node(self, node: ADVNodeModel) -> list[dict[str, Any]] :
@@ -803,6 +892,8 @@ class ADVRoot:
                 # "hpos": "left" if is_input else "right",
                 # "textAlign": "start" if is_input else "end",
             }
+            pfl.compiler.print_type(res)
+
             if is_inline_flow_desc_def:
                 inlinesf_name = node.name
                 if node.ref is None:

@@ -2,11 +2,11 @@ import ast
 from functools import partial
 import inspect
 from typing import Any, Callable, Optional, Self, TypeVar
-from tensorpc.apps.adv.codemgr.core import BackendHandle, BaseNodeCodeMeta, BaseParseResult, BaseParser, ImplCodeSpec
+from tensorpc.apps.adv.codemgr.core import BackendHandle, BackendNode, BaseNodeCodeMeta, BaseParseResult, BaseParser, ImplCodeSpec
 import tensorpc.core.dataclass_dispatch as dataclasses
 import dataclasses as dataclasses_plain
 from tensorpc.apps.adv.logger import ADV_LOGGER
-from tensorpc.apps.adv.model import ADVHandleFlags, ADVHandlePrefix, ADVNodeModel, ADVNodeHandle
+from tensorpc.apps.adv.model import ADVHandleFlags, ADVHandlePrefix, ADVNodeModel, ADVNodeHandle, ADVHandleSourceInfo
 import hashlib
 from tensorpc.core.annolib import dataclass_flatten_fields_generator, unparse_type_expr
 from tensorpc.apps.adv.codemgr.markers import mark_symbol_group, __TENSORPC_ADV_SYMBOL_DCLS_META__
@@ -17,13 +17,19 @@ from tensorpc.core.funcid import get_attribute_name
 class ADVSymbolMeta:
     alias: str
 
+@dataclasses.dataclass
+class SymbolDepDesc:
+    node_def: ADVNodeModel
+    is_ref: bool
+    parent_gid: str
+
 @dataclasses.dataclass(kw_only=True)
 class SymbolParseResult(BaseParseResult):
     symbol_cls_name: str
     symbols: list[BackendHandle]
     local_symbols: list[BackendHandle]
     dep_qnames_for_ext: list[str]
-    dep_class_nodes: list[ADVNodeModel]
+    dep_class_sym_nodes: list[SymbolDepDesc]
     num_symbols: int
 
     def copy(self, node_id: str | None = None, offset: int | None = None, is_sym_handle: bool = False) -> Self:
@@ -55,7 +61,7 @@ class SymbolParseResult(BaseParseResult):
             assert impl is not None
             lines = [
                 f"@{decorator}",
-                "@dataclasses.dataclass",
+                "@dataclasses.dataclass(kw_only=True)",
                 f"class {self.symbol_cls_name}:",
             ]
             line_offset = len(lines)
@@ -145,6 +151,20 @@ _builtin_types = {
     "Concatenate",
 }
 
+base_types = {
+    "int",
+    "float",
+    "str",
+    "bool",
+    "bytes",
+    "complex",
+    "None",
+    "object",
+    "list",
+    "dict",
+    "set",
+    "tuple",
+}
 
 _default_type_imports = _default_typing_imports | _default_typing_ext_imports | _default_collections_imports | _default_collections_abc_imports
 
@@ -165,9 +185,15 @@ class _FieldAnnoParseTemp:
     handles: list[ADVNodeHandle]
 
 class AnnoAstParser:
-    def __init__(self, global_scope: dict[str, Any], cls_node_map: dict[str, ADVNodeModel]):
+    def __init__(self, cur_node: ADVNodeModel, 
+            global_scope: dict[str, Any], 
+            cls_node_map: dict[str, SymbolDepDesc], 
+            parsed_symbols: dict[str, BackendNode],
+        ):
+        self.cur_node = cur_node
         self.global_scope = global_scope
         self.cls_node_map = cls_node_map
+        self.parsed_symbols = parsed_symbols
 
     def _get_slice_elts(self, slice: ast.expr) -> list[ast.expr]:
         if isinstance(slice, ast.Tuple):
@@ -175,7 +201,8 @@ class AnnoAstParser:
         else:
             return [slice]
 
-    def _parse_anno_expr_internal(self, anno: ast.expr, state: _FieldAnnoParseTemp) -> str:
+    def _parse_anno_expr_internal(self, anno: ast.expr, state: _FieldAnnoParseTemp, is_first: bool) -> str:
+        # TODO support Optional here
         if isinstance(anno, (ast.Subscript, ast.Name, ast.Attribute)):
             if isinstance(anno, ast.Subscript):
                 value = get_attribute_name(anno.value)
@@ -184,9 +211,8 @@ class AnnoAstParser:
                 value = get_attribute_name(anno)
                 slice_elts = []
             value_parts = value.split(".")
-
             if value.startswith("typing.") or value.startswith("collections.") or value.startswith("typing_extensions.") or value in _default_type_imports:
-                child_exprs = [self._parse_anno_expr_internal(elt, state) for elt in slice_elts]
+                child_exprs = [self._parse_anno_expr_internal(elt, state, False) for elt in slice_elts]
                 if child_exprs:
                     return f"{value}[{', '.join(child_exprs)}]"
                 else:
@@ -197,57 +223,48 @@ class AnnoAstParser:
                 for attr in value_parts[1:]:
                     obj = getattr(obj, attr)
                 obj_type_str = _get_type_str(obj, state.found_qualnames)
-                if inspect.isclass(obj) and dataclasses.is_dataclass(obj) and hasattr(obj, __TENSORPC_ADV_SYMBOL_DCLS_META__):
-                    # only predefined dataclass support metas. adv class don't support nested dataclass.
-                    for field, qname, field_type, field_metas in dataclass_flatten_fields_generator(obj):
-                        symbol_name = field.name
-                        field_qname = f"{state.field_name}.{qname}"
-                        depth = len(qname.split(".")) + 1
-                        if field_metas is not None:
-                            for meta in field_metas:
-                                if isinstance(meta, ADVSymbolMeta):
-                                    assert meta.alias.strip().isidentifier()
-                                    symbol_name = meta.alias.strip()
-                                    break
-                        # TODO parse default?
-                        default_str = None
-                        if field.default is not dataclasses.MISSING:
-                            # TODO this only valids for simple defaults
-                            default_str = repr(field.default)
-                        local_qnames: list[str] = []
-                        type_str = unparse_type_expr(field_type, get_type_str=partial(_get_type_str, out_list=local_qnames))
-                        state.found_qualnames.extend(local_qnames)
-                        handle_id = f"{ADVHandlePrefix.Output}-{field_qname}"
-
-                        handle = ADVNodeHandle(
-                            id=handle_id,
-                            name=symbol_name,
-                            type=type_str,
-                            symbol_name=symbol_name,
-                            default=default_str,
-                            sym_depth=depth - 1,
-                            flags=int(ADVHandleFlags.IS_SYM_HANDLE),
-                        )
-                        state.handles.append(handle)
-
-                child_exprs = [self._parse_anno_expr_internal(elt, state) for elt in slice_elts]
+                child_exprs = [self._parse_anno_expr_internal(elt, state, False) for elt in slice_elts]
                 if child_exprs:
                     return f"{obj_type_str}[{', '.join(child_exprs)}]"
                 else:
                     return obj_type_str
+            elif is_first and self.parsed_symbols is not None and value_parts[0] in self.parsed_symbols:
+                assert len(value_parts) == 1, "Only support simple symbol class reference in annotation"
+                be_node = self.parsed_symbols[value_parts[0]]
+                parse_res = be_node.parse_res
+                assert isinstance(parse_res, SymbolParseResult), "Parsed symbol node should have parse result"
+                for handle in parse_res.symbols:
+                    state.handles.append(dataclasses.replace(
+                        handle.handle,
+                    ))
+                if slice_elts:
+                    ADV_LOGGER.warning(f"symbol group don't support slice, ignore.")
+                return value_parts[0]
 
             elif value_parts[0] in self.cls_node_map:
-                assert len(value_parts) == 1, "Only support simple symbol class reference in annotation for now"
+                assert len(value_parts) == 1, "Only support simple symbol class reference in annotation"
+                sym_dep_desc = self.cls_node_map[value_parts[0]]
+                is_type_str = (not sym_dep_desc.is_ref) and is_first
+                # node.
+                # if node.nType != ADVNodeType.SYMBOLS:
                 state.found_cls.append(value_parts[0])
-                child_exprs = [self._parse_anno_expr_internal(elt, state) for elt in slice_elts]
+                child_exprs = [self._parse_anno_expr_internal(elt, state, False) for elt in slice_elts]
                 if child_exprs:
-                    return f"{value}[{', '.join(child_exprs)}]"
+                    res = f"{value}[{', '.join(child_exprs)}]"
                 else:
-                    return value
+                    res = value
+
+                if is_type_str:
+                    res = f"\"{res}\""
+                return res 
+
             else:
                 # this shouldn't happen because it should available in global scope.
                 type_str = ast.unparse(anno)
-                child_exprs = [self._parse_anno_expr_internal(elt, state) for elt in slice_elts]
+                if type_str not in base_types:
+                    ADV_LOGGER.warning(f"Unknown type annotation {type_str} for field {state.field_name}. not available in global scope.")
+
+                child_exprs = [self._parse_anno_expr_internal(elt, state, False) for elt in slice_elts]
                 if child_exprs:
 
                     return f"{type_str}[{', '.join(child_exprs)}]"
@@ -257,7 +274,7 @@ class AnnoAstParser:
         elif isinstance(anno, ast.BoolOp):
             assert isinstance(anno.op, ast.BitOr), "Only support | in type annotation"
             # handle | (union)
-            child_exprs = [self._parse_anno_expr_internal(v, state) for v in anno.values]
+            child_exprs = [self._parse_anno_expr_internal(v, state, False) for v in anno.values]
             return f"{' | '.join(child_exprs)}"
         else:
             raise ValueError(f"Unsupported annotation expression: {ast.dump(anno)}")
@@ -270,14 +287,14 @@ class AnnoAstParser:
             value = get_attribute_name(anno.value)
             if value == "Annotated":
                 slice_elts = self._get_slice_elts(anno.slice)
-                type_str = self._parse_anno_expr_internal(slice_elts[0], state)
+                type_str = self._parse_anno_expr_internal(slice_elts[0], state, True)
                 if len(slice_elts) > 1:
                     res.annometas = slice_elts[1:]
                 res.type = type_str
             else:
-                res.type = self._parse_anno_expr_internal(anno, state)
+                res.type = self._parse_anno_expr_internal(anno, state, True)
         else:
-            res.type = self._parse_anno_expr_internal(anno, state)
+            res.type = self._parse_anno_expr_internal(anno, state, True)
         return res
 
     def parse_symbol_group_type_ast(self, name_to_field_anno: dict[str, ast.expr]):
@@ -288,11 +305,16 @@ class AnnoAstParser:
         symbol_handles_local_flow: list[BackendHandle] = []
         name_to_field_anno_str = {k: ast.unparse(v) for k, v in name_to_field_anno.items()}
         for k, v in name_to_field_anno.items():
+            handle_id = f"{ADVHandlePrefix.Output}-{k}"
             top_field_handle = ADVNodeHandle(
-                id=f"{ADVHandlePrefix.Output}-{k}",
+                id=handle_id,
                 name=k,
                 type="",
-                symbol_name=k,
+                sym_info=ADVHandleSourceInfo(
+                    node_id=self.cur_node.id,
+                    handle_id=handle_id,
+                    name=k,
+                ),
                 default=None,
                 sym_depth=0,
                 flags=int(ADVHandleFlags.IS_SYM_HANDLE),
@@ -316,7 +338,7 @@ class AnnoAstParser:
                 type_dep_qnames=found_qualnames,
             )
             symbol_handles.append(bh)
-
+            # local handle use original type str, otherwise use generated standard type str.
             local_type_str = name_to_field_anno_str[k]
             local_top_field_handle = dataclasses.replace(top_field_handle,
                 type=local_type_str)
@@ -328,6 +350,8 @@ class AnnoAstParser:
             symbol_handles_local_flow.append(local_backend_handle)
 
             for nested_handle in nested_handles:
+                nested_id = f"{ADVHandlePrefix.Output}-{k}.{nested_handle.name}"
+                nested_handle.id = nested_id
                 nested_bh = BackendHandle(
                     handle=nested_handle,
                     index=-1,
@@ -368,7 +392,8 @@ class SymbolParser(BaseParser):
         ]
 
     def parse_symbol_node(self, node: ADVNodeModel, code: str, global_scope: dict[str, Any], global_scripts: list[str],
-            parent_node: ADVNodeModel | None, cls_node_map: dict[str, ADVNodeModel]):
+            parent_node: ADVNodeModel | None, cls_node_map: dict[str, SymbolDepDesc],
+            parsed_symbols: dict[str, BackendNode]):
         node_id = node.id
         code_lines = code.splitlines()
         assert len(code_lines) > 0
@@ -396,10 +421,11 @@ class SymbolParser(BaseParser):
                 assert isinstance(stmt.target, ast.Name), f"Unsupported target type: {type(stmt.target)}"
                 name_to_field_anno[stmt.target.id] = stmt.annotation
 
-        anno_parser = AnnoAstParser(global_scope, cls_node_map)
+        anno_parser = AnnoAstParser(node, global_scope, cls_node_map, parsed_symbols)
         found_cls, global_qnames, symbol_handles, symbol_handles_local_flow = anno_parser.parse_symbol_group_type_ast(name_to_field_anno)
         for bh in symbol_handles:
             bh.handle.set_source_info_inplace(node_id, bh.handle.id)
+
         for bh in symbol_handles_local_flow:
             bh.handle.set_source_info_inplace(node_id, bh.handle.id)
 
@@ -410,7 +436,7 @@ class SymbolParser(BaseParser):
             symbols=symbol_handles,
             local_symbols=symbol_handles_local_flow,
             dep_qnames_for_ext=list(global_qnames),
-            dep_class_nodes=[dataclasses.replace(cls_node_map[c]) for c in found_cls],
+            dep_class_sym_nodes=[dataclasses.replace(cls_node_map[c], node_def=cls_node_map[c].node_def) for c in found_cls],
             num_symbols=len(symbol_handles),
         )
         if code_to_exec_md5 not in self._cached_symbol_parse_res:

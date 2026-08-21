@@ -38,7 +38,7 @@ class OutIndicatorParseResult(BaseParseResult):
         """
         h1 = self.handle 
         h2 = other_res.handle
-        if h1.symbol_name != h2.symbol_name or h1.name != h2.name or h1.handle.type != h2.handle.type or h1.handle.default != h2.handle.default:
+        if h1.is_handle_changed(h2):
             return True
         return False
 

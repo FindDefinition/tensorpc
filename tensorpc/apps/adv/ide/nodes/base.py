@@ -16,6 +16,7 @@ class BaseHandle(mui.TooltipFlexBox):
             handledPosition=(get_handle_fn, "hpos"),
             id=(get_handle_fn, "id"),
             border=(get_handle_fn, "hborder"),
+            # isConnectable=(get_handle_fn, "isConnectable"),
             # className=(get_handle_fn, "className"),
         )
         handle_left_cond = mui.MatchCase.binary_selection(True,
@@ -51,14 +52,12 @@ class BaseHandle(mui.TooltipFlexBox):
             className=
             f"{ComputeFlowClasses.IOHandleContainer} {ComputeFlowClasses.NodeItem}",
             enterDelay=300,
-            placement="right",
             arrow=True,
         )
         self.bind_pfl_query(dm,
             outline=(get_handle_fn, "outline"),
-        )
-        self.bind_pfl_query(dm,
             title=(get_handle_fn, "tooltip"),
+            placement=(get_handle_fn, "tooltip_placement"),
         )
 
 

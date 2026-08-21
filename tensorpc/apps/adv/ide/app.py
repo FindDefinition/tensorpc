@@ -57,10 +57,6 @@ class ADVIdeApp:
         #     PACKAGE_ROOT / "apps" / "adv" / "managed": ("project", "tensorpc.apps.adv.managed"),
         # }).adv_projects
         # rich.print(adv_proj["project"])
-        ngid_to_path, ngid_to_fpath = adv_proj["project"].assign_path_to_all_node()
-        adv_proj["project"].node_gid_to_path = ngid_to_path
-        adv_proj["project"].node_gid_to_frontend_path = ngid_to_fpath
-        adv_proj["project"].update_ref_path(ngid_to_fpath)
         appctx.get_app().set_enable_language_server(True)
         pyright_setting = appctx.get_app().get_language_server_settings()
         pyright_setting.python.analysis.pythonPath = sys.executable
@@ -143,14 +139,12 @@ class ADVIdeApp:
             self.new_ref_dialog,
             self.node_configure_dialog,
         ], json_only=True)
+        self.dm.install_model_update_callback("_update", ADVRoot.after_model_update)
         draft = self.dm.get_draft()
         cur_root_proj = draft.draft_get_cur_adv_project()
         cur_model_draft = draft.draft_get_cur_model()
 
-        manager = ADVProjectBackendManager(lambda: self.dm.get_model().adv_projects["project"], cur_root_proj.flow)
-        manager.sync_project_model()
-        manager.parse_all()
-        manager.init_all_nodes()
+        manager = ADVProjectBackendManager.from_project_getter(lambda: self.dm.get_model().adv_projects["project"])
         # debug_flow = self.dm.get_model().adv_projects["project"].flow
         # rich.print({
         #     "nodes": debug_flow.nodes,
@@ -586,10 +580,7 @@ class ADVIdeApp:
 def _main():
     model = get_simple_nested_model()
 
-    manager = ADVProjectBackendManager(lambda: model, create_draft_type_only(type(model.flow)))
-    manager.sync_project_model()
-    manager.parse_all()
-    manager.init_all_nodes()
+    manager = ADVProjectBackendManager.from_project_getter(lambda: model)
     rich.print(manager.sync_all_files())
 
     # path_to_code: dict[str, str] = {}
@@ -627,10 +618,7 @@ def _main():
 def _main_change_debug():
     model = get_simple_nested_model()
 
-    manager = ADVProjectBackendManager(lambda: model, create_draft_type_only(type(model.flow)))
-    manager.sync_project_model()
-    manager.parse_all()
-    manager.init_all_nodes()
+    manager = ADVProjectBackendManager.from_project_getter(lambda: model)
     add_func2_node = model.flow.nodes["f1"]
     fragment_changed = f"""
 ADV.mark_outputs("d->D")
@@ -644,10 +632,7 @@ return c + b
 def _main_change_debug2():
     model = get_simple_nested_model()
 
-    manager = ADVProjectBackendManager(lambda: model, create_draft_type_only(type(model.flow)))
-    manager.sync_project_model()
-    manager.parse_all()
-    manager.init_all_nodes()
+    manager = ADVProjectBackendManager.from_project_getter(lambda: model)
     add_node = model.flow.nodes["add"]
     change = manager.delete_node(add_node.get_global_uid())
     rich.print(change.get_short_repr())

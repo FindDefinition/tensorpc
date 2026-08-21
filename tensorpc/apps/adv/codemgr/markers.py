@@ -122,6 +122,6 @@ def mark_markdown_node(id: str, position: tuple[float, float], width: float, hei
     return None
 
 @MARKERS_REGISTRY.register_no_key
-def mark_adv_flow_end() :
+def mark_adv_flow_end():
     return None
 

@@ -22,6 +22,10 @@ class FragmentOutputDesc:
     # symbol to alias
     mapping: dict[str, tuple[str, str]]
 
+@dataclasses.dataclass
+class FragmentInputsStableDesc:
+    names: list[str]
+
 T = TypeVar("T")
 
 
@@ -92,7 +96,7 @@ class FragmentParseResult(BaseParseResult):
         new_input_handles: list[BackendHandle] = []
         for h in self.input_handles:
             new_h = h.copy()
-            new_h.handle.source_info = None
+            new_h.handle.clear_source_info_inplace()
             new_input_handles.append(new_h)
         return dataclasses.replace(
             self,
@@ -213,10 +217,10 @@ class FragmentParseResult(BaseParseResult):
         if len(self.output_handles) != len(other_res.output_handles):
             return True
         for h1, h2 in zip(self.input_handles, other_res.input_handles):
-            if h1.symbol_name != h2.symbol_name or h1.name != h2.name or h1.handle.type != h2.handle.type or h1.handle.default != h2.handle.default:
+            if h1.is_handle_changed(h2):
                 return True
         for h1, h2 in zip(self.output_handles, other_res.output_handles):
-            if h1.symbol_name != h2.symbol_name or h1.name != h2.name or h1.handle.type != h2.handle.type or h1.handle.default != h2.handle.default:
+            if h1.is_handle_changed(h2):
                 return True
 
         return False
@@ -303,7 +307,7 @@ def mark_stable_symbols(*args: Any):
     # so we can use this function to create dummy references to symbols
     pass
 
-def mark_outputs(desc: str | tuple[str, ...] | dict[str, str] | None = None, /) -> FragmentOutputDesc:
+def mark_outputs(desc: str | tuple[str, ...] | dict[str, str] | None = None, /, **kwargs: str) -> FragmentOutputDesc:
     # we actually don't run this function, we will parse ast
     # and extract the info from function call node.
     if desc is None:
@@ -312,24 +316,31 @@ def mark_outputs(desc: str | tuple[str, ...] | dict[str, str] | None = None, /) 
             mapping={},
         )
     out_desc = FragmentOutputDesc("single", {})
-    if isinstance(desc, str):
-        symbol_name, alias = _parse_single_desc(desc)
-        out_desc.type = "single"
-        out_desc.mapping = {
-            "": (symbol_name, alias)
-        }
-    elif isinstance(desc, tuple):
-        out_desc.type = "tuple"
-        for i, item in enumerate(desc):
-            symbol_name, alias = _parse_single_desc(item)
-            out_desc.mapping[str(i)] = (symbol_name, alias)
-    elif isinstance(desc, dict):
+    if kwargs:
+        assert desc is None, "dict mapping don't support positional argument"
         out_desc.type = "dict"
-        for key, desc in desc.items():
-            symbol_name, alias = _parse_single_desc(desc)
+        for key, item in kwargs.items():
+            symbol_name, alias = _parse_single_desc(item)
             out_desc.mapping[key] = (symbol_name, alias)
     else:
-        raise ValueError(f"Invalid output description type: {type(desc)}, must be one of str, tuple, dict")
+        if isinstance(desc, str):
+            symbol_name, alias = _parse_single_desc(desc)
+            out_desc.type = "single"
+            out_desc.mapping = {
+                "": (symbol_name, alias)
+            }
+        elif isinstance(desc, tuple):
+            out_desc.type = "tuple"
+            for i, item in enumerate(desc):
+                symbol_name, alias = _parse_single_desc(item)
+                out_desc.mapping[str(i)] = (symbol_name, alias)
+        elif isinstance(desc, dict):
+            out_desc.type = "dict"
+            for key, item in desc.items():
+                symbol_name, alias = _parse_single_desc(item)
+                out_desc.mapping[key] = (symbol_name, alias)
+        else:
+            raise ValueError(f"Invalid output description type: {type(desc)}, must be one of str, tuple, dict")
     return out_desc
 
 class _ChainAttrFinder(ast.NodeVisitor):
@@ -424,17 +435,24 @@ class _FragmentApiFinder(ast.NodeVisitor):
         self._chain_attr_map = chain_attr_map
         self.map_res: dict[ast.Call, Any] = {}
 
+        self._stable_input_node: ast.Call | None = None
+
     def visit_Call(self, node: ast.Call):
         if node.func in self._chain_attr_map:
             full_name, obj = self._chain_attr_map[node.func]
             if obj is mark_outputs:
                 self.map_res[node] = obj
+            if obj is mark_stable_symbols:
+                if self._stable_input_node is not None:
+                    raise ValueError("Only one mark_stable_symbols() call is allowed in a fragment")
+                self._stable_input_node = node
         self.generic_visit(node)
 
 class _FragmentApiFinderV2(ast.NodeVisitor):
     def __init__(self, chain_attr_map: dict[ast.AST, list[str]]):
         self._chain_attr_map = chain_attr_map
         self.map_res: dict[ast.Call, Any] = {}
+        self._stable_input_node: ast.Call | None = None
 
     def visit_Call(self, node: ast.Call):
         if node.func in self._chain_attr_map:
@@ -442,10 +460,30 @@ class _FragmentApiFinderV2(ast.NodeVisitor):
             full_name = ".".join(parts)
             if full_name.startswith("ADV.mark_outputs"):
                 self.map_res[node] = mark_outputs
+            elif full_name.startswith("ADV.mark_stable_symbols"):
+                if self._stable_input_node is not None:
+                    raise ValueError("Only one mark_stable_symbols() call is allowed in a fragment")
+                self._stable_input_node = node
         self.generic_visit(node)
 
 def _parse_mark_outputs_ast(node: ast.Call) -> FragmentOutputDesc:
-    assert len(node.args) == 0 or len(node.args) == 1, "mark_outputs() must have 0 or 1 argument"
+    if node.keywords:
+        assert not node.args
+    else:
+        assert len(node.args) == 0 or len(node.args) == 1, "mark_outputs() must have 0 or 1 argument"
+
+    if node.keywords:
+        mapping: dict[str, str] = {}
+        
+        for keyword in node.keywords:
+            key = keyword.arg
+            assert key is not None, "mark_outputs() don't support var kwargs"
+            value_node = keyword.value
+            assert isinstance(value_node, ast.Constant) and isinstance(value_node.value, str), \
+                "mark_outputs() dict values must be strings"
+            mapping[key] = value_node.value
+        return mark_outputs(mapping)
+
     if len(node.args) == 0:
         return mark_outputs()
     arg = node.args[0]
@@ -470,6 +508,13 @@ def _parse_mark_outputs_ast(node: ast.Call) -> FragmentOutputDesc:
         return mark_outputs(mapping)
     else:
         raise ValueError("mark_outputs() argument must be a string, tuple of strings, or dict of strings")
+
+def _parse_mark_stable_inputs_ast(node: ast.Call) -> FragmentInputsStableDesc:
+    res: list[str] = []
+    for arg in node.args:
+        assert isinstance(arg, ast.Name), "mark_stable_symbols() arguments must be variable names"
+        res.append(arg.id)
+    return FragmentInputsStableDesc(res)
 
 class _ExtractSymbolFromFragment:
     def __init__(self):
@@ -518,6 +563,7 @@ class _FragmentPrepCache:
     output_desc: FragmentOutputDesc
     end_column: int
     num_lines: int
+    stable_input_desc: FragmentInputsStableDesc | None = None
 
 class FragmentParser(BaseParser):
     def __init__(self):
@@ -547,12 +593,16 @@ class FragmentParser(BaseParser):
         else:
             first_node = next(iter(api_map.keys()))
             output_desc = _parse_mark_outputs_ast(first_node)
+        stable_input_desc: FragmentInputsStableDesc | None = None
+        if api_finder._stable_input_node is not None:
+            stable_input_desc = _parse_mark_stable_inputs_ast(api_finder._stable_input_node)
         cache = _FragmentPrepCache(
             code_clean=code_for_compare,
             tree=tree,
             output_desc=output_desc,
             end_column=len(lines[-1]) + 1,
             num_lines=len(lines),
+            stable_input_desc=stable_input_desc,
         )
         self._cache = cache
         return cache
@@ -591,12 +641,24 @@ class FragmentParser(BaseParser):
         tree = prep_cache.tree
         output_desc = prep_cache.output_desc
         local_scope = cur_scope.copy()
-        symbol_extractor = _ExtractSymbolFromFragment()
-        symbol_extractor.parse_block(tree.body, local_scope, node.flags)
-        name_to_sym = symbol_extractor._assigned_symbols
+        succeed = True
+
+        if prep_cache.stable_input_desc is not None:
+            name_to_sym: dict[str, BackendHandle] = {}
+            for name in prep_cache.stable_input_desc.names:
+                if name in local_scope:
+                    name_to_sym[name] = local_scope[name]
+                else:
+                    ADV_LOGGER.error(f"Stable input symbol {name} not found in global sym scope")
+                    sym_handle = self._create_error_handle(name, is_input=True)
+                    name_to_sym[name] = sym_handle
+                    succeed = False
+        else:
+            symbol_extractor = _ExtractSymbolFromFragment()
+            symbol_extractor.parse_block(tree.body, local_scope, node.flags)
+            name_to_sym = symbol_extractor._assigned_symbols
 
         output_handles: list[BackendHandle] = []
-        succeed = True
         func_name = node.name
         if node.is_init_fn():
             output_desc = FragmentOutputDesc(
@@ -639,10 +701,6 @@ class FragmentParser(BaseParser):
                     succeed = False
                 else:
                     sym_handle = cur_scope[sym_name].copy()
-                    # if sym_handle.is_method_self:
-                    #     # remove self, clear bit
-                    #     # TODO add class info
-                    #     sym_handle.handle.flags &= ~int(ADVHandleFlags.IS_METHOD_SELF)
                     sym_handle.handle.set_source_info_inplace(node_id, sym_handle.handle.id)
                     sym_handle.handle.name = alias
                     if output_desc.type == "dict":
