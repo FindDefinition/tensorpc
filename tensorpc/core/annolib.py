@@ -307,6 +307,18 @@ class AnnotatedType:
     def is_tuple_type(self) -> bool:
         return self.origin_type is tuple or self.origin_type is tuple
 
+    def is_generator_type(self) -> bool:
+        if self._is_non_class_base_type():
+            return False
+        return inspect.isclass(self.origin_type) and issubclass(
+            self.origin_type, collections.abc.Generator)
+
+    def is_iterator_type(self) -> bool:
+        if self._is_non_class_base_type():
+            return False
+        return inspect.isclass(self.origin_type) and issubclass(
+            self.origin_type, collections.abc.Iterator)
+
     def is_union_type(self) -> bool:
         return origin_is_union(self.origin_type)
 

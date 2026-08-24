@@ -29,7 +29,7 @@ from .pfl_ast import (BinOpType, BoolOpType, CompareType, PFLAnnAssign, PFLArg,
                       PFLExpr, PFLExprStmt, PFLFor, PFLFunc, PFLIf, PFLIfExp, PFLModule,
                       PFLName, PFLReturn, PFLSlice, PFLStaticVar, PFLSubscript, PFLTreeNodeFinder, PFLTuple,
                       PFLUnaryOp, PFLWhile, UnaryOpType, iter_child_nodes, unparse_pfl_ast, unparse_pfl_expr, walk,
-                      PFLAstParseError, PFLEvalError)
+                      PFLAstParseError, PFLEvalError, PFLYield, PFLYieldFrom)
 from .loggers import PFL_LOGGER
 from .pfl_reg import  STD_REGISTRY, StdRegistryItem
 from .parser import PFLLibrary, default_pfl_var_proc
@@ -94,6 +94,10 @@ class PFLStaticEvaluator:
     def _eval_expr(self, expr_node: PFLExpr, scope: dict[str, PFLExprInfo]):
         # perform const fold and meta inference, result is stored in metadata in each static type.
         # WARNING: inplace operation
+        if isinstance(expr_node, (PFLYield, PFLYieldFrom)):
+            raise NotImplementedError(
+                "yield evaluation is not implemented; generator support is parser/AST-only"
+            )
         if isinstance(expr_node, PFLName):
             if expr_node.id not in scope:
                 if self.cfg.allow_partial:
@@ -697,6 +701,10 @@ class PFLAsyncThread:
         prev = self._state.cur_expr
         self._state.cur_expr = expr
         try:
+            if isinstance(expr, (PFLYield, PFLYieldFrom)):
+                raise NotImplementedError(
+                    "yield evaluation is not implemented; generator support is parser/AST-only"
+                )
             if isinstance(expr, PFLName):
                 if expr.st.compiled_uid is not None:
                     res = self._library.all_compiled[expr.st.compiled_uid]
@@ -1431,4 +1439,3 @@ class PFLAsyncRunner:
             if t.is_main_thread:
                 return t
         return None
-

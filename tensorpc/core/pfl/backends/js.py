@@ -4,7 +4,9 @@ import random
 import struct
 import time
 from typing import Any, Callable, Optional, TypeVar, Union, overload
-from ..core import PFLCompileFuncMeta, mark_meta_infer, mark_pfl_compilable, register_backend, PFLParseConfig
+from ..core import (PFLCompileFuncMeta, PFLExprInfo, PFLExprType,
+                    PFLParseConfig, configure_std_func, mark_meta_infer,
+                    mark_pfl_compilable, register_backend)
 from ..pfl_reg import register_pfl_std
 import numpy as np
 # implement all math func in javascript Math
@@ -57,6 +59,18 @@ def range_func(start: int, stop: int | None = None, step: int | None = None) -> 
     else:
         assert stop is not None and step is not None, "stop and step must be provided together"
         return range(start, stop, step)
+
+
+def _next_static_type_infer(value: PFLExprInfo) -> PFLExprInfo:
+    assert value.type == PFLExprType.GENERATOR, \
+        f"next() expects a generator, got {value}"
+    return value.childs[0]
+
+
+@register_pfl_std(mapped_name="next", backend="js", mapped=next)
+@configure_std_func(static_type_infer=_next_static_type_infer)
+def next_func(value: Any) -> Any:
+    return next(value)
 
 _T_math = TypeVar("_T_math", int, float)
 
@@ -432,4 +446,3 @@ def mark_js_compilable(fn: Any | None = None, *, is_template: bool = False,
         always_inline: bool = False, meta: PFLCompileFuncMeta | None = None) -> Any | Callable[[Any], Any]:
     return mark_pfl_compilable(fn, backends=["js"], is_template=is_template,
         always_inline=always_inline, meta=meta)
-

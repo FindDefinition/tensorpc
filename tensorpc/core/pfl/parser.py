@@ -48,7 +48,8 @@ from .pfl_ast import (BinOpType, BoolOpType, CompareType, PFLAnnAssign, PFLArg,
                       PFLExprStmt, PFLFor, PFLFormattedValue, PFLFunc, PFLIf, PFLIfExp, PFLJoinedStr, PFLModule,
                       PFLName, PFLReturn, PFLSlice, PFLStaticVar, PFLSubscript,
                       PFLTreeNodeFinder, PFLTuple, PFLUnaryOp, PFLWhile,
-                      UnaryOpType, iter_child_nodes, unparse_pfl_expr, walk)
+                      PFLYield, PFLYieldFrom, UnaryOpType, iter_child_nodes,
+                      unparse_pfl_expr, walk)
 from .pfl_reg import (ALL_COMPILE_TIME_FUNCS, STD_REGISTRY, StdRegistryItem)
 from .loggers import PFL_LOGGER
 
@@ -109,15 +110,20 @@ class _PFLTypeScope(dict[str, PFLExprInfo]):
     def __init__(self,
                  values: dict[str, PFLExprInfo] | None = None,
                  refinements: dict[PFLAccessPath, PFLExprInfo] | None = None,
-                 declared_names: set[str] | None = None):
+                 declared_names: set[str] | None = None,
+                 return_st: PFLExprInfo | None = None,
+                 generator_st: PFLExprInfo | None = None):
         super().__init__({} if values is None else values)
         self.refinements = {} if refinements is None else refinements
         self.declared_names = (set() if declared_names is None
                                else declared_names)
+        self.return_st = return_st
+        self.generator_st = generator_st
 
     def copy(self) -> "_PFLTypeScope":
         return _PFLTypeScope(dict(self), self.refinements.copy(),
-                             self.declared_names.copy())
+                             self.declared_names.copy(), self.return_st,
+                             self.generator_st)
 
     def get_refinement(self,
                        path: PFLAccessPath) -> PFLExprInfo | None:
@@ -415,6 +421,33 @@ class ReturnInfo:
     complete: bool
     all_return_stmts: list[PFLReturn]
 
+
+class _FunctionYieldVisitor(ast.NodeVisitor):
+    """Find yields in one function without entering nested functions."""
+
+    def __init__(self, root: ast.FunctionDef):
+        self.root = root
+        self.found = False
+
+    def visit_FunctionDef(self, node: ast.FunctionDef):
+        if node is self.root:
+            self.generic_visit(node)
+
+    def visit_Lambda(self, node: ast.Lambda):
+        return
+
+    def visit_Yield(self, node: ast.Yield):
+        self.found = True
+
+    def visit_YieldFrom(self, node: ast.YieldFrom):
+        self.found = True
+
+
+def _function_has_yield(node: ast.FunctionDef) -> bool:
+    visitor = _FunctionYieldVisitor(node)
+    visitor.visit(node)
+    return visitor.found
+
 _SUPPORTED_PYTHON_BUILTINS = {
     "int": int,
     "float": float,
@@ -426,6 +459,7 @@ _SUPPORTED_PYTHON_BUILTINS = {
     "len": len,
     "min": min,
     "max": max,
+    "next": next,
     "abs": abs,
     "str": str,
     "isinstance": isinstance,
@@ -1081,6 +1115,51 @@ class PFLParser:
                                         compiled_func = self.parse_compile_req_to_pfl_ast(
                                             req, allow_inline_expand=True)
                                         elt.st = dataclasses.replace(compiled_func.st)
+            elif isinstance(expr, ast.Yield):
+                generator_st = scope.generator_st
+                if generator_st is None:
+                    raise PFLAstParseError("yield outside generator function",
+                                           expr)
+                value = (self._parse_expr_to_pfl(expr.value, scope)
+                         if expr.value is not None else None)
+                yielded_st = (PFLExprInfo(PFLExprType.NONE_TYPE)
+                              if value is None else value.st.get_load_st())
+                if value is not None:
+                    value.apply_expected_type(generator_st.childs[0])
+                    yielded_st = value.st.get_load_st()
+                yielded_st.check_convertable(generator_st.childs[0],
+                                              "yield value")
+                res = PFLYield(PFLASTType.YIELD,
+                               source_loc,
+                               value=value,
+                               st=dataclasses.replace(generator_st.childs[1]))
+            elif isinstance(expr, ast.YieldFrom):
+                generator_st = scope.generator_st
+                if generator_st is None:
+                    raise PFLAstParseError(
+                        "yield from outside generator function", expr)
+                value = self._parse_expr_to_pfl(expr.value, scope)
+                value_st = value.st.get_load_st()
+                if value_st.type == PFLExprType.GENERATOR:
+                    yielded_st = value_st.childs[0]
+                    result_st = dataclasses.replace(value_st.childs[2])
+                elif value_st.type in (PFLExprType.ARRAY,
+                                        PFLExprType.TUPLE):
+                    if value_st.type == PFLExprType.TUPLE:
+                        assert value_st.is_all_child_same(), \
+                            "yield from tuple must be homogeneous"
+                    yielded_st = value_st.childs[0]
+                    result_st = PFLExprInfo(PFLExprType.NONE_TYPE)
+                else:
+                    raise PFLAstParseError(
+                        f"yield from expects generator, array, or homogeneous tuple, got {value_st}",
+                        expr)
+                yielded_st.check_convertable(generator_st.childs[0],
+                                              "yield from value")
+                res = PFLYieldFrom(PFLASTType.YIELD_FROM,
+                                   source_loc,
+                                   value=value,
+                                   st=result_st)
             elif isinstance(expr, ast.IfExp):
                 res = PFLIfExp(
                     PFLASTType.IF_EXP,
@@ -1422,7 +1501,9 @@ class PFLParser:
                                                        private_scope)
                     tgt = stmt.target
                     if isinstance(tgt, ast.Tuple):
-                        assert value.st.type == PFLExprType.ARRAY, "value type must be array (for x in list/dict.items)"
+                        assert value.st.type in (PFLExprType.ARRAY,
+                                                 PFLExprType.GENERATOR), \
+                            "tuple loop target requires array or generator"
                         assert value.st.childs[0].type == PFLExprType.TUPLE
                         assert len(
                             tgt.elts) == len(value.st.childs[0].childs
@@ -1455,6 +1536,8 @@ class PFLParser:
                         assert isinstance(tgt, ast.Name)
                         if value.st.type == PFLExprType.ARRAY:
                             target_st = value.st.childs[0]
+                        elif value.st.type == PFLExprType.GENERATOR:
+                            target_st = value.st.childs[0]
                         elif value.st.type == PFLExprType.RANGE:
                             # TODO js requires value must be function call (e.g. must be range(...))
                             target_st = PFLExprInfo(
@@ -1463,7 +1546,7 @@ class PFLParser:
                                     int))
                         else:
                             raise NotImplementedError(
-                                "for loop iter type must be array or range object"
+                                "for loop iter type must be array, generator, or range object"
                             )
                         is_new_var = False
                         if isinstance(tgt, ast.Name):
@@ -1514,6 +1597,15 @@ class PFLParser:
                     value = None
                     if stmt.value is not None:
                         value = self._parse_expr_to_pfl(stmt.value, scope)
+                    if scope.return_st is not None:
+                        if value is not None:
+                            value.apply_expected_type(scope.return_st)
+                            actual_return_st = value.st.get_load_st()
+                        else:
+                            actual_return_st = PFLExprInfo(
+                                PFLExprType.NONE_TYPE)
+                        actual_return_st.check_convertable(
+                            scope.return_st, "return value")
                     ret_stmt = PFLReturn(PFLASTType.RETURN,
                                          source_loc,
                                          value=value)
@@ -1702,6 +1794,22 @@ class PFLParser:
             declared_ret_st = PFLExprInfo.from_annotype(
                 parse_type_may_optional_undefined(external_ret_anno))
 
+        is_generator = _function_has_yield(stmt)
+        declared_completion_st = declared_ret_st
+        if is_generator:
+            assert declared_ret_st is not None, \
+                "generator function must have an explicit Generator[...] return annotation"
+            assert declared_ret_st.type == PFLExprType.GENERATOR and \
+                declared_ret_st.annotype is not None and \
+                declared_ret_st.annotype.is_generator_type(), \
+                "generator function return annotation must be Generator[yield, send, return]"
+            declared_completion_st = declared_ret_st.childs[2]
+
+        # Function-level control-flow types are lexical context. Always reset
+        # generator_st here so a nested ordinary function cannot inherit its
+        # enclosing generator's yield type.
+        private_scope.return_st = declared_completion_st
+        private_scope.generator_st = declared_ret_st if is_generator else None
         funbody, rinfo = self._parse_block_to_pfl_ast(stmt.body, private_scope)
 
         if not rinfo.complete:
@@ -1713,10 +1821,10 @@ class PFLParser:
                             value=ret_none_value)
             rinfo.all_return_stmts.append(ret)
 
-        if declared_ret_st is not None:
+        if declared_completion_st is not None:
             for ret_stmt in rinfo.all_return_stmts:
                 if ret_stmt.value is not None:
-                    ret_stmt.value.apply_expected_type(declared_ret_st)
+                    ret_stmt.value.apply_expected_type(declared_completion_st)
 
         ret_sts: list[PFLExprInfo] = []
         if rinfo.all_return_stmts:
@@ -1729,10 +1837,21 @@ class PFLParser:
                 rstmt_st = PFLExprInfo(
                     PFLExprType.NONE_TYPE
                 ) if rstmt.value is None else rstmt.value.st
-                if stmt.returns is None:
+                if declared_completion_st is None:
                     assert rstmt_st.is_equal_type(first_rstmt_st), \
                         f"all return stmts must have same type, but got {rstmt_st} and {first_rstmt_st}"
                 ret_sts.append(rstmt_st)
+
+        if declared_completion_st is not None:
+            for ret_st in ret_sts:
+                assert ret_st.is_convertable(declared_completion_st), \
+                    f"generator/function return type {ret_st} is not convertable to {declared_completion_st}"
+
+        func_return_st = declared_ret_st
+        if not is_generator and func_return_st is None:
+            func_return_st = ret_sts[0]
+
+        assert func_return_st is not None
         finfo_args: list[PFLExprFuncArgInfo] = []
         for a in args:
             arg_info = PFLExprFuncArgInfo(a.arg, a.st)
@@ -1742,10 +1861,11 @@ class PFLParser:
             finfo_args.append(arg_info)
         func_node_finfo = PFLExprFuncInfo(
             stmt.name,
-            ret_sts[0],
+            func_return_st,
             finfo_args,
         )
         func_node_finfo.is_method = is_method
+        func_node_finfo.is_generator = is_generator
         func_node_st = PFLExprInfo(type=PFLExprType.FUNCTION,
                                    func_info=func_node_finfo)
         func_node = PFLFunc(PFLASTType.FUNC,
@@ -1753,17 +1873,11 @@ class PFLParser:
                             name=stmt.name,
                             args=args,
                             st=func_node_st,
-                            body=funbody)
+                            body=funbody,
+                            is_generator=is_generator)
         if meta.userdata is not None:
             func_node.userdata = meta.userdata
-        if declared_ret_st is not None:
-            if ret_sts:
-                for ret_st in ret_sts:
-                    assert ret_st.is_convertable(declared_ret_st), \
-                        f"{declared_ret_st} vs {ret_st}"
-            func_node.ret_st = declared_ret_st
-        if ret_sts and func_node.ret_st is None:
-            func_node.ret_st = ret_sts[0]
+        func_node.ret_st = func_return_st
         # if stmt.decorator_list:
         #     # ctx = get_parse_context_checked()
         #     # ctx._disable_type_check = True

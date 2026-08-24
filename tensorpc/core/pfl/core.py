@@ -69,6 +69,8 @@ class PFLExprType(enum.IntEnum):
     # support of paramspec kwargs isn't planned.
     GENERIC_PARAM_SPEC = 18
     GENERIC_PARAM_ARGS = 19
+    # Generator[yield_type, send_type, return_type].
+    GENERATOR = 20
 
 _BASE_TYPE_TO_STRING = {
     PFLExprType.UNKNOWN: "unknown",
@@ -82,6 +84,7 @@ _BASE_TYPE_TO_STRING = {
     PFLExprType.ANY: "any",
     PFLExprType.RANGE: "range",
     PFLExprType.SLICE: "slice",
+    PFLExprType.GENERATOR: "generator",
 
 }
 _TYPE_CAN_CAST_TO_BOOL = {
@@ -700,6 +703,7 @@ class PFLFuncInfoFlag(enum.IntEnum):
     IS_DCLS = 1 << 2
     IS_USER_DCLS = 1 << 3
     IS_COMPILER_FN = 1 << 4
+    IS_GENERATOR = 1 << 5
 
 
 @dataclasses.dataclass(eq=False)
@@ -783,6 +787,17 @@ class PFLExprFuncInfo:
             self.flag |= PFLFuncInfoFlag.IS_COMPILER_FN
         else:
             self.flag &= ~PFLFuncInfoFlag.IS_COMPILER_FN
+
+    @property
+    def is_generator(self) -> bool:
+        return (self.flag & PFLFuncInfoFlag.IS_GENERATOR) != 0
+
+    @is_generator.setter
+    def is_generator(self, val: bool):
+        if val:
+            self.flag |= PFLFuncInfoFlag.IS_GENERATOR
+        else:
+            self.flag &= ~PFLFuncInfoFlag.IS_GENERATOR
 
     def __post_init__(self):
         for i, a in enumerate(self.args):
@@ -1072,6 +1087,8 @@ class PFLExprFuncInfo:
         res = cls(name=name, args=args, raw_func=raw_func, return_type=return_type,
             has_template_fn_spec=len(template_spec_meta_idx) > 0)
         res.is_method = is_method
+        res.is_generator = raw_func is not None and inspect.isgeneratorfunction(
+            raw_func)
         if overload_sigs is not None:
             assert not delay_parse_args, "template functions shouldn't contain any overload."
             res.overloads = [cls.from_signature(
@@ -1255,6 +1272,9 @@ class PFLExprInfo:
         elif self.type == PFLExprType.UNION:
             child_reprs = [str(c) for c in self.childs]
             res = f"{' | '.join(child_reprs)}"
+        elif self.type == PFLExprType.GENERATOR:
+            child_reprs = [str(c) for c in self.childs]
+            res = f"Generator[{', '.join(child_reprs)}]"
         elif self.type == PFLExprType.TUPLE:
             child_reprs = [str(c) for c in self.childs]
             res = f"[{', '.join(child_reprs)}]"
@@ -1360,6 +1380,26 @@ class PFLExprInfo:
                 raise NotImplementedError(
                     "Union only supported in function argument (cpp-style overload)."
                 )
+        elif annotype.is_generator_type():
+            assert len(annotype.child_types) == 3, \
+                f"Generator annotation must contain yield/send/return types, got {annotype}"
+            res = cls(PFLExprType.GENERATOR, [
+                PFLExprInfo.from_annotype(
+                    parse_type_may_optional_undefined(child), is_type,
+                    allow_type_var=True)
+                for child in annotype.child_types
+            ])
+        elif annotype.is_iterator_type():
+            assert len(annotype.child_types) == 1, \
+                f"Iterator annotation must contain one item type, got {annotype}"
+            res = cls(PFLExprType.GENERATOR, [
+                PFLExprInfo.from_annotype(
+                    parse_type_may_optional_undefined(
+                        annotype.child_types[0]), is_type,
+                    allow_type_var=True),
+                PFLExprInfo(PFLExprType.ANY),
+                PFLExprInfo(PFLExprType.NONE_TYPE),
+            ])
         elif annotype.is_list_type():
             value_anno_type = annotype.get_list_value_anno_type()
             res = cls(PFLExprType.ARRAY,
@@ -1627,10 +1667,17 @@ class PFLExprInfo:
                     return all(c.is_convertable(tgt_child) for c, tgt_child in zip(self.childs, tgt.childs))
         if tgt.type == PFLExprType.NUMBER or tgt.type == PFLExprType.BOOL:
             return self.type == PFLExprType.NUMBER or self.type == PFLExprType.BOOL
-        elif tgt.type == PFLExprType.ARRAY or tgt.type == PFLExprType.OBJECT:
+        elif tgt.type in (PFLExprType.ARRAY, PFLExprType.OBJECT):
             if tgt.type == self.type:
                 return self.childs[0].is_convertable(tgt.childs[0])
             return False
+        elif tgt.type == PFLExprType.GENERATOR:
+            if self.type != PFLExprType.GENERATOR or \
+                    len(self.childs) != len(tgt.childs):
+                return False
+            return all(src_child.is_convertable(tgt_child)
+                       for src_child, tgt_child in zip(self.childs,
+                                                       tgt.childs))
         elif tgt.type == PFLExprType.UNION:
             res = [self.is_convertable(tgt_child) for tgt_child in tgt.childs]
             return any(res)

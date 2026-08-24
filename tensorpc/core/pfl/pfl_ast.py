@@ -160,6 +160,8 @@ class PFLASTType(enum.IntEnum):
     TUPLE = 0x2E
     JOINED_STR = 0x2F
     FORMATTED_VALUE = 0x30
+    YIELD = 0x31
+    YIELD_FROM = 0x32
 
     def __repr__(self):
         if self in _PFLAST_TYPE_TO_STR:
@@ -185,6 +187,8 @@ _PFLAST_TYPE_TO_STR = {
     PFLASTType.DICT: "dict",
     PFLASTType.ATTR: "attr",
     PFLASTType.SLICE: "slice",
+    PFLASTType.YIELD: "yield",
+    PFLASTType.YIELD_FROM: "yield_from",
 
 }
 
@@ -590,11 +594,13 @@ class PFLFor(PFLAstStmt):
     def check_and_infer_type(self):
         if self.iter.st.type == PFLExprType.ARRAY:
             self.target.st = self.iter.st.childs[0]
+        elif self.iter.st.type == PFLExprType.GENERATOR:
+            self.target.st = self.iter.st.childs[0]
         elif self.iter.st.type == PFLExprType.RANGE:
             self.target.st = PFLExprInfo(PFLExprType.NUMBER, annotype=parse_type_may_optional_undefined(int))
         else:
             raise NotImplementedError(
-                "for loop iter type must be array or range object")
+                "for loop iter type must be array, generator, or range object")
         return self
 
 
@@ -646,6 +652,14 @@ class PFLExprStmt(PFLAstStmt):
 @dataclasses.dataclass
 class PFLReturn(PFLAstStmt):
     value: PFLExpr | None = None
+
+@dataclasses.dataclass(kw_only=True)
+class PFLYield(PFLExpr):
+    value: PFLExpr | None = None
+
+@dataclasses.dataclass(kw_only=True)
+class PFLYieldFrom(PFLExpr):
+    value: PFLExpr
 
 @dataclasses.dataclass
 class PFLBreak(PFLAstStmt):
@@ -1264,8 +1278,14 @@ class PFLCall(PFLExpr):
 
             if self.func.st._static_type_infer is not None:
                 ret_type = self.func.st._static_type_infer(*args_st, **kwargs_st)
-                ret_type_st = PFLExprInfo.from_annotype(parse_type_may_optional_undefined(ret_type), is_type=False, allow_union=False)
-                self.st = ret_type_st
+                if isinstance(ret_type, PFLExprInfo):
+                    self.st = dataclasses.replace(ret_type)
+                else:
+                    ret_type_st = PFLExprInfo.from_annotype(
+                        parse_type_may_optional_undefined(ret_type),
+                        is_type=False,
+                        allow_union=False)
+                    self.st = ret_type_st
             else:
                 self.st = dataclasses.replace(best_return_type)
             if self.func.st.type != PFLExprType.FUNCTION:
@@ -2119,6 +2139,7 @@ class PFLFunc(PFLAstStmt):
     st: PFLExprInfo
     body: list[PFLAstStmt] = dataclasses.field(default_factory=list)
     ret_st: PFLExprInfo | None = None
+    is_generator: bool = False
     end_scope: dict[str, PFLExprInfo] | None = None
     decorator_list: list[PFLExpr] | None = None
     # for user, compiler don't need this.
@@ -2382,6 +2403,12 @@ def unparse_pfl_expr(expr: PFLExpr) -> str:
         return f"{unparse_pfl_expr(expr.func)}({args_str})"
     elif isinstance(expr, PFLIfExp):
         return f"({unparse_pfl_expr(expr.body)} if {unparse_pfl_expr(expr.test)} else {unparse_pfl_expr(expr.orelse)})"
+    elif isinstance(expr, PFLYield):
+        if expr.value is None:
+            return "yield"
+        return f"yield {unparse_pfl_expr(expr.value)}"
+    elif isinstance(expr, PFLYieldFrom):
+        return f"yield from {unparse_pfl_expr(expr.value)}"
     else:
         raise NotImplementedError(f"Unrecognized PFLExpr type: {type(expr)}")
 
