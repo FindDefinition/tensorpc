@@ -633,7 +633,7 @@ class FragmentParser(BaseParser):
         )
         return backend_handle
 
-    def parse_fragment(self, node: ADVNodeModel, code: str, global_scope: dict[str, Any], cur_scope: dict[str, BackendHandle],
+    def parse_fragment(self, node: ADVNodeModel, code: str, cur_scope: dict[str, BackendHandle],
             parent_node: ADVNodeModel | None):
         node_id = node.id
         # TODO check input symbol, currently we only support output handle error check.

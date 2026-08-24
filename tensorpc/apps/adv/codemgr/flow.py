@@ -13,8 +13,9 @@ from typing import (Any, Callable, Literal, Optional, Self, TypeGuard, TypeVar,
 import rich
 
 import tensorpc.core.dataclass_dispatch as dataclasses
-from tensorpc.apps.adv import api as _ADV
 from tensorpc.apps.adv.codemgr import markers as adv_markers
+from tensorpc.apps.adv.codemgr.gs_static import (
+    GlobalScriptNameMap, GlobalScriptStaticError, parse_global_script_name_map)
 from tensorpc.apps.adv.codemgr.core import (BackendHandle, BackendNode,
                                             BaseParser, BaseParseResult,
                                             ImplCodeSpec)
@@ -174,7 +175,7 @@ class InlineFlowNodeParseResult(FragmentParseResult):
 class FlowParseResult(FragmentParseResult):
     edges: list[ADVEdgeModel]
     flow_conn: FlowConnInternals
-    symbol_dep_qnames: list[str] = dataclasses.field(default_factory=list)
+    symbol_dep_import_stmts: list[str] = dataclasses.field(default_factory=list)
     symbol_dep_syms_classes: list[SymbolDepDesc] = dataclasses.field(default_factory=list)
 
     isolated_be_nodes: list[BackendNode] = dataclasses.field(default_factory=list)
@@ -331,13 +332,10 @@ class FlowParseResult(FragmentParseResult):
         lines.extend(gs_lines_all)
         # symbol deps
         symbol_dep_lines: list[str] = []
-        if self.symbol_dep_qnames:
+        if self.symbol_dep_import_stmts:
             symbol_dep_lines.append("# ------ ADV Symbol Dependency Region ------")
             symbol_dep_lines.append(f"ADV.{adv_markers.mark_symbol_dep.__name__}()")
-            for qname in self.symbol_dep_qnames:
-                parts = qname.split(".")
-                import_line = f"from {'.'.join(parts[:-1])} import {parts[-1]}"
-                symbol_dep_lines.append(import_line)
+            symbol_dep_lines.extend(self.symbol_dep_import_stmts)
             symbol_dep_lines.append(f"ADV.{adv_markers.mark_symbol_dep_end.__name__}()")
         lines.extend(symbol_dep_lines)
         # ref deps
@@ -1700,23 +1698,8 @@ class ADVProjectBackendManager:
         self.sync_all_files()
 
 
-class GlobalScriptParser:
-    def __init__(self) -> None:
-        self._code_to_global_scope: dict[str, dict[str, Any]] = {}
-
-    def parse_global_script(self, code: str) -> dict[str, Any]:
-        if code in self._code_to_global_scope:
-            return self._code_to_global_scope[code]
-        global_scope: dict[str, Any] = {}
-        local_scope: dict[str, Any] = {}
-        compiled = compile(code, "<string>", "exec")
-        exec(compiled, global_scope, local_scope)
-        self._code_to_global_scope[code] = local_scope
-        return local_scope
-
 class FlowParser:
     def __init__(self):
-        self._global_scope_parser = GlobalScriptParser()
         self._be_nodes_map: dict[str, BackendNode] = {}
         self._node_id_to_parser: dict[str, BaseParser] = {}
         self._flow_parse_result: FlowParseResult | None = None
@@ -1907,8 +1890,6 @@ class FlowParser:
         return sorted_child_nodes
 
     def _parse_global_scripts(self, be_nodes: list[BackendNode]):
-        # TODO: currently we need to run python to get scope, especially dataclasses dependency
-        # how to remove thos?
         global_scripts: dict[str, str] = {}
         for be_node in be_nodes:
             node_def = be_node.node_def
@@ -1917,27 +1898,30 @@ class FlowParser:
             code = node_def.impl.code
             code_lines = code.splitlines()
             assert len(code_lines) > 0
-            end_column = len(code_lines[-1]) + 1
-
-            global_scripts[node_def.id] = (node_def.impl.code)
+            global_scripts[node_def.id] = code
             parse_res = GlobalScriptParseResult(
                 node=dataclasses.replace(be_node.node),
-                code=node_def.impl.code,
+                code=code,
             )
             be_node.parse_res = parse_res
-        global_script = "\n".join(global_scripts.values())
-        global_scope = self._global_scope_parser.parse_global_script(global_script)
-        # required for all adv meta code
-        global_scope.update({
-            "dataclasses": dataclasses_plain,
-            "ADV": _ADV,
-        })
-        return global_scripts, global_scope
+        gs_source = "\n".join(global_scripts.values())
+        try:
+            name_map = parse_global_script_name_map(gs_source)
+        except GlobalScriptStaticError as e:
+            ADV_LOGGER.error(f"global script static parse failed: {e}")
+            name_map = GlobalScriptNameMap()
+            for be_node in be_nodes:
+                pr = be_node.parse_res
+                assert isinstance(pr, GlobalScriptParseResult)
+                be_node.parse_res = dataclasses.replace(pr, succeed=False, error_msg=str(e))
+        return name_map, gs_source
 
-    def _parse_symbol_groups(self, flow_node: ADVNodeModel | None, be_nodes: list[BackendNode], global_scripts: dict[str, str], global_scope: dict[str, Any],
+    def _parse_symbol_groups(self, flow_node: ADVNodeModel | None, be_nodes: list[BackendNode],
+            name_map: GlobalScriptNameMap, gs_source: str,
             cls_node_map: dict[str, SymbolDepDesc]):
         symbols: list[BackendHandle] = []
-        sym_group_dep_qnames: list[str] = []
+        sym_group_dep_stmts: list[str] = []
+        seen_dep_stmts: set[str] = set()
         symbol_dep_syms_classes: dict[str, SymbolDepDesc] = {}
         parsed_symbols: dict[str, BackendNode] = {}
         for be_node in be_nodes:
@@ -1957,20 +1941,23 @@ class FlowParser:
                 # use ref node instead of def node
                 # code generator need to know whether this is external node
                 cached_parse_res = dataclasses.replace(cached_parse_res, node=node)
-                sym_group_dep_qnames.extend(cached_parse_res.dep_qnames_for_ext)
+                for stmt in cached_parse_res.dep_import_stmts:
+                    if stmt not in seen_dep_stmts:
+                        seen_dep_stmts.add(stmt)
+                        sym_group_dep_stmts.append(stmt)
                 symbol_dep_syms_classes.update({k.node_def.name: k for k in cached_parse_res.dep_class_sym_nodes})
                 parse_res = cached_parse_res
                 symbols.extend(parse_res.symbols)
             else:
                 assert n_def.impl is not None, f"symbol node {n_def.id} has no code."
                 parser = SymbolParser()
-                parse_res = parser.parse_symbol_node(node, n_def.impl.code, global_scope, list(global_scripts.values()), flow_node, cls_node_map, parsed_symbols)
+                parse_res = parser.parse_symbol_node(node, n_def.impl.code, name_map, gs_source, flow_node, cls_node_map, parsed_symbols)
                 parse_res = parse_res.copy(offset=cnt_base, is_sym_handle=True)
                 be_node.parse_res = parse_res
                 parsed_symbols[node.name] = be_node
-                symbols.extend(parse_res.local_symbols)
+                symbols.extend(parse_res.symbols)
             cnt_base += parse_res.num_symbols
-        return symbols, sym_group_dep_qnames, list(symbol_dep_syms_classes.values())
+        return symbols, sym_group_dep_stmts, list(symbol_dep_syms_classes.values())
 
     def _parse_inline_flow_desc_nodes(self, flow_node: ADVNodeModel | None, be_nodes: list[BackendNode]) -> dict[str, BackendNode | None]:
         res: dict[str, BackendNode | None] = {}
@@ -1986,7 +1973,7 @@ class FlowParser:
         return res
 
     def _parse_fragments_or_classes(self, be_nodes: list[BackendNode], root_symbol_scope: dict[str, BackendHandle],
-            global_scope: dict[str, Any], parent_node: ADVNodeModel | None, inline_flow_desc_map: dict[str, BackendNode | None]):
+            parent_node: ADVNodeModel | None, inline_flow_desc_map: dict[str, BackendNode | None]):
         # parse fragments, auto-generated edges will also be handled.
         inlineflow_descs: dict[str, InlineFlowDesc] = {}
         for k, v in inline_flow_desc_map.items():
@@ -2029,7 +2016,6 @@ class FlowParser:
                     parse_res = parser.parse_fragment(
                         n,
                         n_def.impl.code,
-                        global_scope,
                         root_symbol_scope,
                         parent_node,
                     )
@@ -2295,17 +2281,17 @@ class FlowParser:
         for be_node in nodes_canbe_ref:
             if be_node.is_subflow_def or be_node.is_ext_node:
                 ext_be_nodes.append(be_node)
-        # 1. parse global script nodes to build global scope
-        global_scripts, global_scope = self._parse_global_scripts(be_nodes_map[ADVNodeType.GLOBAL_SCRIPT])
+        # 1. parse global script nodes to a static name map (no exec)
+        name_map, gs_source = self._parse_global_scripts(be_nodes_map[ADVNodeType.GLOBAL_SCRIPT])
         # 2. parse symbol group to build symbol scope
-        symbols, sym_group_dep_qnames, symbol_dep_syms_classes = self._parse_symbol_groups(flow_node, 
-            be_nodes_map[ADVNodeType.SYMBOLS], global_scripts, global_scope, cls_node_map)
+        symbols, sym_group_dep_stmts, symbol_dep_syms_classes = self._parse_symbol_groups(flow_node, 
+            be_nodes_map[ADVNodeType.SYMBOLS], name_map, gs_source, cls_node_map)
         root_symbol_scope: dict[str, BackendHandle] = {s.handle.symbol_name: s for s in symbols}
         # 3. parse fragments, auto-generated edges will also be handled.
         inline_flow_desc_nodes = self._parse_inline_flow_desc_nodes(flow_node, be_nodes_map[ADVNodeType.FRAGMENT])
         inlineflow_descs, isolated_be_nodes = self._parse_fragments_or_classes(
             be_nodes_map[ADVNodeType.FRAGMENT] + be_nodes_map[ADVNodeType.CLASS],
-            root_symbol_scope, global_scope, flow_node, inline_flow_desc_nodes)
+            root_symbol_scope, flow_node, inline_flow_desc_nodes)
         # now all nodes with output handle are parsed. we can build node-handle map.
         self._parse_out_indicators(be_nodes_map[ADVNodeType.OUT_INDICATOR])
         self._parse_markdowns(be_nodes_map[ADVNodeType.MARKDOWN])
@@ -2371,7 +2357,7 @@ class FlowParser:
             out_type=out_type,
             out_type_anno=out_type_anno,
             # flow related fields
-            symbol_dep_qnames=list(set(sym_group_dep_qnames)),
+            symbol_dep_import_stmts=sym_group_dep_stmts,
             symbol_dep_syms_classes=symbol_dep_syms_classes,
             edges=valid_edges + flow_conn.auto_edges,
             misc_be_nodes=misc_nodes,
