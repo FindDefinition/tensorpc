@@ -125,7 +125,8 @@ class PFLStaticEvaluator:
                 node_allow_all_child_fail = True
             is_compiled_func: bool = False
             if isinstance(expr_node, (PFLCall)):
-                is_compiled_func = expr_node.func.st.compiled_uid is not None
+                is_compiled_func = (expr_node.func.st.compiled_uid is not None
+                                    or expr_node.st.compiled_uid is not None)
             elif isinstance(expr_node, ( PFLUnaryOp, PFLBinOp, PFLCompare, PFLSubscript)):
                 is_compiled_func = expr_node.st.compiled_uid is not None
             if all_success and not any(all_success) and not node_allow_all_child_fail and not is_compiled_func:
@@ -138,6 +139,28 @@ class PFLStaticEvaluator:
                 if isinstance(expr_node, PFLCall):
                     func_st = expr_node.func.st
                     all_compiled = self._library.all_compiled
+                    if (func_st.type == PFLExprType.DATACLASS_OBJECT
+                            and expr_node.st.compiled_uid is not None):
+                        compiled_node = all_compiled[expr_node.st.compiled_uid]
+                        assert isinstance(compiled_node, PFLFunc)
+                        finfo = compiled_node.st.get_func_info_checked()
+                        matched = expr_node._get_matched_args(
+                            finfo.get_bounded_type(func_st))
+                        assert matched.var_kwarg is None and matched.vararg is None, \
+                            "compiled pfl function don't have vaargs"
+                        func_scope = {
+                            finfo.args[0].name: expr_node.func.st.metadata
+                        }
+                        for arg_info, arg_expr in matched.args:
+                            if not is_undefined(arg_expr):
+                                func_scope[arg_info.name] = arg_expr.st.metadata
+                            else:
+                                assert not is_undefined(arg_info.default)
+                                func_scope[arg_info.name] = arg_info.default
+                        self._eval_total_tree_node(compiled_node, func_scope)
+                        if compiled_node.ret_st is not None:
+                            expr_node.st.metadata = compiled_node.ret_st.metadata
+                        return True
                     if func_st.compiled_uid is not None:
                         if func_st.type == PFLExprType.FUNCTION:
                             assert func_st.compiled_uid in all_compiled
@@ -803,7 +826,29 @@ class PFLAsyncThread:
                     res = expr.run(left)
             elif isinstance(expr, PFLCall):
                 func_st = expr.func.st
-                if func_st.compiled_uid is not None:
+                if (func_st.type == PFLExprType.DATACLASS_OBJECT
+                        and expr.st.compiled_uid is not None):
+                    custom_fn = self._library.get_compiled_func_by_uid(
+                        expr.st.compiled_uid)
+                    finfo = custom_fn.st.get_func_info_checked()
+                    matched = expr._get_matched_args(
+                        finfo.get_bounded_type(func_st))
+                    assert matched.var_kwarg is None and matched.vararg is None, \
+                        "compiled pfl function don't have vaargs"
+                    kwargs = {
+                        finfo.args[0].name:
+                        await self._run_expr(expr.func, scope)
+                    }
+                    for arg_info, arg_expr in matched.args:
+                        if not is_undefined(arg_expr):
+                            kwargs[arg_info.name] = await self._run_expr(
+                                arg_expr, scope)
+                        else:
+                            assert not is_undefined(arg_info.default)
+                            kwargs[arg_info.name] = arg_info.default
+                    res = await self._run_func(
+                        expr.st.compiled_uid, kwargs, call_node=expr)
+                elif func_st.compiled_uid is not None:
                     kwargs = {}
                     finfo = func_st.get_func_info_checked()
                     # compiled pfl function don't have vaargs

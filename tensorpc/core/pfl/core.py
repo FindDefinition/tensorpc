@@ -4,6 +4,7 @@ import contextlib
 import contextvars
 from dataclasses import is_dataclass
 import enum
+import math
 from functools import partial
 import inspect
 import sys
@@ -210,6 +211,9 @@ class PFLParseConfig:
     # if True, parser will try to remove optional from variable type based on condition
     # e.g. xxx is not None, WARNING: only support if block and simple cond for now.
     allow_remove_optional_based_on_cond: bool = False
+    # If True, dataclass defaults are validated as JS object-literal values and
+    # included in the dumped PFL type information for JS code generation.
+    enable_dataclass_default_to_js: bool = False
 
 @dataclasses.dataclass
 class StaticEvalConfig:
@@ -611,6 +615,7 @@ class PFLExprFuncArgInfo:
     type: 'PFLExprInfo'
     default: Undefined | Any = undefined
     default_type: "Undefined | PFLExprInfo" = undefined
+    serialize_default: bool = False
     flag: int = int(PFLFuncArgFlag.IS_TYPE_PARSED)
     # is_vaargs: bool = False
     # # for lazy-parsed dcls field.
@@ -679,7 +684,29 @@ class PFLExprFuncArgInfo:
         }
         if self.flag > 0:
             res["flag"] = self.flag
+        if self.serialize_default and not is_undefined(self.default):
+            res["default"] = self.default
         return res
+
+
+def _js_object_field_default(value: Any, field_name: str) -> Any:
+    """JSON-serializable dataclass field defaults for JS object literals."""
+    if value is None or isinstance(value, (bool, str)):
+        return value
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError(
+                f"dataclass field {field_name} default {value!r} is not a "
+                f"finite number")
+        return value
+    if isinstance(value, tuple):
+        return tuple(_js_object_field_default(v, field_name) for v in value)
+    raise ValueError(
+        f"dataclass field {field_name} default {value!r} is not a JS object "
+        f"literal type (None, bool, int, float, str, or a tuple of those)")
+
 
 _T = TypeVar("_T")
 
@@ -922,6 +949,11 @@ class PFLExprFuncInfo:
 
         args: list[PFLExprFuncArgInfo] = []
         # type_hints = resolve_type_hints(anno_type.origin_type)
+        parse_ctx = get_parse_context()
+        enable_default_to_js = (
+            parse_ctx is not None
+            and parse_ctx.cfg.enable_dataclass_default_to_js
+        )
 
         for f in dataclasses.fields(dcls):
             if delay_parse_field:
@@ -938,12 +970,41 @@ class PFLExprFuncInfo:
                                                 allow_union=False,
                                                 allow_type_var=False)
             arg = PFLExprFuncArgInfo(f.name, arg_type)
-            # TODO: currently we skip all default_factory.
-            if f.default is not dataclasses.MISSING:
-                # f**k pydantic
+            if enable_default_to_js:
+                if f.default_factory is not dataclasses.MISSING:
+                    raise ValueError(
+                        f"dataclass field {dcls.__name__}.{f.name} uses "
+                        f"default_factory; JS object dataclasses only support "
+                        f"constant defaults of None, bool, int, float, str, "
+                        f"or a tuple of those")
+                if f.default is not dataclasses.MISSING:
+                    default_value = f.default
+                    if isinstance(default_value, pydantic.fields.FieldInfo):
+                        finfo = default_value
+                        if finfo.default_factory is not None:
+                            raise ValueError(
+                                f"dataclass field {dcls.__name__}.{f.name} uses "
+                                f"default_factory; JS object dataclasses only support "
+                                f"constant defaults of None, bool, int, float, str, "
+                                f"or a tuple of those")
+                        if finfo.default is PydanticUndefined:
+                            raise ValueError(
+                                f"dataclass field {dcls.__name__}.{f.name} has no "
+                                f"constant default")
+                        default_value = finfo.default
+                    arg.default = _js_object_field_default(
+                        default_value, f"{dcls.__name__}.{f.name}")
+                    arg.default_type = PFLExprInfo.from_value(arg.default)
+                    arg.serialize_default = True
+            elif f.default is not dataclasses.MISSING:
+                # Preserve the backend-neutral behavior. default_factory is
+                # intentionally ignored here, as it was before JS object
+                # literal default support was added.
+                # TODO handle default_factory
                 if isinstance(f.default, pydantic.fields.FieldInfo):
                     finfo = f.default
-                    if finfo.default_factory is None and finfo.default is not PydanticUndefined:
+                    if (finfo.default_factory is None
+                            and finfo.default is not PydanticUndefined):
                         arg.default = f.default
                         arg.default_type = PFLExprInfo.from_value(f.default)
                 else:

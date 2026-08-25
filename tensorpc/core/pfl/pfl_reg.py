@@ -1,5 +1,5 @@
 from types import ModuleType
-from typing import TYPE_CHECKING, Any, Callable, ClassVar, Optional, Type, Union, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Callable, ClassVar, Optional, Type, Union, TypeVar, cast, get_origin
 
 from tensorpc.core.annolib import DataclassType
 import tensorpc.core.dataclass_dispatch as dataclasses
@@ -33,6 +33,10 @@ class StdRegistryItem:
 
 
 T = TypeVar("T")
+
+
+def _is_classvar_annotation(anno: Any) -> bool:
+    return anno is ClassVar or get_origin(anno) is ClassVar
 
 
 class StdRegistry:
@@ -94,7 +98,7 @@ class StdRegistry:
                     # iterate class vars of this dataclasses since we use it as namespace alias.
                     # the value of classvar must be registered dataclass.
                     for attr, cls in inspect.get_annotations(func).items():
-                        if cls is ClassVar:
+                        if _is_classvar_annotation(cls):
                             value = getattr(func, attr)
                             if inspect.isclass(
                                 value
@@ -104,7 +108,7 @@ class StdRegistry:
                                 ) and dataclasses.is_dataclass(
                                     value
                                 ), "classvar (used as namespace alias) must be a dataclass class"
-                                registered_item = self.get_item_by_dcls(value)
+                                registered_item = self.get_item_by_key(value)
                                 if registered_item is None:
                                     raise ValueError(
                                         f"ClassVar {attr} of {func.__name__} must be registered as a std object."
@@ -167,6 +171,16 @@ class StdRegistry:
     ) -> StdRegistryItem | None:
         return self._type_to_item.get(type_or_fn, None)
 
+    def _backend_matches(self, item_backend: str | None, backend: str) -> bool:
+        return item_backend is None or item_backend == backend
+
+    def is_registered_type(self, ty: Any, backend: str) -> bool:
+        if (ty, backend) in self._type_backend_to_item:
+            return True
+        if (ty, None) in self._type_backend_to_item:
+            return True
+        return False
+
     def get_item_by_dcls(
         self,
         dcls: Any,
@@ -174,7 +188,7 @@ class StdRegistry:
     ) -> StdRegistryItem | None:
         check_items = self.global_dict
         for _, item in check_items.items():
-            if item.backend is not None and item.backend != backend:
+            if not self._backend_matches(item.backend, backend):
                 continue
             if item.dcls is dcls:
                 return item
@@ -192,7 +206,7 @@ class StdRegistry:
         for _, item in check_items.items():
             if _builtin_only and not item.is_builtin:
                 continue
-            if item.backend is not None and item.backend != backend:
+            if not self._backend_matches(item.backend, backend):
                 continue
             if item.mapped is not None and item.mapped is mapped_type:
                 return item

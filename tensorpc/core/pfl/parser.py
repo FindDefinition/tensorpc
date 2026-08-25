@@ -13,7 +13,7 @@ from typing import Any, Callable, ForwardRef, Optional, Type, Union, cast
 import tensorpc.core.dataclass_dispatch as dataclasses
 from tensorpc.core.annolib import (AnnotatedArg, AnnotatedType, DataclassType, T_dataclass,
                                    Undefined,
-                                   child_type_generator_with_dataclass,
+                                   child_dataclass_type_generator,
                                    is_undefined, parse_annotated_function,
                                    parse_type_may_optional_undefined,
                                    undefined)
@@ -576,17 +576,16 @@ class MapAstNodeToConstant(ast.NodeVisitor):
                     return self.generic_visit(node)
             else:
                 cur_obj_is_cls_or_fn = inspect.isclass(cur_obj) or inspect.isfunction(cur_obj) or inspect.ismodule(cur_obj)
-                if not has_std_parent and cur_obj_is_cls_or_fn and (
-                        cur_obj,
-                        self.backend) in STD_REGISTRY._type_backend_to_item:
+                if not has_std_parent and cur_obj_is_cls_or_fn and STD_REGISTRY.is_registered_type(
+                        cur_obj, self.backend):
                     has_std_parent = True
                 if hasattr(cur_obj, part):
                     cur_obj = getattr(cur_obj, part)
                 else:
                     return self.generic_visit(node)
         cur_obj_is_cls_or_fn = inspect.isclass(cur_obj) or inspect.isfunction(cur_obj) or inspect.ismodule(cur_obj)
-        cur_is_std = cur_obj_is_cls_or_fn and (cur_obj,
-                      self.backend) in STD_REGISTRY._type_backend_to_item
+        cur_is_std = cur_obj_is_cls_or_fn and STD_REGISTRY.is_registered_type(
+            cur_obj, self.backend)
         if has_std_parent and not cur_is_std:
             return self.generic_visit(node)
         res_constant = self.preproc_var_to_constant(cur_obj)
@@ -2397,6 +2396,30 @@ def parse_expr_string_to_pfl_ast(
     return parser.parse_expr_string_to_pfl_ast(
         expr_str, constants, init_scope_types, partial_type_infer
     )
+
+def compile_dataclass_to_pfllibrary(model_type: type[DataclassType]) -> PFLLibrary | None:
+    all_func_need_compile = []
+    for dcls in child_dataclass_type_generator(model_type):
+        dcls_fields = {f.name: f for f in dataclasses.fields(dcls)}
+        for key in dir(dcls):
+            if key in dcls_fields:
+                continue
+            may_be_method = getattr(dcls, key, None)
+            if may_be_method is None:
+                continue
+            if isinstance(may_be_method, (classmethod, property)):
+                continue
+
+            if isinstance(may_be_method, staticmethod):
+                may_be_method = may_be_method.__func__
+            meta = get_compilable_meta(may_be_method)
+            if meta is not None:
+                all_func_need_compile.append(may_be_method)
+    if not all_func_need_compile:
+        return
+    parser = PFLParser()
+    lib = parser.parse_funcs_to_pfl_ast(all_func_need_compile)
+    return lib
 
 class _AstAsDict:
     def __init__(self, exclude_fields: set[str] | None = None, ignore_dcls_info: bool = False, ignore_func_info: bool = False):

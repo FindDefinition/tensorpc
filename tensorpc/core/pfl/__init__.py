@@ -24,6 +24,7 @@ from .parser import (ast_dump, format_pfl_ast_parse_error, iter_child_nodes,
                      parse_expr_string_to_pfl_ast,
                      parse_func_to_pfl_ast, parse_func_to_pfl_library,
                      pfl_ast_to_dict, default_pfl_var_proc, 
+                     compile_dataclass_to_pfllibrary,
                      PFLParser, PFLLibrary)
 from .pfl_ast import (BinOpType, BoolOpType, CompareType, NodeTransformer,
                       NodeVisitor, PFLAnnAssign, PFLArg, PFLArray, PFLAssign,

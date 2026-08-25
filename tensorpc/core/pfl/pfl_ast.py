@@ -1143,13 +1143,38 @@ class PFLCall(PFLExpr):
     def check_and_infer_type_with_overload(self) -> tuple[FuncMatchResult[PFLExpr], PFLExprFuncInfo]:
         # validate args
         allow_partial = get_parse_context_checked().cfg.allow_partial_type_infer
-        assert self.func.st.type == PFLExprType.FUNCTION or self.func.st.type == PFLExprType.DATACLASS_TYPE, f"func must be function/dcls, but got {self.func.st.type}"
+        assert self.func.st.type in (
+            PFLExprType.FUNCTION, PFLExprType.DATACLASS_TYPE,
+            PFLExprType.DATACLASS_OBJECT
+        ), f"func must be function/dcls/callable dcls object, but got {self.func.st.type}"
         overloads: list[tuple[FuncMatchResult[PFLExpr], PFLExprFuncInfo]] = []
         is_const = False
         constexpr_infer: Callable[..., Any] | None = None
         constexpr_first_arg: Callable | None = None
-        if self.func.st.type == PFLExprType.FUNCTION:
-            finfo = self.func.st.get_func_info_checked()
+        callable_compiled_uid: str | None = None
+        if self.func.st.type in (PFLExprType.FUNCTION,
+                                 PFLExprType.DATACLASS_OBJECT):
+            if self.func.st.type == PFLExprType.FUNCTION:
+                finfo = self.func.st.get_func_info_checked()
+            else:
+                dcls_type = self.func.st.get_origin_type_checked()
+                call_func = inspect.getattr_static(dcls_type, "__call__", None)
+                assert call_func is not None, \
+                    f"can't find __call__ in custom type {get_qualname_of_type(dcls_type)}"
+                call_func_st = get_parse_cache_checked().cached_parse_func(
+                    call_func, self_type=self.func.st.annotype)
+                unbound_finfo = call_func_st.get_func_info_checked()
+                if not self.func.st.is_stdlib:
+                    assert unbound_finfo.overloads is None, \
+                        "custom __call__ don't support overloads."
+                    assert not unbound_finfo.is_template() and not unbound_finfo.is_always_inline(), \
+                        "custom __call__ don't support template or inline."
+                    ctx = get_parse_context_checked()
+                    creq = ctx.enqueue_func_compile(
+                        call_func, unbound_finfo, is_method_def=True,
+                        self_type=self.func.st)
+                    callable_compiled_uid = creq.get_func_compile_uid()
+                finfo = unbound_finfo.get_bounded_type(self.func.st)
             raw_fn = finfo.raw_func
             if raw_fn is not None:
                 std_item = STD_REGISTRY.get_item_by_key(raw_fn)
@@ -1160,7 +1185,7 @@ class PFLCall(PFLExpr):
                     std_meta: PFLStdlibFuncMeta | None = getattr(raw_fn, PFL_STDLIB_FUNC_META_ATTR, None)
                     if std_meta is not None:
                         constexpr_infer = std_meta.constexpr_infer
-            overload_infos = [self.func.st.get_func_info_checked()]
+            overload_infos = [finfo]
             if finfo.overloads is not None:
                 overload_infos.extend(finfo.overloads)
             # overload match may fail.
@@ -1288,7 +1313,9 @@ class PFLCall(PFLExpr):
                     self.st = ret_type_st
             else:
                 self.st = dataclasses.replace(best_return_type)
-            if self.func.st.type != PFLExprType.FUNCTION:
+            if callable_compiled_uid is not None:
+                self.st.compiled_uid = callable_compiled_uid
+            if self.func.st.type == PFLExprType.DATACLASS_TYPE:
                 # TODO better constexpr infer
                 args = []
                 kwargs = {}
