@@ -1,0 +1,4 @@
+interface:
+  display_name: "TensorPC Core Servers"
+  short_description: "Develop and evolve tensorpc.core services and servers"
+  default_prompt: "Use the tensorpc.core server architecture and usage references to implement or improve a TensorPC service safely."
