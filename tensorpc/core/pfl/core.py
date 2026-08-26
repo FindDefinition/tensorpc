@@ -211,8 +211,9 @@ class PFLParseConfig:
     # if True, parser will try to remove optional from variable type based on condition
     # e.g. xxx is not None, WARNING: only support if block and simple cond for now.
     allow_remove_optional_based_on_cond: bool = False
-    # If True, dataclass defaults are validated as JS object-literal values and
-    # included in the dumped PFL type information for JS code generation.
+    # If True, supported dataclass defaults are included in dumped PFL type
+    # information for JS object-literal code generation. Fields with a
+    # default_factory or an unsupported default remain required in PFL.
     enable_dataclass_default_to_js: bool = False
 
 @dataclasses.dataclass
@@ -971,31 +972,30 @@ class PFLExprFuncInfo:
                                                 allow_type_var=False)
             arg = PFLExprFuncArgInfo(f.name, arg_type)
             if enable_default_to_js:
-                if f.default_factory is not dataclasses.MISSING:
-                    raise ValueError(
-                        f"dataclass field {dcls.__name__}.{f.name} uses "
-                        f"default_factory; JS object dataclasses only support "
-                        f"constant defaults of None, bool, int, float, str, "
-                        f"or a tuple of those")
                 if f.default is not dataclasses.MISSING:
                     default_value = f.default
                     if isinstance(default_value, pydantic.fields.FieldInfo):
                         finfo = default_value
-                        if finfo.default_factory is not None:
-                            raise ValueError(
-                                f"dataclass field {dcls.__name__}.{f.name} uses "
-                                f"default_factory; JS object dataclasses only support "
-                                f"constant defaults of None, bool, int, float, str, "
-                                f"or a tuple of those")
-                        if finfo.default is PydanticUndefined:
-                            raise ValueError(
-                                f"dataclass field {dcls.__name__}.{f.name} has no "
-                                f"constant default")
-                        default_value = finfo.default
-                    arg.default = _js_object_field_default(
-                        default_value, f"{dcls.__name__}.{f.name}")
-                    arg.default_type = PFLExprInfo.from_value(arg.default)
-                    arg.serialize_default = True
+                        if (finfo.default_factory is not None
+                                or finfo.default is PydanticUndefined):
+                            default_value = undefined
+                        else:
+                            default_value = finfo.default
+                    if not is_undefined(default_value):
+                        try:
+                            serialized_default = _js_object_field_default(
+                                default_value,
+                                f"{dcls.__name__}.{f.name}")
+                        except ValueError:
+                            # Keep Python-only defaults on the dataclass, but
+                            # require an explicit value when constructing the
+                            # object in the JS backend.
+                            pass
+                        else:
+                            arg.default = serialized_default
+                            arg.default_type = PFLExprInfo.from_value(
+                                serialized_default)
+                            arg.serialize_default = True
             elif f.default is not dataclasses.MISSING:
                 # Preserve the backend-neutral behavior. default_factory is
                 # intentionally ignored here, as it was before JS object
@@ -1483,6 +1483,7 @@ class PFLExprInfo:
             else:
                 res.mapped = item.mapped_name
                 res.is_stdlib = True
+                res.disable_dcls_ctor = item.disable_dcls_ctor
             if proxy_dcls is None:
                 # we dont care fields of proxy dcls.
                 res.dcls_info = PFLExprFuncInfo.from_dcls_type(
@@ -1520,6 +1521,7 @@ class PFLExprInfo:
             res = cls(PFLExprType.DATACLASS_TYPE if is_type else PFLExprType.
                       DATACLASS_OBJECT)
             res.mapped = mapped_item.mapped_name
+            res.disable_dcls_ctor = mapped_item.disable_dcls_ctor
             annotype = parse_type_may_optional_undefined(mapped_item.dcls)
             res.dcls_info = PFLExprFuncInfo.from_dcls_type(
                 annotype.origin_type, delay_parse_field=True,

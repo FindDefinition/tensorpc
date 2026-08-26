@@ -12,6 +12,7 @@ import numpy as np
 # implement all math func in javascript Math
 from typing_extensions import Self
 from tensorpc.utils import perfetto_colors
+from . import MotionCanvas as _MotionCanvas
 
 register_backend("js", PFLParseConfig(
     allow_var_union=False,
@@ -24,6 +25,7 @@ register_backend("js", PFLParseConfig(
     allow_dynamic_container_literal=True,
     allow_partial_in_slice=True,
     allow_remove_optional_based_on_cond=True,
+    enable_dataclass_default_to_js=True,
 ))
 
 @register_pfl_std(mapped_name="len", backend="js", mapped=len)
@@ -74,7 +76,7 @@ def next_func(value: Any) -> Any:
 
 _T_math = TypeVar("_T_math", int, float)
 
-@register_pfl_std(mapped_name="Math", backend="js")
+@register_pfl_std(mapped_name="Math", backend="js", disable_dcls_ctor=True)
 @dataclasses.dataclass
 class Math:
     @staticmethod
@@ -241,7 +243,7 @@ class Math:
     SQRT2: float = math.sqrt(2)
 
 
-@register_pfl_std(mapped_name="TypedArray", backend="js")
+@register_pfl_std(mapped_name="TypedArray", backend="js", disable_dcls_ctor=True)
 @dataclasses.dataclass
 class TypedArray:
     def __getitem__(self, key: int) -> float: ...
@@ -250,7 +252,7 @@ class TypedArray:
     @property
     def length(self) -> int: ...
 
-@register_pfl_std(mapped_name="BinpackResult", backend="js")
+@register_pfl_std(mapped_name="BinpackResult", backend="js", disable_dcls_ctor=True)
 @dataclasses.dataclass
 class BinpackResult:
     result: list[tuple[float, float]]
@@ -258,13 +260,13 @@ class BinpackResult:
     height: float
     fill: float
 
-@register_pfl_std(mapped_name="PerfUtil", backend="js", mapped=time)
+@register_pfl_std(mapped_name="PerfUtil", backend="js", mapped=time, disable_dcls_ctor=True)
 @dataclasses.dataclass
 class PerfUtil:
     @staticmethod
     def time() -> float: ...
 
-@register_pfl_std(mapped_name="MathUtil", backend="js")
+@register_pfl_std(mapped_name="MathUtil", backend="js", disable_dcls_ctor=True)
 @dataclasses.dataclass
 class MathUtil:
     @staticmethod
@@ -286,7 +288,7 @@ class MathUtil:
     def binpack(boxes: list[tuple[float, float]], containerWidth: float | None = None) -> BinpackResult:
         raise NotImplementedError
 
-@register_pfl_std(mapped_name="PerfettoColor", backend="js")
+@register_pfl_std(mapped_name="PerfettoColor", backend="js", disable_dcls_ctor=True)
 @dataclasses.dataclass
 class PerfettoColor:
     rgb: tuple[float, float, float]
@@ -294,7 +296,7 @@ class PerfettoColor:
 
 
 
-@register_pfl_std(mapped_name="PerfettoColorScheme", backend="js")
+@register_pfl_std(mapped_name="PerfettoColorScheme", backend="js", disable_dcls_ctor=True)
 @dataclasses.dataclass
 class PerfettoColorScheme:
     base: PerfettoColor
@@ -305,7 +307,7 @@ class PerfettoColorScheme:
     textDisabled: PerfettoColor
 
 
-@register_pfl_std(mapped_name="ColorUtil", backend="js")
+@register_pfl_std(mapped_name="ColorUtil", backend="js", disable_dcls_ctor=True)
 @dataclasses.dataclass
 class ColorUtil:
     @staticmethod
@@ -353,7 +355,7 @@ class ColorUtil:
         )
 
 
-@register_pfl_std(mapped_name="Common", backend="js")
+@register_pfl_std(mapped_name="Common", backend="js", disable_dcls_ctor=True)
 @dataclasses.dataclass
 class Common:
     @staticmethod
@@ -364,7 +366,7 @@ class Common:
             obj = obj[attr]
         return obj
 
-@register_pfl_std(mapped_name="NdArray", mapped=np.ndarray, backend="js")
+@register_pfl_std(mapped_name="NdArray", mapped=np.ndarray, backend="js", disable_dcls_ctor=True)
 @dataclasses.dataclass
 class NdArray:
     shape: list[int]
@@ -375,7 +377,7 @@ class NdArray:
     def size(self) -> int: ...
     def reshape(self, new_shape: list[int]) -> Self: ...
 
-@register_pfl_std(mapped_name="Numpy", mapped=np, backend="js")
+@register_pfl_std(mapped_name="Numpy", mapped=np, backend="js", disable_dcls_ctor=True)
 @dataclasses.dataclass
 class Numpy:
     float32: int = 0

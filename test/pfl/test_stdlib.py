@@ -1,9 +1,13 @@
 import dataclasses
 from typing import Any
 
+import pytest
+
 from tensorpc.core import pfl
+from tensorpc.core.pfl.backends import MotionCanvas as mc
 from tensorpc.core.pfl.core import PFLExprType
-from tensorpc.core.pfl.pfl_ast import PFLCall, PFLFor
+from tensorpc.core.pfl.pfl_ast import PFLAstParseError, PFLCall, PFLFor
+from tensorpc.core.pfl.pfl_reg import STD_REGISTRY
 
 
 def _parse(fn, **kwargs):
@@ -47,6 +51,35 @@ def _getitempath(tree: Tree, path: list[Any]) -> int:
     return 0
 
 
+def _math_ctor() -> Any:
+    return pfl.js.Math()
+
+
+def _numpy_ctor() -> int:
+    return pfl.js.Numpy().float32
+
+
+def _perfetto_ctor() -> str:
+    c = pfl.js.PerfettoColor((1.0, 2.0, 3.0), "rgb(1, 2, 3)")
+    return c.cssString
+
+
+def _signal_ctor() -> mc.Signal:
+    return mc.Signal()
+
+
+def _node_ctor() -> mc.Node:
+    return mc.Node()
+
+
+def _view2d_ctor() -> mc.View2D:
+    return mc.View2D()
+
+
+def _rect_ctor() -> mc.Rect:
+    return mc.Rect({"width": 1.0})
+
+
 def test_math_stdlib_calls():
     fn, _ = _parse(_math)
     calls = [n for n in pfl.walk(fn) if isinstance(n, PFLCall)]
@@ -80,3 +113,34 @@ def test_common_getitempath():
         pfl.unparse_pfl_expr(n) for n in pfl.walk(fn)
         if isinstance(n, PFLCall))
     assert "getItemPath" in src
+
+
+def test_js_stdlib_dataclasses_disable_ctor():
+    js_dcls = [
+        item for (name, backend), item in STD_REGISTRY.global_dict.items()
+        if backend == "js" and not item.is_func
+        and item.mapped_name.split(".", 1)[0] != "MotionCanvas"
+    ]
+    assert js_dcls
+    assert all(item.disable_dcls_ctor for item in js_dcls)
+
+
+@pytest.mark.parametrize("fn,mapped", [
+    (_math_ctor, "Math"),
+    (_numpy_ctor, "Numpy"),
+    (_perfetto_ctor, "PerfettoColor"),
+    (_signal_ctor, "MotionCanvas.Signal"),
+    (_node_ctor, "MotionCanvas.Node"),
+    (_view2d_ctor, "MotionCanvas.View2D"),
+])
+def test_disabled_stdlib_dataclass_ctor_is_rejected(fn, mapped: str):
+    with pytest.raises(PFLAstParseError, match="constructor of stdlib dataclass"):
+        _parse(fn)
+    with pytest.raises(PFLAstParseError, match=mapped):
+        _parse(fn)
+
+
+def test_motioncanvas_shape_ctor_still_allowed():
+    fn, _ = _parse(_rect_ctor)
+    calls = [n for n in pfl.walk(fn) if isinstance(n, PFLCall)]
+    assert any(n.func.st.mapped == "MotionCanvas.Rect" for n in calls)

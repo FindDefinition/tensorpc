@@ -19,6 +19,7 @@ class StdRegistryItem:
     is_func: bool = False
     is_builtin: bool = False
     # if a dataclass can't be created from auto-generated dataclass __init__ in pfl, we must set this.
+    # PFLCall then rejects Type(...) for that stdlib dataclass.
     disable_dcls_ctor: bool = False
     namespace_aliases: dict[str, type[DataclassType]] = dataclasses.field(
         default_factory=dict)

@@ -1214,6 +1214,12 @@ class PFLCall(PFLExpr):
                 raise ValueError(error_msg)
 
         elif self.func.st.type == PFLExprType.DATACLASS_TYPE:
+            if self.func.st.disable_dcls_ctor:
+                func_name = unparse_pfl_expr(self.func)
+                mapped = self.func.st.mapped
+                target = f"{func_name} ({mapped})" if mapped else func_name
+                raise ValueError(
+                    f"constructor of stdlib dataclass {target} is disabled")
             is_const = PFLExpr.all_constexpr(*self.args)
             if not is_undefined(self.vals):
                 is_const &= PFLExpr.all_constexpr(*self.vals)
