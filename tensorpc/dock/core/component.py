@@ -192,6 +192,7 @@ class UIType(enum.IntEnum):
     JsonEditor = 0x44
     JsonFastViewer = 0x45
     NumberField = 0x46
+    MotionCanvasPlayer = 0x47
     RANGE_CHART_START = 0x50
     Plotly = 0x51
 

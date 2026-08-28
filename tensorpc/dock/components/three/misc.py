@@ -37,7 +37,7 @@ class ColorMap:
     max: NumberType | Undefined = undefined
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class PointProps(Object3dBaseProps):
     limit: int = 0
     points: np.ndarray | Undefined = undefined
@@ -238,7 +238,7 @@ class Points(Object3dWithEventBase[PointProps]):
         return self._update_props_base(propcls)
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class SegmentsProps(ThreeBasicProps):
     limit: int = 0
     lines: np.ndarray | Undefined = undefined
@@ -344,7 +344,7 @@ class Segments(ThreeComponentBase[SegmentsProps]):
         return self._update_props_base(propcls)
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class Boxes2DProps(Object3dBaseProps):
     centers: np.ndarray | Undefined = undefined
     dimensions: np.ndarray | Undefined = undefined
@@ -643,7 +643,7 @@ class InfiniteGridHelper(ThreeComponentBase[InfiniteGridHelperProps]):
         return self._update_props_base(propcls)
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class ImageProps(Object3dBaseProps, InteractableProps):
     image: np.ndarray | str | bytes = dataclasses.field(default_factory=str)
     segments: NumberType | Undefined = undefined

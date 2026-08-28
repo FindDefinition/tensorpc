@@ -159,7 +159,7 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
                     await self._flow_comp.set_edges(ui_new_edges)
             except:
                 # rich.print(as_dict_no_undefined(cur_model))
-                CFLOW_LOGGER.error("Flow %s set failed.", self._debug_id)
+                APP_LOGGER.error("Flow %s set failed.", self._debug_id)
                 raise
 
 
@@ -260,7 +260,6 @@ class BaseFlowModelBinder(Generic[T_flow_model, T_node_model, T_edge_model]):
             return
         # assume this handler is called after default handler
         dm = DataModel.get_datamodel_from_draft(self._draft)
-
         async with self.acquire_lock():
             cur_model = self._get_cur_model_may_nested()
             if cur_model is not None:

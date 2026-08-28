@@ -139,6 +139,12 @@ class _ServiceNames:
         return get_service_key_by_type(FlowApp, FlowApp.get_layout.__name__)
 
     @property
+    def APP_QUEUE_APP_STATE_UPDATE(self):
+        from tensorpc.dock.serv.flowapp import FlowApp
+        return get_service_key_by_type(FlowApp,
+                                       FlowApp.queue_app_state_update.__name__)
+
+    @property
     def APP_GET_FILE(self):
         from tensorpc.dock.serv.flowapp import FlowApp
         return get_service_key_by_type(FlowApp, FlowApp.get_file.__name__)
@@ -277,6 +283,40 @@ class _ServiceNames:
     def REMOTE_COMP_MOUNT_APP_GENERATOR(self):
         from tensorpc.dock.serv.remote_comp import RemoteComponentService
         return get_service_key_by_type(RemoteComponentService, RemoteComponentService.mount_app_generator.__name__)
+
+    @property
+    def SINGLE_APP_QUERY_STATE(self):
+        from tensorpc.dock.serv.singleapp import SingleApp
+        return get_service_key_by_type(SingleApp,
+                                       SingleApp.query_app_state.__name__)
+
+    @property
+    def SINGLE_APP_QUEUE_APP_STATE_UPDATE(self):
+        from tensorpc.dock.serv.singleapp import SingleApp
+        return get_service_key_by_type(SingleApp,
+                                       SingleApp.queue_app_state_update.__name__)
+
+    @property
+    def SINGLE_APP_RUN_UI_EVENT(self):
+        from tensorpc.dock.serv.singleapp import SingleApp
+        return get_service_key_by_type(SingleApp,
+                                       SingleApp.run_ui_event.__name__)
+
+    @property
+    def SINGLE_APP_EVENT(self):
+        from tensorpc.dock.serv.singleapp import SingleApp
+        return get_service_key_by_type(SingleApp, SingleApp.app_event.__name__)
+
+    @property
+    def SINGLE_APP_GET_FILE(self):
+        from tensorpc.dock.serv.singleapp import SingleApp
+        return get_service_key_by_type(SingleApp, SingleApp.app_get_file.__name__)
+
+    @property
+    def SINGLE_APP_GET_FILE_METADATA(self):
+        from tensorpc.dock.serv.singleapp import SingleApp
+        return get_service_key_by_type(SingleApp,
+                                       SingleApp.app_get_file_metadata.__name__)
 
 
 serv_names = _ServiceNames()

@@ -29,7 +29,7 @@ from tensorpc.core.datamodel.events import (DraftChangeEvent,
                                             DraftEventType,
                                             update_model_with_change_event)
 from tensorpc.core.pfl import pflpath
-from tensorpc.core.pfl.parser import PFLLibrary
+from tensorpc.core.pfl.parser import PFLLibrary, compile_dataclass_to_pfllibrary
 from tensorpc.dock import appctx
 from tensorpc.dock.core.component import (AppEvent, Component, ContainerBase,
                                           ContainerBaseProps, DraftOpUserData,
@@ -84,30 +84,6 @@ def _dict_facto_with_exclude(x: list[tuple[str, Any, Any]], exclude_field_ids: s
         if not isinstance(v, (Undefined, BackendOnlyProp)):
             res[k] = v
     return res
-
-def _compile_pfllibrary(model_type: type[DataclassType]) -> PFLLibrary | None:
-    all_func_need_compile = []
-    for dcls in child_dataclass_type_generator(model_type):
-        dcls_fields = {f.name: f for f in dataclasses.fields(dcls)}
-        for key in dir(dcls):
-            if key in dcls_fields:
-                continue
-            may_be_method = getattr(dcls, key, None)
-            if may_be_method is None:
-                continue
-            if isinstance(may_be_method, (classmethod, property)):
-                continue
-
-            if isinstance(may_be_method, staticmethod):
-                may_be_method = may_be_method.__func__
-            meta = pfl.get_compilable_meta(may_be_method)
-            if meta is not None:
-                all_func_need_compile.append(may_be_method)
-    if not all_func_need_compile:
-        return
-    parser = pfl.PFLParser()
-    lib = parser.parse_funcs_to_pfl_ast(all_func_need_compile)
-    return lib
 
 class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
     """DataModel is the model part of classic MVC pattern, child components can use `bind_fields` to query data from
@@ -165,7 +141,7 @@ class DataModel(ContainerBase[DataModelProps, Component], Generic[_T]):
         model_type_real = type(model)
         self._pfl_library: PFLLibrary | None = None
         if dataclasses.is_dataclass(model_type_real):
-            self._pfl_library = _compile_pfllibrary(model_type_real)
+            self._pfl_library = compile_dataclass_to_pfllibrary(model_type_real)
             if self._pfl_library is not None:
                 lib_binary = json.dumps(self._pfl_library.dump_to_json_dict()).encode("utf-8")
                 self._flow_pfl_library = lib_binary

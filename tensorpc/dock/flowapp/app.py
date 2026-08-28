@@ -313,6 +313,7 @@ class App:
         self.__previous_error_persist_state = {}
         self._enable_value_cache = enable_value_cache
         self._flow_app_is_headless = False
+        self._flow_app_is_single = False
 
         self.__flowapp_master_meta = MasterMeta()
         # self.__flowapp_storage_cache: Dict[str, StorageDataItem] = {}
@@ -363,7 +364,8 @@ class App:
         in app init. layout reload won't change this setting
         """
         self._flowapp_enable_lsp = enable
-        if enable:
+        if enable and not self._flow_app_is_single:
+            # single mode app don't need to prefix lsp.
             prim.get_server_exposed_props().lsp_handler.set_prefix(MasterMeta()._get_lsp_prefix())
         else:
             prim.get_server_exposed_props().lsp_handler.set_prefix(None)
@@ -1270,7 +1272,6 @@ class EditableApp(App):
         path = ""
         if not self._disable_auto_reload:
             dcls = self._get_app_dynamic_cls()
-            print("dcls.is_dynamic_code", dcls.is_dynamic_code)
             if not dcls.is_dynamic_code:
                 path = dcls.file_path
                 self._flowapp_change_observers[path] = obentry

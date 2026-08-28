@@ -16,7 +16,7 @@ from tensorpc.core.server import serve_service_core
 import threading
 import atexit
 from tensorpc.core import BUILTIN_SERVICES, BuiltinServiceProcType
-from tensorpc.core.server_core import ProtobufServiceCore, ServerMeta, ServiceCore
+from tensorpc.core.server_core import ProtobufServiceCore, ServerMeta, ServiceCore, ServeOptions
 from tensorpc.compat import InMacOS, InLinux
 from tensorpc.utils.proctitle import TensorpcServerProcessMeta, set_tensorpc_server_process_title
 from tensorpc.utils.rich_logging import get_logger
@@ -124,12 +124,13 @@ class BackgroundServer:
                         {"q": port_res_queue}))
             url = '[::]:{}'.format(port)
             smeta = ServerMeta(port=port, http_port=-1)
-            service_core = ProtobufServiceCore(url, service_def, False, smeta)
+            service_core = ProtobufServiceCore(
+                url, service_def, False, smeta,
+                serve_options=ServeOptions(port=port, create_loop=True))
             ev = threading.Event()
             thread = threading.Thread(target=serve_service_core_async,
                                             kwargs={
                                                 "service_core": service_core,
-                                                "create_loop": True,
                                                 "start_thread_ev": ev
                                             })
             thread.daemon = True

@@ -1925,8 +1925,7 @@ class TritonSim:
         await self._triton_viewer.set_triton_compile_info(func_id, info)
 
 def _main():
-    from tensorpc.dock.core.datamodel import _compile_pfllibrary
-    _compile_pfllibrary(TritonSimModel)
+    pfl.compile_dataclass_to_pfllibrary(TritonSimModel)
 
 
 if __name__ == "__main__":

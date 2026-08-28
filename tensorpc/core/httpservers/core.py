@@ -610,7 +610,7 @@ class WebsocketHandler:
                     client_may_main._large_data_ws = None
             else:
                 self.client_id_to_client.pop(client_id)
-        LOGGER.warning(f"ws {client_id} (is_backup={is_backup}) disconnected.")
+        LOGGER.info(f"ws {client_id} (is_backup={is_backup}) disconnected.")
 
     async def rpc_awaiter(self, rpc_queue: "asyncio.Queue[asyncio.Task]",
                           shutdown_ev: asyncio.Event):

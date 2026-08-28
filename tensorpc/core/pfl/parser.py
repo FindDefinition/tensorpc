@@ -2401,15 +2401,13 @@ def compile_dataclass_to_pfllibrary(model_type: type[DataclassType]) -> PFLLibra
     all_func_need_compile = []
     for dcls in child_dataclass_type_generator(model_type):
         dcls_fields = {f.name: f for f in dataclasses.fields(dcls)}
-        for key in dir(dcls):
+        for key, may_be_method in inspect.getmembers(dcls):
             if key in dcls_fields:
                 continue
-            may_be_method = getattr(dcls, key, None)
             if may_be_method is None:
                 continue
             if isinstance(may_be_method, (classmethod, property)):
                 continue
-
             if isinstance(may_be_method, staticmethod):
                 may_be_method = may_be_method.__func__
             meta = get_compilable_meta(may_be_method)

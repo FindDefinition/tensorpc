@@ -157,6 +157,13 @@ return c + a
         position=flowui.XYPosition(0, 200), 
         name="sym_lib",
         flow=ADVFlowModel(nodes={
+            # "g1": ADVNodeModel(
+            #     id="g1", 
+            #     nType=ADVNodeType.GLOBAL_SCRIPT,
+            #     position=flowui.XYPosition(0, 200), 
+            #     name="GlobalScript0",
+            #     impl=InlineCode(global_script_0),
+            # ),
             "sym_def": ADVNodeModel(
                 id="sym_def", 
                 nType=ADVNodeType.SYMBOLS,
@@ -356,21 +363,48 @@ return c + a
             # ),
 
         }, edges={
-            # "e0": ADVEdgeModel(
-            #     id="e0", 
-            #     source="f1",
-            #     sourceHandle=f"{ADVHandlePrefix.Output}-d",
-            #     target="oic0",
-            #     targetHandle=f"{ADVHandlePrefix.OutIndicator}-outputs",
-            #     isAutoEdge=False,
-            # )
+            "xy-edge__n1out-a-addinp-a": ADVEdgeModel(
+                id="xy-edge__n1out-a-addinp-a", 
+                source="n1",
+                sourceHandle=f"{ADVHandlePrefix.Output}-a",
+                target="add",
+                targetHandle=f"{ADVHandlePrefix.Input}-a",
+            ),
+            "xy-edge__n1out-b-addinp-b": ADVEdgeModel(
+                id="xy-edge__n1out-b-addinp-b", 
+                source="n1",
+                sourceHandle=f"{ADVHandlePrefix.Output}-b",
+                target="add",
+                targetHandle=f"{ADVHandlePrefix.Input}-b",
+            ),
+            "xy-edge__n1out-a-add_func2inp-a": ADVEdgeModel(
+                id="xy-edge__n1out-a-add_func2inp-a", 
+                source="n1",
+                sourceHandle=f"{ADVHandlePrefix.Output}-a",
+                target="add_func2",
+                targetHandle=f"{ADVHandlePrefix.Input}-a",
+            ),
+            "xy-edge__n1out-c-add_func2inp-c": ADVEdgeModel(
+                id="xy-edge__n1out-c-add_func2inp-c", 
+                source="n1",
+                sourceHandle=f"{ADVHandlePrefix.Output}-c",
+                target="add_func2",
+                targetHandle=f"{ADVHandlePrefix.Input}-c",
+            ),
+            "xy-edge__add_func2out-d-oic0oic-outputs": ADVEdgeModel(
+                id="xy-edge__add_func2out-d-oic0oic-outputs", 
+                source="add_func2",
+                sourceHandle=f"{ADVHandlePrefix.Output}-d",
+                target="oic0",
+                targetHandle=f"{ADVHandlePrefix.OutIndicator}-outputs",
+            ),
+
             "e-add-ref-a": ADVEdgeModel(
                 id="e-add-ref-a", 
                 source="n1",
                 sourceHandle=f"{ADVHandlePrefix.Output}-a",
                 target="add-ref",
                 targetHandle=f"{ADVHandlePrefix.Input}-a",
-                isAutoEdge=False,
             )
 
         }),

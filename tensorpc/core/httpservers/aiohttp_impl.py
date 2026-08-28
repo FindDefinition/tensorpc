@@ -3,6 +3,7 @@ import asyncio
 import contextlib
 import io
 import json
+import os
 import threading
 import traceback
 from typing import Any, AsyncGenerator, Awaitable, Callable, Dict, List, Optional, Set, Tuple, Type, Union
@@ -14,7 +15,10 @@ from aiohttp import web
 from tensorpc.core import core_io, defs
 import ssl
 from tensorpc.core.asynctools import cancel_task
-from tensorpc.core.constants import TENSORPC_API_FILE_DOWNLOAD, TENSORPC_API_FILE_UPLOAD, TENSORPC_FETCH_STATUS
+from tensorpc.core.constants import (
+    TENSORPC_API_FILE_DOWNLOAD, TENSORPC_API_FILE_UPLOAD, TENSORPC_FETCH_STATUS,
+    TENSORPC_HTTP_FILE_GET_DEFAULT,
+    TENSORPC_HTTP_FILE_GET_METADATA_DEFAULT)
 from tensorpc.core.httpservers.langservers.core import LanguageServerHandler
 from tensorpc.core.server_core import ProtobufServiceCore, ServiceCore, ServerMeta
 from pathlib import Path
@@ -30,17 +34,29 @@ from tensorpc.utils.rich_logging import get_logger
 
 LOGGER = get_logger("tensorpc.http", log_time_format="[%x %X]")
 
+
+def resolve_http_file_service_keys(sc: ServiceCore) -> tuple[str, str]:
+    """RPC keys for /api/rpc_file_download.
+
+    Set on ``ServeOptions`` at serve time. ``None`` uses Flow master defaults.
+    """
+    opts = sc.serve_options
+    return (opts.http_file_get_key or TENSORPC_HTTP_FILE_GET_DEFAULT,
+            opts.http_file_metadata_key or TENSORPC_HTTP_FILE_GET_METADATA_DEFAULT)
+
+
 class GrpcFileProxy(FileProxy):
-    def __init__(self, sc: ServiceCore,node_uid: str, resource_key: str, comp_id: str | None,  metadata: defs.FileResource) -> None:
+    def __init__(self, sc: ServiceCore,node_uid: str, resource_key: str, comp_id: str | None,  metadata: defs.FileResource, file_get_key: str | None = None) -> None:
         self._sc = sc
         self._metadata = metadata
         self._node_uid = node_uid
         self._resource_key = resource_key
         self._comp_id = comp_id
+        self._file_get_key = file_get_key or TENSORPC_HTTP_FILE_GET_DEFAULT
 
     async def get_file(self, offset: int, count: int) -> AsyncGenerator[tuple[bytes | str, bool], None]:
         async for x, is_exc in  self._sc.execute_async_generator_service(
-            "tensorpc.dock.serv.core::Flow.app_get_file",
+            self._file_get_key,
             [self._node_uid, self._resource_key, offset, count, self._comp_id], {},
             json_call=False):
             yield x, is_exc
@@ -116,7 +132,7 @@ class AiohttpWebsocketHandler(WebsocketHandler):
 
     async def handle_new_connection_aiohttp(self, request):
         client_id = request.match_info.get('client_id')
-        LOGGER.warning("New Websocket %s", client_id)
+        LOGGER.info("New Websocket %s", client_id)
         service_core = self.service_core
         ws = web.WebSocketResponse()
         await ws.prepare(request)
@@ -127,7 +143,7 @@ class AiohttpWebsocketHandler(WebsocketHandler):
 
     async def handle_new_backup_connection_aiohttp(self, request):
         client_id = request.match_info.get('client_id')
-        LOGGER.warning("New Backup Websocket %s", client_id)
+        LOGGER.info("New Backup Websocket %s", client_id)
         service_core = self.service_core
         ws = web.WebSocketResponse()
         await ws.prepare(request)
@@ -205,8 +221,9 @@ class HttpService:
             # 'Access-Control-Allow-Method': 'POST',
         }
         if node_uid is not None and resource_key is not None:
+            file_get_key, file_meta_key = resolve_http_file_service_keys(self.service_core)
             metadata, is_exc = await self.service_core.execute_async_service(
-                "tensorpc.dock.serv.core::Flow.app_get_file_metadata",
+                file_meta_key,
                 [node_uid, resource_key, comp_id], {},
             )
             if is_exc:
@@ -215,7 +232,7 @@ class HttpService:
             if metadata._empty:
                 return web.Response(status=404, text="File not found")
             headers["Content-Disposition"] = f"Attachment;filename={metadata.name}"
-            return FileProxyResponse(GrpcFileProxy(self.service_core, node_uid, resource_key, comp_id, metadata), headers=headers)
+            return FileProxyResponse(GrpcFileProxy(self.service_core, node_uid, resource_key, comp_id, metadata, file_get_key), headers=headers)
         else:
             raise web.HTTPBadRequest(text="nodeUid or key is None")
 

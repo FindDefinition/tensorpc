@@ -27,7 +27,7 @@ class BufferMeshControlType(enum.Enum):
     CalculateVertexNormals = 1
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class BufferMeshProps(Object3dContainerBaseProps):
     initialBuffers: dict[str, np.ndarray] | Undefined = undefined
     initialIndex: np.ndarray | Undefined = undefined
@@ -35,7 +35,7 @@ class BufferMeshProps(Object3dContainerBaseProps):
     initialCalcVertexNormals: bool | Undefined = undefined
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class BufferMeshUpdate(DataClassWithUndefined):
     data: np.ndarray
     offset: int | Undefined = undefined
@@ -136,7 +136,7 @@ class BufferMesh(O3dContainerWithEventBase[BufferMeshProps,
         return await self.send_and_wait(self.create_comp_event(res))
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class VoxelMeshProps(Object3dContainerBaseProps):
     size: NumberType | Undefined = undefined
     centers: np.ndarray | Undefined = undefined
@@ -179,7 +179,7 @@ class VoxelMesh(O3dContainerWithEventBase[VoxelMeshProps, ThreeComponentType]):
         return self._update_props_base(propcls)
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class InstancedMeshProps(Object3dContainerBaseProps):
     transforms: np.ndarray | Undefined = undefined
     scales: np.ndarray | Undefined = undefined

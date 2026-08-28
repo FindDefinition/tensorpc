@@ -28,12 +28,15 @@ class AppStorage:
             self.__flowapp_graph_id = ""
             self.__flowapp_node_id = ""
         else:
-            self.__flowapp_graph_id = master_meta.graph_id
-            self.__flowapp_node_id = master_meta.node_id
+            # raw env ids; properties assert when missing (standalone has none)
+            self.__flowapp_graph_id = master_meta._graph_id or ""
+            self.__flowapp_node_id = master_meta._node_id or ""
 
         self._is_remote_comp = is_remote_comp
 
         self._remote_grpc_url: str | None = None
+        self._disabled = False
+        self._disabled_reason = ""
 
     def set_remote_grpc_url(self, url: str | None):
         self._remote_grpc_url = url
@@ -42,11 +45,24 @@ class AppStorage:
         self.__flowapp_graph_id = graph_id
         self.__flowapp_node_id = node_id
 
+    def disable(self, reason: str = "App storage is disabled."):
+        """Disable persist calls (standalone / single-app has no master)."""
+        self._disabled = True
+        self._disabled_reason = reason
+
     def is_available(self):
+        if self._disabled:
+            return False
         if not self._is_remote_comp:
             return True
         else:
             return self._remote_grpc_url is not None
+
+    def _ensure_storage_enabled(self):
+        if self._disabled:
+            raise RuntimeError(self._disabled_reason)
+        if not self._is_remote_comp:
+            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
 
     def _enc_data_to_bytes(self, data: Any, type: StorageType):
         if type == StorageType.RAW:
@@ -92,8 +108,7 @@ class AppStorage:
                                 storage_type: StorageType = StorageType.RAW):
         Path(key)  # check key is valid path
         data_enc = self._enc_data_to_bytes(data, storage_type)
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -129,8 +144,7 @@ class AppStorage:
                                     graph_id: str | None = None):
         Path(key)  # check key is valid path
         meta = self.__flowapp_master_meta
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -151,8 +165,7 @@ class AppStorage:
                                 in_memory_limit: int = 100,
                                 raise_if_not_found: bool = True):
         Path(key)  # check key is valid path
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -208,8 +221,7 @@ class AppStorage:
                                                node_id: str | Undefined | None = None,
                                                graph_id: str | None = None):
         Path(key)  # check key is valid path
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -227,8 +239,7 @@ class AppStorage:
                                        graph_id: str | None = None):
         if key is not None:
             Path(key)
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -249,8 +260,7 @@ class AppStorage:
                             node_id: str | Undefined | None = None,
                             graph_id: str | None = None):
         Path(path)
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -271,8 +281,7 @@ class AppStorage:
                                        node_id: str | Undefined | None = None,
                                        graph_id: str | None = None):
         Path(key)
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -291,8 +300,7 @@ class AppStorage:
                                 node_id: str | Undefined | None = None,
                                 graph_id: str | None = None,
                                 glob_prefix: str | None = None):
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -306,8 +314,7 @@ class AppStorage:
 
     async def list_all_data_storage_nodes(self,
                                           graph_id: str | None = None):
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         res: list[str] = await self._remote_call(
@@ -319,8 +326,7 @@ class AppStorage:
                                 ops: list[DraftUpdateOp],
                                 node_id: str | Undefined | None = None,
                                 graph_id: str | None = None) -> bool:
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:

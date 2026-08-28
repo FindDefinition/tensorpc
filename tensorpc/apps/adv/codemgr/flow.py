@@ -1029,6 +1029,9 @@ class ADVProjectBackendManager:
                 fcache = self._flow_node_gid_to_cache[flow_gid]
                 flow_parser = fcache.parser
                 if flow_parser._flow_parse_result is not None:
+                    # store current edges (already changed in frontend), we will compare this after parse
+                    # we may delete invalid edges after parse.
+                    # so if edges changed, we will store new edges to `ADVProjectChange`
                     gcache.old_parse_res[flow_gid] = (flow_parser._flow_parse_result, flow_parser._be_nodes_map, fcache.flow.edges)
                 flow_parser.clear_parse_result()
 
@@ -1076,7 +1079,7 @@ class ADVProjectBackendManager:
                         # deleted gs/sym node always trigger symbol group change check
                         node = deleted_node_gid_map[node_gid]
                         if node.nType == ADVNodeType.GLOBAL_SCRIPT:
-                            for node_id, node_parse_res in be_node_map.items():
+                            for node_id in be_node_map.keys():
                                 cur_node = flow.nodes[node_id]
                                 if cur_node.nType == ADVNodeType.SYMBOLS and cur_node.ref is None:
                                     symbol_group_gid_may_change.add(cur_node.get_global_uid())
@@ -1084,7 +1087,7 @@ class ADVProjectBackendManager:
                             symbol_group_gid_may_change.add(node_gid)
                         elif node.nType == ADVNodeType.FRAGMENT and node.is_inline_flow_desc_def():
                             # trigger all fragment node change.
-                            for node_id, node_parse_res in be_node_map.items():
+                            for node_id in be_node_map.keys():
                                 cur_node = flow.nodes[node_id]
                                 if cur_node.nType == ADVNodeType.FRAGMENT and not cur_node.is_inline_flow_desc() and cur_node.id != node.id:
                                     frag_id_may_change.add(cur_node.id)
@@ -1121,7 +1124,7 @@ class ADVProjectBackendManager:
                                 # new gs node (def/ref) always trigger content changed
                                 is_content_changed = True
                         if is_content_changed:
-                            for node_id, node_parse_res in be_node_map.items():
+                            for node_id in be_node_map.keys():
                                 cur_node = flow.nodes[node_id]
                                 if cur_node.nType == ADVNodeType.SYMBOLS and cur_node.ref is None:
                                     symbol_group_gid_may_change.add(cur_node.get_global_uid())

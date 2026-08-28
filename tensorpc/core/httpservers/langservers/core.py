@@ -182,6 +182,8 @@ class LanguageServerHandler:
                 else:
                     raise NotImplementedError
         finally:
+            LOGGER.warning("%s language server prepare to exit", ls_type)
+
             if task is not None:
                 await cancel_task(task)
             if aproc is not None:

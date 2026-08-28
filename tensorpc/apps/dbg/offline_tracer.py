@@ -83,6 +83,25 @@ class WrapperTraceResult:
             with open(path, "wb") as f:
                 f.write(ui_data[0])
 
+def submit_raw_data_to_ui(data: bytes, via_relay: bool = False, key: str = "external"):
+    if via_relay:
+        app_metas = list_all_running_apps_in_relay()
+    else:
+        app_metas = list_all_app_in_machine()
+    for meta in app_metas:
+        # only support tensorpc.apps.dbg.panel.DebugPanel
+        if "DebugPanel" in meta.module_name:
+            client = meta.create_client()
+            with client:
+                client.app_chunked_remote_call("external_set_perfetto_data", data, [time.time_ns()], key)
+            return 
+    # try cluster manager panel
+    group_id = os.getenv(TENSORPC_ENV_CM_NODEMGR_GROUP_ID, None)
+    if group_id is not None:
+        from tensorpc.apps.cm.serv_names import master_serv_names
+        url = os.getenv(TENSORPC_ENV_CM_NODEMGR_URL_WITH_PORT)
+        assert url is not None
+        simple_chunk_call(url, master_serv_names.DEBUG_SET_PERFETTO_DATA, group_id, data, [time.time_ns()], key)
 
 @contextlib.contextmanager
 def offline_debug_tracer(cfg: TracerConfig):

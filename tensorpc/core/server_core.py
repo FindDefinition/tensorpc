@@ -29,6 +29,7 @@ from tensorpc.core.serviceunit import ServiceEventType
 from tensorpc.utils import df_logging
 import contextvars
 from tensorpc.core.httpservers.langservers.core import LanguageServerHandler
+from tensorpc.constants import TENSORPC_PORT_MAX_TRY
 
 LOGGER = df_logging.get_logger()
 
@@ -100,6 +101,34 @@ class ServerDistributedMeta:
             dist.destroy_process_group()
             self.torch_pg = None
             self._inited = False
+
+
+@dataclasses.dataclass
+class ServeOptions:
+    """Process-level knobs for ``serve`` / ``serve_with_http``.
+
+    Terminal CLIs keep flat arguments and build this dataclass.
+    HTTP file-download RPC keys are set here (not from a service ``init``).
+    ``None`` uses the Flow master defaults.
+    """
+    wait_time: int = -1
+    port: int = 50051
+    http_port: int | None = None
+    length: int = -1
+    is_local: bool = False
+    max_threads: int = 10
+    process_id: int = -1
+    ssl_key_path: str = ""
+    ssl_crt_path: str = ""
+    max_port_retry: int = TENSORPC_PORT_MAX_TRY
+    dist_meta: ServerDistributedMeta | None = None
+    create_loop: bool = False
+    http_file_get_key: str | None = None
+    http_file_metadata_key: str | None = None
+
+    def resolved_http_port(self) -> int:
+        return self.http_port if self.http_port is not None else 50052
+
 
 class _ExposedServerProps(object):
     """we save static methods/props of service to a object
@@ -192,7 +221,8 @@ def get_global_context() -> ServerGlobalContext:
 class ServiceCore(object):
 
     def __init__(self, local_url: str, service_def: ServiceDef, is_sync: bool,
-                 server_meta: ServerMeta, dist_meta: ServerDistributedMeta | None = None):
+                 server_meta: ServerMeta, dist_meta: ServerDistributedMeta | None = None,
+                 serve_options: ServeOptions | None = None):
         self._exec_lock = threading.Lock()
         self.local_url = local_url
         self.shutdown_event = threading.Event()
@@ -208,6 +238,7 @@ class ServiceCore(object):
         self._exit_funcs = {}
         self.server_meta = server_meta
         self.dist_meta = dist_meta
+        self.serve_options = serve_options if serve_options is not None else ServeOptions()
         self._lsp_handler = LanguageServerHandler()
         self._exposed_props = _ExposedServerProps(self._exec_lock,
                                                   self.service_units,

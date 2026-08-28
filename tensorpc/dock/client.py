@@ -94,13 +94,23 @@ class MasterMeta:
         assert self._node_id is not None
         return self._node_id
 
-    def set_process_title(self, app_module_name: str | None = None):
+    def set_process_title(self, 
+            app_module_name: str | None = None, 
+            app_gport: int | None = None, 
+            app_port: int | None = None, 
+            node_readable_id: str | None = None
+        ):
         gport = self.grpc_port if self.grpc_port else 0
         port = self.http_port if self.http_port else 0
         app_meta = AppLocalMeta()
-        app_gport = app_meta.grpc_port if app_meta.grpc_port else 0
-        app_port = app_meta.http_port if app_meta.http_port else 0
-        readable_id = self.node_readable_id
+        if app_gport is None:
+            app_gport = int(app_meta.grpc_port) if app_meta.grpc_port else 0
+        if app_port is None:
+            app_port = int(app_meta.http_port) if app_meta.http_port else 0
+        if node_readable_id is None:
+            readable_id = self.node_readable_id
+        else:
+            readable_id = node_readable_id
         args = [str(gport), str(port), str(app_gport), str(app_port), readable_id]
         if app_module_name is not None and app_module_name != "":
             args.append(app_module_name)
@@ -108,7 +118,12 @@ class MasterMeta:
             *args)
 
     def _get_lsp_prefix(self):
-        return f"/__devflow_{self.graph_id}%40{self.node_id}"
+        graph_id = self._graph_id
+        node_id = self._node_id
+        if graph_id is None or node_id is None:
+            graph_id = constants.TENSORPC_SINGLE_APP_GRAPH_ID
+            node_id = constants.TENSORPC_SINGLE_APP_NODE_ID
+        return f"/__devflow_{graph_id}%40{node_id}"
 
 class AppLocalMeta:
 

@@ -1855,6 +1855,26 @@ class Flow:
         return await tensorpc.simple_chunk_call_async(
             app_url, serv_names.APP_GET_LAYOUT, editor_only)
 
+    async def queue_app_state_update(self, graph_id: str, node_id: str):
+        """Ask the running app to push UpdateLayout + InitLSPClient.
+
+        No-op if the node session is not started (dock UI opened first).
+        Layout/RPC errors propagate to the frontend, which shows fallback.
+        """
+        node, driver = self._get_app_node_and_driver(graph_id, node_id)
+        if not node.is_session_started():
+            return None
+        if node.last_event != CommandEventType.COMMAND_OUTPUT_START:
+            return None
+        grpc_port = node.grpc_port
+        durl, _ = get_url_port(driver.url)
+        if driver.enable_port_forward:
+            app_url = get_grpc_url("localhost", node.fwd_grpc_port)
+        else:
+            app_url = get_grpc_url(durl, grpc_port)
+        return await tensorpc.simple_chunk_call_async(
+            app_url, serv_names.APP_QUEUE_APP_STATE_UPDATE)
+
     async def stop_app_node(self, graph_id: str, node_id: str):
         node, driver = self._get_app_node_and_driver(graph_id, node_id)
         if not node.is_session_started():
