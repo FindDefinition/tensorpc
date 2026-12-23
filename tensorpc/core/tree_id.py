@@ -21,9 +21,9 @@ class UniqueTreeId:
             assert len(
                 uid
             ) == 0, f"uid should be empty if no splitter exists, but got {uid}"
-            self.parts: List[str] = []
+            self.parts: list[str] = []
             uid_part = ""
-            lengths: List[int] = []
+            lengths: list[int] = []
         else:
             length_part = uid[:splitter_first_index]
             uid_part = uid[splitter_first_index + 1:]
@@ -31,7 +31,7 @@ class UniqueTreeId:
             assert sum(lengths) == len(uid_part) - splitter_length * (
                 len(lengths) - 1), f"{uid} not valid, {lengths}, {uid_part}"
         start = 0
-        self.parts: List[str] = []
+        self.parts: list[str] = []
         for l in lengths:
             self.parts.append(uid_part[start:start + l])
             start += l + splitter_length
@@ -40,13 +40,13 @@ class UniqueTreeId:
     def empty(self):
         return len(self.uid_encoded) == 0
 
-    def set_parts_inplace(self, parts: List[str], splitter: str = "."):
+    def set_parts_inplace(self, parts: list[str], splitter: str = "."):
         self.parts = parts
         self.uid_encoded = _LENGTH_SPLIT.join([str(len(p)) for p in parts]) + "|" + splitter.join(parts)
 
     @classmethod
     def from_parts(cls,
-                   parts: List[str],
+                   parts: list[str],
                    splitter: str = "."):
         if len(parts) == 0:
             return cls("", len(splitter))
@@ -68,7 +68,7 @@ class UniqueTreeId:
     def append_part(self, part: str, splitter: str = ".") -> Self:
         return self.__class__.from_parts(self.parts + [part], splitter)
 
-    def extend_parts(self, parts: List[str], splitter: str = ".") -> Self:
+    def extend_parts(self, parts: list[str], splitter: str = ".") -> Self:
         return self.__class__.from_parts(self.parts + parts, splitter)
 
     def pop(self):
@@ -82,7 +82,7 @@ class UniqueTreeId:
     def __ne__(self, o: object) -> bool:
         return not self.__eq__(o)
 
-    def __add__(self, other: Union[Self, str]) -> Self:
+    def __add__(self, other: Self | str) -> Self:
         if isinstance(other, str):
             return self.__class__.from_parts(self.parts + [other], ".")
         return self.__class__.from_parts(self.parts + other.parts, ".")
@@ -125,17 +125,23 @@ class UniqueTreeId:
             i += 1
         return i
 
+    def is_common_parent(self, other: Self) -> bool:
+        if len(self.parts) != len(other.parts):
+            return False
+        common_idx = self.common_prefix_index(other)
+        return common_idx == len(self.parts) - 1
+
     def copy(self) -> Self:
         return self.__class__(self.uid_encoded, self.splitter_length)
 
 class UniqueTreeIdForComp(UniqueTreeId):
-    pass 
+    pass
 
 class UniqueTreeIdForTree(UniqueTreeId):
 
     @classmethod
     def from_parts(cls,
-                   parts: List[str],
+                   parts: list[str],
                    splitter: str = ".") -> "UniqueTreeIdForTree":
         if len(parts) == 0:
             return cls("", len(splitter))
@@ -149,15 +155,14 @@ class UniqueTreeIdForTree(UniqueTreeId):
                     splitter: str = ".") -> "UniqueTreeIdForTree":
         return UniqueTreeIdForTree.from_parts(self.parts + [part], splitter)
 
-    def extend_parts(self, parts: List[str], splitter: str = ".") -> "UniqueTreeIdForTree":
+    def extend_parts(self, parts: list[str], splitter: str = ".") -> "UniqueTreeIdForTree":
         return UniqueTreeIdForTree.from_parts(self.parts + parts, splitter)
 
     def pop(self):
         return UniqueTreeIdForTree.from_parts(self.parts[:-1])
 
     def __add__(
-            self, other: Union["UniqueTreeIdForTree", UniqueTreeId,
-                               str]) -> "UniqueTreeIdForTree":
+            self, other: "UniqueTreeIdForTree | UniqueTreeId | str") -> "UniqueTreeIdForTree":
         if isinstance(other, str):
             return UniqueTreeIdForTree.from_parts(self.parts + [other], ".")
         return UniqueTreeIdForTree.from_parts(self.parts + other.parts, ".")

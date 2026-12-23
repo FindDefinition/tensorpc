@@ -3,9 +3,9 @@ import enum
 from functools import partial
 from typing import TYPE_CHECKING, Any, Optional, Type, Union, cast, overload
 import dataclasses
-import numpy as np 
+import numpy as np
 from tensorpc.core import pfl
-import contextlib 
+import contextlib
 import contextvars
 from typing_extensions import Self
 
@@ -158,7 +158,7 @@ _DTYPE_TO_PROMOTION_FLOAT_PRIORITY = {
     DTypeEnum.float64: 9,
     DTypeEnum.float32: 8,
     DTypeEnum.float16: 7,
-    DTypeEnum.bfloat16: 6, 
+    DTypeEnum.bfloat16: 6,
 
     DTypeEnum.float8e5: 5,
     DTypeEnum.float8e5b16: 4,
@@ -171,14 +171,14 @@ _DTYPE_TO_PROMOTION_SIGNED_PRIORITY = {
     DTypeEnum.int64: 9,
     DTypeEnum.int32: 8,
     DTypeEnum.int16: 7,
-    DTypeEnum.int8: 6, 
+    DTypeEnum.int8: 6,
 }
 
 _DTYPE_TO_PROMOTION_UNSIGNED_PRIORITY = {
     DTypeEnum.uint64: 9,
     DTypeEnum.uint32: 8,
     DTypeEnum.uint16: 7,
-    DTypeEnum.uint8: 6, 
+    DTypeEnum.uint8: 6,
 }
 
 _DTYPE_CLS_PROMOTION_PRIORITY = {
@@ -247,7 +247,7 @@ class TensorSimMode(enum.IntEnum):
     # only run shape/dtype inference.
     META_ONLY = 2
 
-@dataclasses.dataclass 
+@dataclasses.dataclass
 class TensorSimConfig:
     default_int_dtype: DTypeEnum = DTypeEnum.int64
     default_float_dtype: DTypeEnum = DTypeEnum.float32
@@ -259,11 +259,11 @@ class TensorSimConfig:
     dtype_mapping: dict[DTypeEnum, np.dtype] = dataclasses.field(
         default_factory=_get_default_sim_dtype_mapping)
 
-    @property 
+    @property
     def meta_only(self):
         return self.mode == TensorSimMode.META_ONLY
 
-@dataclasses.dataclass 
+@dataclasses.dataclass
 class TensorSimIoMatrixInfo:
     # only used for better debug info.
     # block ptr may load a block matrix
@@ -271,20 +271,20 @@ class TensorSimIoMatrixInfo:
     shape: tuple[int, int]
 
 
-@dataclasses.dataclass 
+@dataclasses.dataclass
 class TensorSimIoOp:
     is_load: bool
     name: str
     io_indices: np.ndarray
     ast_node: pfl.PFLCall
     shape: list[int]
-    matrix_info: Optional[TensorSimIoMatrixInfo] = None
-    atomic_op: Optional[str] = None
+    matrix_info: TensorSimIoMatrixInfo | None = None
+    atomic_op: str | None = None
 
 class TensorSimContext:
-    def __init__(self, grid_id: Sequence[int], grid_size: Sequence[int], 
-            simd_group_id: Optional[Sequence[int]] = None, simd_group_size: Optional[Sequence[int]] = None, 
-            cfg: Optional[TensorSimConfig] = None, global_mem: Optional["SimMemoryStorage"] = None):
+    def __init__(self, grid_id: Sequence[int], grid_size: Sequence[int],
+            simd_group_id: Sequence[int] | None = None, simd_group_size: Sequence[int] | None = None,
+            cfg: TensorSimConfig | None = None, global_mem: "SimMemoryStorage | None" = None):
         self.grid_size = grid_size
         self.simd_group_size = simd_group_size
         self.grid_id = grid_id
@@ -325,14 +325,14 @@ class TensorSimContext:
         return self._logic_only_cached_memory[key]
 
 _TENSOR_SIM_CONTEXT: contextvars.ContextVar[
-    Optional[TensorSimContext]] = contextvars.ContextVar("TensorSimContext",
+    TensorSimContext | None] = contextvars.ContextVar("TensorSimContext",
                                                         default=None)
 
 
 @contextlib.contextmanager
-def enter_tensorsim_context(grid_id: Sequence[int], grid_size: Sequence[int], 
-            simd_group_id: Optional[Sequence[int]] = None, simd_group_size: Optional[Sequence[int]] = None, 
-            cfg: Optional[TensorSimConfig] = None, global_mem: Optional["SimMemoryStorage"] = None):
+def enter_tensorsim_context(grid_id: Sequence[int], grid_size: Sequence[int],
+            simd_group_id: Sequence[int] | None = None, simd_group_size: Sequence[int] | None = None,
+            cfg: TensorSimConfig | None = None, global_mem: "SimMemoryStorage | None" = None):
     for idx, size in zip(grid_id, grid_size):
         assert idx < size, f"Grid index {idx} must be less than grid size {size}"
     ctx = TensorSimContext(
@@ -374,10 +374,10 @@ def get_default_float_dtype():
         return DTypeEnum.float32
     return ctx.cfg.default_float_dtype
 
-def get_default_base_dtype(type: Union[Type[int], Type[float], Type[bool]]):
+def get_default_base_dtype(type: type[int] | type[float] | type[bool]):
     ctx = _TENSOR_SIM_CONTEXT.get()
     if issubclass(type, bool):
-        return DTypeEnum.bool_ 
+        return DTypeEnum.bool_
     elif issubclass(type, int):
         if ctx is None:
             return DTypeEnum.int64

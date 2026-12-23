@@ -19,9 +19,9 @@ import inspect
 
 
 def meta_decorator(func=None,
-                   meta: Optional[AppFunctionMeta] = None,
-                   name: Optional[str] = None,
-                   func_checker: Optional[Callable[[Callable], None]] = None):
+                   meta: AppFunctionMeta | None = None,
+                   name: str | None = None,
+                   func_checker: Callable[[Callable], None] | None = None):
     if meta is None:
         raise ValueError("this shouldn't happen")
 

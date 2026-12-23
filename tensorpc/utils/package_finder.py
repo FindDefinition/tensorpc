@@ -2,11 +2,11 @@
 
 We will iterate every parent until "__init__.py" isn't found, then use the package name to find the package.
 """
-from pathlib import Path 
+from pathlib import Path
 import importlib.util
 from typing import Optional
 
-def find_submodule_from_file(file_path: str) -> Optional[str]:
+def find_submodule_from_file(file_path: str) -> str | None:
     """Find submodule from a file."""
     file_path_p = Path(file_path)
     if not file_path_p.is_file():
@@ -25,7 +25,7 @@ def find_submodule_from_file(file_path: str) -> Optional[str]:
         parts.append(parent.stem)
         file_path_p = file_path_p.parent
     if len(parts) == notfound_cnt:
-        return None 
+        return None
     return ".".join(reversed(parts))
 
 if __name__ == "__main__":

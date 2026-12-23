@@ -12,7 +12,7 @@ import dataclasses as dataclasses_plain
 from tensorpc.core.asyncclient import AsyncRemoteManager
 from tensorpc.core.bgserver import BackgroundProcMeta
 from tensorpc.dock.vscode.coretypes import VscodeBreakpoint
-from tensorpc.utils.gpuusage import get_nvidia_gpu_measures 
+from tensorpc.utils.gpuusage import get_nvidia_gpu_measures
 import asyncio
 from tensorpc.apps.dbg.serv_names import serv_names as dbg_serv_names
 from tensorpc.utils.rich_logging import get_logger
@@ -32,12 +32,12 @@ class RelayMonitorConfig:
 class ChildRemoteCompInfo:
     proc_type: BuiltinServiceProcType
     proc_meta: BackgroundProcMeta
-    pid: int 
-    port: int 
+    pid: int
+    port: int
     # clients that comes from client request
     manual_proc: bool
-    parent_pid: Optional[int] = None
-    robj: Optional[AsyncRemoteManager] = None
+    parent_pid: int | None = None
+    robj: AsyncRemoteManager | None = None
 
     def get_info_no_robj(self):
         return dataclasses.replace(self, robj=None)
@@ -45,7 +45,7 @@ class ChildRemoteCompInfo:
 
 def is_nested_child(child_pid: int, parent_pid: int) -> bool:
     """
-    Check if the process with child_pid is a descendant (nested child) 
+    Check if the process with child_pid is a descendant (nested child)
     of the process with parent_pid.
     """
     try:
@@ -68,7 +68,7 @@ class RelayMonitor:
         self._pid_servid_to_info: dict[tuple[int, str], ChildRemoteCompInfo] = {}
         self._shutdown_ev: asyncio.Event = asyncio.Event()
 
-        self._scan_task: Optional[asyncio.Task] = None
+        self._scan_task: asyncio.Task | None = None
 
         self._vscode_bkpts: dict[str, tuple[list[VscodeBreakpoint], int]] = {}
 
@@ -179,7 +179,7 @@ class RelayMonitor:
     def set_vscode_breakpoints(self, bkpts: dict[str, tuple[list[VscodeBreakpoint], int]]):
         self._vscode_bkpts = bkpts
 
-    async def leave_breakpoint(self, key: tuple[int, str], trace_cfg: Optional[TracerConfig]):
+    async def leave_breakpoint(self, key: tuple[int, str], trace_cfg: TracerConfig | None):
         assert key in self._pid_servid_to_info
         robj = self._cached_get_info_robj(key)
         return await robj.remote_call(dbg_serv_names.DBG_LEAVE_BREAKPOINT,
@@ -216,7 +216,7 @@ class RelayMonitor:
                 ss = io.StringIO()
                 traceback.print_exc(file=ss)
                 res = RelayMonitorChildInfo(dbg_meta, None, None, ss.getvalue())
-                    
+
             res_list.append(res)
         return res_list
 
@@ -231,7 +231,7 @@ class RelayMonitor:
             if key not in self._pid_servid_to_info:
                 DBG_LOGGER.warning(
                     f"Process {key} not found in the cache, skipping RPC call.")
-                continue 
+                continue
             all_tasks.append(
                 self.run_rpc_on_process(key,
                                       service_key,

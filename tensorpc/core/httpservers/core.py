@@ -63,8 +63,8 @@ class WebsocketClientBase(abc.ABC):
     # aiohttp don't allow parallel recv
     def __init__(self,
                  id: str,
-                 serv_id_to_name: Dict[int, str],
-                 uid: Optional[int] = None):
+                 serv_id_to_name: dict[int, str],
+                 uid: int | None = None):
         self._uid = uid  # type: Optional[int]
         self._serv_id_to_name = serv_id_to_name
         self._name_to_serv_id = {v: k for k, v in serv_id_to_name.items()}
@@ -72,12 +72,12 @@ class WebsocketClientBase(abc.ABC):
         self._lock = asyncio.Lock()
         self._pingpong_cnt = 0
         self._recv_cancel_event = asyncio.Event()
-        self._recv_task: Optional[asyncio.Task] = None
+        self._recv_task: asyncio.Task | None = None
         self._allow_recv_event = asyncio.Event()
         self._allow_recv_event.set()
         self.id = id
         self.is_backup: bool = False
-        self._large_data_ws: Optional["WebsocketClientBase"] = None
+        self._large_data_ws: "WebsocketClientBase" | None = None
         self.hang_shutdown_event = asyncio.Event()
 
     @abc.abstractmethod
@@ -343,14 +343,14 @@ class WebsocketHandler:
         self.delete_event_ev = asyncio.Event()
         self.new_event_ev = asyncio.Event()
         self.shutdown_ev = service_core.async_shutdown_event
-        self._shutdown_task: Optional[asyncio.Task] = None
+        self._shutdown_task: asyncio.Task | None = None
         with service_core.enter_exec_context(is_loopback_call=True):
             service_core.service_units.init_service(init_service_has_websocket_only=True)
         self.all_ev_providers = service_core.service_units.get_all_event_providers(
         )
-        self.event_to_clients: Dict[str, Set[WebsocketClientBase]] = {}
-        self.client_to_events: Dict[WebsocketClientBase, Set[str]] = {}
-        self.client_id_to_client: Dict[str, WebsocketClientBase] = {}
+        self.event_to_clients: dict[str, set[WebsocketClientBase]] = {}
+        self.client_to_events: dict[WebsocketClientBase, set[str]] = {}
+        self.client_id_to_client: dict[str, WebsocketClientBase] = {}
 
         self._serv_id_to_name = service_core.service_units.get_service_id_to_name(
         )
@@ -359,8 +359,8 @@ class WebsocketHandler:
             for k, v in self._serv_id_to_name.items()
         }
 
-        self._new_events: Set[str] = set()
-        self._delete_events: Set[str] = set()
+        self._new_events: set[str] = set()
+        self._delete_events: set[str] = set()
 
     async def _handle_rpc(self, client: WebsocketClientBase, service_key: str,
                           data, req_id: int, is_notification: bool):
@@ -610,13 +610,13 @@ class WebsocketHandler:
                     client_may_main._large_data_ws = None
             else:
                 self.client_id_to_client.pop(client_id)
-        LOGGER.warning(f"ws {client_id} (is_backup={is_backup}) disconnected.")
+        LOGGER.info(f"ws {client_id} (is_backup={is_backup}) disconnected.")
 
     async def rpc_awaiter(self, rpc_queue: "asyncio.Queue[asyncio.Task]",
                           shutdown_ev: asyncio.Event):
         _shutdown_task = asyncio.create_task(shutdown_ev.wait(), name="ws-shutdown_ev-wait")
         rpc_q_task = asyncio.create_task(rpc_queue.get(), name="ws-rpc_queue-get")
-        wait_tasks: List[asyncio.Task] = [
+        wait_tasks: list[asyncio.Task] = [
             rpc_q_task,
             _shutdown_task,
         ]
@@ -642,7 +642,7 @@ class WebsocketHandler:
             k: asyncio.create_task(ev.fn(), name=k)
             for k, ev in subed_evs
         }
-        task_to_ev: Dict[asyncio.Task, str] = {
+        task_to_ev: dict[asyncio.Task, str] = {
             v: k
             for k, v in ev_tasks.items()
         }
@@ -652,7 +652,7 @@ class WebsocketHandler:
                                                name="delete_event")
         if self._shutdown_task is None:
             self._shutdown_task = asyncio.create_task(self.shutdown_ev.wait())
-        wait_tasks: List[asyncio.Task] = [
+        wait_tasks: list[asyncio.Task] = [
             *ev_tasks.values(),
             wait_new_ev_task,
             wait_del_ev_task,
@@ -668,8 +668,8 @@ class WebsocketHandler:
                 for task in pending:
                     await _cancel(task)
                 break
-            new_tasks: Dict[str, asyncio.Task] = {}
-            new_task_to_ev: Dict[asyncio.Task, str] = {}
+            new_tasks: dict[str, asyncio.Task] = {}
+            new_task_to_ev: dict[asyncio.Task, str] = {}
             wait_tasks = [
                 self._shutdown_task,
             ]
@@ -706,7 +706,7 @@ class WebsocketHandler:
                         # just remove them.
                         task_to_ev.pop(task)
 
-            task_to_be_canceled: List[asyncio.Task] = []
+            task_to_be_canceled: list[asyncio.Task] = []
             # cancel event tasks if they are pending and deleted
             for task in pending:
                 if task in task_to_ev:
@@ -720,7 +720,7 @@ class WebsocketHandler:
             wait_tasks.append(wait_del_ev_task)
             wait_tasks.extend(new_tasks.values())
             self._delete_events.clear()
-            sending_tasks: List[Tuple[asyncio.Task, str]] = []
+            sending_tasks: list[tuple[asyncio.Task, str]] = []
             for task in done:
                 # done may contains deleted tasks. they will be removed in task_to_ev before.
                 if task in task_to_ev:

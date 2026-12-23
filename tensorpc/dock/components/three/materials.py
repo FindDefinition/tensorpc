@@ -8,96 +8,96 @@ from tensorpc.core.annolib import Undefined, undefined
 from tensorpc.core.datamodel import typemetas
 from tensorpc.dock.core.component import (UIType, ContainerBaseProps)
 from tensorpc.dock.components.threecore import TextureFormat, TextureMappingType, TextureType, TextureWrappingMode
-import numpy as np 
+import numpy as np
 from .base import ThreeComponentType, ThreeMaterialBase, ThreeMaterialContainerBase, ThreeMaterialPropsBaseProps, ThreeMaterialPropsBase, NumberType, ThreeBasicProps, ThreeComponentBase
 from pydantic import field_validator
 
 @dataclasses.dataclass
 class MeshBasicMaterialProps(ThreeMaterialPropsBase):
-    color: Annotated[Union[str, Undefined], typemetas.ColorRGB()] = undefined
-    wireframe: Union[bool, Undefined] = undefined
-    vertexColors: Union[bool, Undefined] = undefined
-    fog: Union[bool, Undefined] = undefined
+    color: Annotated[str | Undefined, typemetas.ColorRGB()] = undefined
+    wireframe: bool | Undefined = undefined
+    vertexColors: bool | Undefined = undefined
+    fog: bool | Undefined = undefined
 
 
 @dataclasses.dataclass
 class MeshStandardMaterialProps(MeshBasicMaterialProps):
-    emissive: Union[str, Undefined] = undefined
-    roughness: Union[NumberType, Undefined] = undefined
-    metalness: Union[NumberType, Undefined] = undefined
-    flagShading: Union[bool, Undefined] = undefined
+    emissive: str | Undefined = undefined
+    roughness: NumberType | Undefined = undefined
+    metalness: NumberType | Undefined = undefined
+    flagShading: bool | Undefined = undefined
 
 
 @dataclasses.dataclass
 class MeshLambertMaterialProps(MeshBasicMaterialProps):
-    emissive: Union[str, Undefined] = undefined
+    emissive: str | Undefined = undefined
 
 
 @dataclasses.dataclass
 class MeshMatcapMaterialProps(ThreeMaterialPropsBase):
-    flagShading: Union[bool, Undefined] = undefined
-    color: Annotated[Union[str, Undefined], typemetas.ColorRGB()] = undefined
+    flagShading: bool | Undefined = undefined
+    color: Annotated[str | Undefined, typemetas.ColorRGB()] = undefined
 
 
 @dataclasses.dataclass
 class MeshNormalMaterialProps(ThreeMaterialPropsBase):
-    flagShading: Union[bool, Undefined] = undefined
-    wireframe: Union[bool, Undefined] = undefined
+    flagShading: bool | Undefined = undefined
+    wireframe: bool | Undefined = undefined
 
 
 @dataclasses.dataclass
 class MeshDepthMaterialProps(ThreeMaterialPropsBase):
-    wireframe: Union[bool, Undefined] = undefined
+    wireframe: bool | Undefined = undefined
 
 
 @dataclasses.dataclass
 class MeshPhongMaterialProps(MeshBasicMaterialProps):
-    reflectivity: Union[NumberType, Undefined] = undefined
-    refractionRatio: Union[NumberType, Undefined] = undefined
-    emissive: Union[str, Undefined] = undefined
-    specular: Union[str, Undefined] = undefined
-    shininess: Union[NumberType, Undefined] = undefined
+    reflectivity: NumberType | Undefined = undefined
+    refractionRatio: NumberType | Undefined = undefined
+    emissive: str | Undefined = undefined
+    specular: str | Undefined = undefined
+    shininess: NumberType | Undefined = undefined
 
 
 @dataclasses.dataclass
 class MeshPhysicalMaterialProps(MeshStandardMaterialProps):
-    reflectivity: Union[NumberType, Undefined] = undefined
-    clearcoat: Union[NumberType, Undefined] = undefined
-    clearcoatRoughness: Union[NumberType, Undefined] = undefined
-    metalness: Union[NumberType, Undefined] = undefined
-    roughness: Union[NumberType, Undefined] = undefined
-    sheen: Union[NumberType, Undefined] = undefined
-    transmission: Union[NumberType, Undefined] = undefined
-    ior: Union[NumberType, Undefined] = undefined
-    attenuationColor: Union[str, NumberType, Undefined] = undefined
-    attenuationDistance: Union[NumberType, Undefined] = undefined
-    specularIntensity: Union[NumberType, Undefined] = undefined
-    specularColor: Union[str, NumberType, Undefined] = undefined
-    sheenRoughness: Union[NumberType, Undefined] = undefined
-    sheenColor: Union[str, NumberType, Undefined] = undefined
+    reflectivity: NumberType | Undefined = undefined
+    clearcoat: NumberType | Undefined = undefined
+    clearcoatRoughness: NumberType | Undefined = undefined
+    metalness: NumberType | Undefined = undefined
+    roughness: NumberType | Undefined = undefined
+    sheen: NumberType | Undefined = undefined
+    transmission: NumberType | Undefined = undefined
+    ior: NumberType | Undefined = undefined
+    attenuationColor: str | NumberType | Undefined = undefined
+    attenuationDistance: NumberType | Undefined = undefined
+    specularIntensity: NumberType | Undefined = undefined
+    specularColor: str | NumberType | Undefined = undefined
+    sheenRoughness: NumberType | Undefined = undefined
+    sheenColor: str | NumberType | Undefined = undefined
 
 
 @dataclasses.dataclass
 class MeshToonMaterialProps(ThreeMaterialPropsBase):
-    color: Annotated[Union[str, Undefined], typemetas.ColorRGB()] = undefined
+    color: Annotated[str | Undefined, typemetas.ColorRGB()] = undefined
 
 
 @dataclasses.dataclass
 class MeshTransmissionMaterialProps(MeshPhysicalMaterialProps):
-    transmission: Union[NumberType, Undefined] = undefined
-    thickness: Union[NumberType, Undefined] = undefined
-    backsideThickness: Union[NumberType, Undefined] = undefined
-    roughness: Union[NumberType, Undefined] = undefined
-    chromaticAberration: Union[NumberType, Undefined] = undefined
-    anisotropy: Union[NumberType, Undefined] = undefined
-    distortion: Union[NumberType, Undefined] = undefined
-    distortion_scale: Union[NumberType, Undefined] = undefined
-    temporalDistortion: Union[NumberType, Undefined] = undefined
-    transmission_sampler: Union[bool, Undefined] = undefined
-    backside: Union[bool, Undefined] = undefined
-    resolution: Union[NumberType, Undefined] = undefined
-    backsideResolution: Union[NumberType, Undefined] = undefined
-    samples: Union[NumberType, Undefined] = undefined
+    transmission: NumberType | Undefined = undefined
+    thickness: NumberType | Undefined = undefined
+    backsideThickness: NumberType | Undefined = undefined
+    roughness: NumberType | Undefined = undefined
+    chromaticAberration: NumberType | Undefined = undefined
+    anisotropy: NumberType | Undefined = undefined
+    distortion: NumberType | Undefined = undefined
+    distortion_scale: NumberType | Undefined = undefined
+    temporalDistortion: NumberType | Undefined = undefined
+    transmission_sampler: bool | Undefined = undefined
+    backside: bool | Undefined = undefined
+    resolution: NumberType | Undefined = undefined
+    backsideResolution: NumberType | Undefined = undefined
+    samples: NumberType | Undefined = undefined
 
 
 @dataclasses.dataclass
@@ -106,14 +106,14 @@ class MeshDiscardMaterialProps(ThreeBasicProps):
 
 @dataclasses.dataclass
 class MeshPortalMaterialProps(ThreeMaterialPropsBaseProps, ContainerBaseProps):
-    blend: Union[NumberType, Undefined] = undefined
-    blur: Union[NumberType, Undefined] = undefined
-    resolution: Union[NumberType, Undefined] = undefined
-    worldUnits: Union[bool, Undefined] = undefined
-    eventPriority: Union[NumberType, Undefined] = undefined
-    renderPriority: Union[NumberType, Undefined] = undefined
-    events: Union[bool, Undefined] = undefined
-    
+    blend: NumberType | Undefined = undefined
+    blur: NumberType | Undefined = undefined
+    resolution: NumberType | Undefined = undefined
+    worldUnits: bool | Undefined = undefined
+    eventPriority: NumberType | Undefined = undefined
+    renderPriority: NumberType | Undefined = undefined
+    events: bool | Undefined = undefined
+
 
 class MeshBasicMaterial(ThreeComponentBase[MeshBasicMaterialProps]):
 
@@ -327,11 +327,11 @@ class ShaderUniform:
 @dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class DataTexture:
     data: np.ndarray
-    texType: Union[TextureType, Undefined] = undefined
-    format: Union[TextureFormat, Undefined] = undefined
-    mapping: Union[TextureMappingType, Undefined] = undefined
-    wrapS: Union[TextureWrappingMode, Undefined] = undefined
-    wrapT: Union[TextureWrappingMode, Undefined] = undefined
+    texType: TextureType | Undefined = undefined
+    format: TextureFormat | Undefined = undefined
+    mapping: TextureMappingType | Undefined = undefined
+    wrapS: TextureWrappingMode | Undefined = undefined
+    wrapT: TextureWrappingMode | Undefined = undefined
 
     @field_validator('data')
     def uniform_data_validator(cls, v: np.ndarray):
@@ -356,7 +356,7 @@ class MeshShaderMaterialProps(ThreeMaterialPropsBase):
     uniforms: list[ShaderUniform] = dataclasses.field(default_factory=list)
     vertexShader: str = ""
     fragmentShader: str = ""
-    timeUniformKey: Union[Undefined, str] = undefined
+    timeUniformKey: Undefined | str = undefined
 
     @staticmethod
     def _validator_single_uniform(u: ShaderUniform, value: Any):
@@ -468,8 +468,7 @@ class MeshShaderMaterial(ThreeMaterialBase[MeshShaderMaterialProps]):
 class MeshPortalMaterial(ThreeMaterialContainerBase[MeshPortalMaterialProps, ThreeComponentType]):
 
     def __init__(
-        self, children: Union[dict[str, ThreeComponentType],
-                              list[ThreeComponentType]]
+        self, children: dict[str, ThreeComponentType] | list[ThreeComponentType]
     ) -> None:
         if isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}

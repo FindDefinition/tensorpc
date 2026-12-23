@@ -1,6 +1,6 @@
 import enum
 from typing import Any, Union
-import jmespath 
+import jmespath
 from jmespath import functions
 import jmespath.lexer
 from jmespath.parser import ParsedResult
@@ -27,7 +27,7 @@ class _JMESCustomFunctions(functions.Functions):
     @functions.signature({'types': ['string']}, {'types': ['string', 'number'], 'variadic': True})
     def _func_cformat(self, obj, *attrs):
         # we use https://github.com/stdlib-js/string-format to implement cformat in frontend
-        # so user can only use c-style (printf) format string, mapping type in python and 
+        # so user can only use c-style (printf) format string, mapping type in python and
         # positional placeholders in js can't be used.
         return obj % attrs
 
@@ -54,13 +54,13 @@ class _JMESCustomFunctions(functions.Functions):
                 return None
             if pair[0] == cond:
                 return pair[1]
-        return None 
+        return None
 
     @functions.signature({'types': ["array"]})
     def _func_len(self, arr):
         if not isinstance(arr, list):
             return None
-        return len(arr) 
+        return len(arr)
 
     @functions.signature({'types': []}, {'types': [], 'variadic': True},)
     def _func_matchcase_varg(self, cond, *items):
@@ -69,7 +69,7 @@ class _JMESCustomFunctions(functions.Functions):
         for i in range(0, len(items), 2):
             if items[i] == cond:
                 return items[i + 1]
-        return None 
+        return None
 
     @functions.signature({'types': ["string", "number"]})
     def _func_colorFromSlice(self, obj):
@@ -77,7 +77,7 @@ class _JMESCustomFunctions(functions.Functions):
             return perfetto_string_to_color(create_slice_name(obj), use_cache=False).base.cssString
         elif isinstance(obj, (int, float)):
             return perfetto_string_to_color(str(obj), use_cache=False).base.cssString
-        return None 
+        return None
 
     @functions.signature({'types': ["string", "number"]})
     def _func_colorFromName(self, obj):
@@ -85,13 +85,13 @@ class _JMESCustomFunctions(functions.Functions):
             return perfetto_string_to_color(obj, use_cache=False).base.cssString
         elif isinstance(obj, (int, float)):
             return perfetto_string_to_color(str(obj), use_cache=False).base.cssString
-        return None 
+        return None
 
     @functions.signature({'types': []})
     def _func_npToList(self, obj):
         if isinstance(obj, np.ndarray):
             return obj.tolist()
-        return None 
+        return None
 
     @functions.signature({'types': []}, {'types': ["number"]})
     def _func_npGetSubArray(self, obj, index):
@@ -99,7 +99,7 @@ class _JMESCustomFunctions(functions.Functions):
             if obj.ndim == 0:
                 return None
             return obj[index]
-        return None 
+        return None
 
     @functions.signature({'types': []}, {'types': ["number"]}, {'types': ["number"]})
     def _func_npSliceFirstAxis(self, obj, start, end):
@@ -107,13 +107,13 @@ class _JMESCustomFunctions(functions.Functions):
             if obj.ndim == 0:
                 return None
             return obj[start:end]
-        return None 
+        return None
 
     @functions.signature({'types': []}, {'types': ["number"], 'variadic': True})
     def _func_ndarray_getitem(self, obj, *index):
         if isinstance(obj, np.ndarray):
             return obj[index]
-        return None 
+        return None
 
     @functions.signature({'types': ["number"]}, {'types': ["number"]})
     def _func_maximum(self, x, y):
@@ -181,7 +181,7 @@ def compile(expression: str) -> ParsedResult:
     return _JMESParserExtend().parse(expression, options=_JMES_EXTEND_OPTIONS)
     # return jmespath.compile(expression, options=_JMES_EXTEND_OPTIONS) # type: ignore
 
-def search(expression: Union[str, ParsedResult], data: dict) -> Any:
+def search(expression: str | ParsedResult, data: dict) -> Any:
     if isinstance(expression, ParsedResult):
         return expression.search(data, options=_JMES_EXTEND_OPTIONS)
     return jmespath.compile(expression, _JMES_EXTEND_OPTIONS).search(data, options=_JMES_EXTEND_OPTIONS)

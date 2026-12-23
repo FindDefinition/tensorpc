@@ -47,9 +47,8 @@ P = ParamSpec('P')
 T = TypeVar('T')
 
 
-def _parse_trace_modules(traced_locs: List[Union[str, Path,
-                                                 types.ModuleType]]):
-    traced_folders: Set[str] = set()
+def _parse_trace_modules(traced_locs: list[str | Path | types.ModuleType]):
+    traced_folders: set[str] = set()
     for m in traced_locs:
         if isinstance(m, (str, Path)):
             folder = Path(m)
@@ -63,9 +62,9 @@ def _parse_trace_modules(traced_locs: List[Union[str, Path,
     return traced_folders
 
 
-def get_exception_frame_stack() -> Dict[str, TraceTreeItem]:
+def get_exception_frame_stack() -> dict[str, TraceTreeItem]:
     _, _, exc_traceback = sys.exc_info()
-    frame_stacks: Dict[str, TraceTreeItem] = {}
+    frame_stacks: dict[str, TraceTreeItem] = {}
     for tb_frame, tb_lineno in traceback.walk_tb(exc_traceback):
         fr = Tracer.get_frame_result(TraceEventType.Return, tb_frame)
         frame_stacks[fr.get_unique_id()] = TraceTreeItem(fr)
@@ -75,22 +74,22 @@ def get_exception_frame_stack() -> Dict[str, TraceTreeItem]:
 class ObjectInspector(mui.FlexBox):
 
     def __init__(self,
-                 init: Optional[Any] = None,
-                 cared_types: Optional[Set[Type]] = None,
-                 ignored_types: Optional[Set[Type]] = None,
+                 init: Any | None = None,
+                 cared_types: set[type] | None = None,
+                 ignored_types: set[type] | None = None,
                  with_detail: bool = True,
                  use_allotment: bool = True,
                  enable_exception_inspect: bool = True,
                  use_fast_tree: bool = True,
                  fixed_size: bool = False,
                  show_terminal: bool = True,
-                 default_sizes: Optional[List[mui.NumberType]] = None,
+                 default_sizes: list[mui.NumberType] | None = None,
                  with_builtins: bool = True,
-                 custom_tabs: Optional[List[mui.TabDef]] = None,
-                 custom_preview: Optional[ObjectPreviewBase] = None,
+                 custom_tabs: list[mui.TabDef] | None = None,
+                 custom_preview: ObjectPreviewBase | None = None,
                  horizontal: bool = False,
                  default_tab_preview: bool = True,
-                 init_fast_layout: Optional[mui.LayoutType] = None) -> None:
+                 init_fast_layout: mui.LayoutType | None = None) -> None:
 
         # self.preview_container = mui.HBox([]).prop(overflow="auto",
         #                                            flex=1,
@@ -161,7 +160,7 @@ class ObjectInspector(mui.FlexBox):
             self.detail_container.prop(height="100%")
         else:
             self.detail_container.prop(flex=1)
-        self._cached_preview_layouts: Dict[str, Tuple[mui.FlexBox, int]] = {}
+        self._cached_preview_layouts: dict[str, tuple[mui.FlexBox, int]] = {}
         self.enable_exception_inspect = enable_exception_inspect
         self.with_detail = with_detail
         self.tree = ObjectTree(init,
@@ -170,7 +169,7 @@ class ObjectInspector(mui.FlexBox):
                                use_fast_tree=use_fast_tree,
                                fixed_size=fixed_size,
                                with_builtins=with_builtins)
-        layout: List[mui.MUIComponentType] = []
+        layout: list[mui.MUIComponentType] = []
         if use_allotment:
             layout.append(self.tree.prop(
                 overflow="auto",
@@ -204,14 +203,13 @@ class ObjectInspector(mui.FlexBox):
         # self._type_to_handler_object: Dict[Type[Any],
         #                                    ObjectPreviewHandler] = {}
         self._cached_preview_handler = ObjectPreviewLayoutHandleManager()
-        self._current_preview_layout: Optional[mui.FlexBox] = None
+        self._current_preview_layout: mui.FlexBox | None = None
 
     async def get_object_by_uid(self, uid: str):
         return await self.tree.get_object_by_uid(uid)
 
 
-    async def _on_select(self, uid_list: Union[List[str], str, Dict[str,
-                                                                    bool]]):
+    async def _on_select(self, uid_list: list[str] | str | dict[str, bool]):
         if isinstance(uid_list, list):
             # node id list may empty
             if not uid_list:
@@ -241,7 +239,7 @@ class ObjectInspector(mui.FlexBox):
         # you can have a tree with non-tree-item container,
         # e.g. treeitem-anyobject-treeitem
         assert found, f"shouldn't happen, {uid}"
-        root: Optional[UserObjTreeProtocol] = None
+        root: UserObjTreeProtocol | None = None
         for obj_iter_val in objs:
             if isinstance(obj_iter_val, tuple(USER_OBJ_TREE_TYPES)):
                 root = obj_iter_val
@@ -253,9 +251,9 @@ class ObjectInspector(mui.FlexBox):
     async def set_obj_preview_layout(
             self,
             obj: Any,
-            uid: Optional[str] = None,
-            root: Optional[UserObjTreeProtocol] = None,
-            header: Optional[str] = None):
+            uid: str | None = None,
+            root: UserObjTreeProtocol | None = None,
+            header: str | None = None):
         return await self._obj_preview.set_obj_preview_layout(obj, uid, root, header)
 
     async def add_object_to_tree(self,
@@ -291,7 +289,7 @@ class ObjectInspector(mui.FlexBox):
                            key: str = _DEFAULT_LOCALS_NAME,
                            *,
                            _frame_cnt: int = 1,
-                           loop: Optional[asyncio.AbstractEventLoop] = None,
+                           loop: asyncio.AbstractEventLoop | None = None,
                            exclude_self: bool = False):
         """update locals in sync manner, usually used on non-sync code via appctx.
         """
@@ -330,7 +328,7 @@ class ObjectInspector(mui.FlexBox):
     def set_object_sync(self,
                         obj,
                         key: str = _DEFAULT_OBJ_NAME,
-                        loop: Optional[asyncio.AbstractEventLoop] = None,
+                        loop: asyncio.AbstractEventLoop | None = None,
                         expand_level: int = 0):
         """set object in sync manner, usually used on non-sync code via appctx.
         """
@@ -363,7 +361,7 @@ class ObjectInspector(mui.FlexBox):
     def set_custom_layout_sync(
             self,
             layout: mui.FlexBox,
-            loop: Optional[asyncio.AbstractEventLoop] = None):
+            loop: asyncio.AbstractEventLoop | None = None):
         """set object in sync manner, usually used on non-sync code via appctx.
         """
         if loop is None:
@@ -432,23 +430,23 @@ class ObjectInspector(mui.FlexBox):
 
     @contextlib.contextmanager
     def trace_sync(self,
-                   traced_locs: List[Union[str, Path, types.ModuleType]],
+                   traced_locs: list[str | Path | types.ModuleType],
                    key: str = "trace",
-                   traced_types: Optional[Tuple[Type]] = None,
-                   traced_names: Optional[Set[str]] = None,
-                   traced_folders: Optional[Set[str]] = None,
+                   traced_types: tuple[type] | None = None,
+                   traced_names: set[str] | None = None,
+                   traced_folders: set[str] | None = None,
                    trace_return: bool = True,
                    depth: int = 5,
                    use_return_locals: bool = False,
-                   ignored_names: Optional[Set[str]] = None,
+                   ignored_names: set[str] | None = None,
                    use_profile: bool = False,
                    *,
                    _frame_cnt=3,
-                   loop: Optional[asyncio.AbstractEventLoop] = None):
+                   loop: asyncio.AbstractEventLoop | None = None):
         if traced_folders is None:
             traced_folders = set()
         traced_folders.update(_parse_trace_modules(traced_locs))
-        trace_res: List[FrameResult] = []
+        trace_res: list[FrameResult] = []
         if ignored_names is None:
             ignored_names = set([
                 "_call_impl",  # torch nn forward
@@ -472,19 +470,18 @@ class ObjectInspector(mui.FlexBox):
             self.set_object_sync(show_dict, key, loop=loop)
 
     def trace_sync_return(self,
-                          traced_locs: List[Union[str, Path,
-                                                  types.ModuleType]],
+                          traced_locs: list[str | Path | types.ModuleType],
                           key: str = "trace",
-                          traced_types: Optional[Tuple[Type]] = None,
-                          traced_names: Optional[Set[str]] = None,
-                          traced_folders: Optional[Set[str]] = None,
+                          traced_types: tuple[type] | None = None,
+                          traced_names: set[str] | None = None,
+                          traced_folders: set[str] | None = None,
                           trace_return: bool = True,
                           depth: int = 5,
-                          ignored_names: Optional[Set[str]] = None,
+                          ignored_names: set[str] | None = None,
                           use_profile: bool = False,
                           *,
                           _frame_cnt: int = 4,
-                          loop: Optional[asyncio.AbstractEventLoop] = None):
+                          loop: asyncio.AbstractEventLoop | None = None):
         return self.trace_sync(traced_locs,
                                key,
                                traced_types,
@@ -499,22 +496,22 @@ class ObjectInspector(mui.FlexBox):
 
     @contextlib.asynccontextmanager
     async def trace(self,
-                    traced_locs: List[Union[str, Path, types.ModuleType]],
+                    traced_locs: list[str | Path | types.ModuleType],
                     key: str = "trace",
-                    traced_types: Optional[Tuple[Type]] = None,
-                    traced_names: Optional[Set[str]] = None,
-                    traced_folders: Optional[Set[str]] = None,
+                    traced_types: tuple[type] | None = None,
+                    traced_names: set[str] | None = None,
+                    traced_folders: set[str] | None = None,
                     trace_return: bool = True,
                     depth: int = 5,
                     use_return_locals: bool = False,
-                    ignored_names: Optional[Set[str]] = None,
+                    ignored_names: set[str] | None = None,
                     use_profile: bool = False,
                     *,
                     _frame_cnt: int = 3):
         if traced_folders is None:
             traced_folders = set()
         traced_folders.update(_parse_trace_modules(traced_locs))
-        trace_res: List[FrameResult] = []
+        trace_res: list[FrameResult] = []
         tracer = Tracer(lambda x: trace_res.append(x),
                         traced_types,
                         traced_names,

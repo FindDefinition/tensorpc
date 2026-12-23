@@ -31,8 +31,8 @@ RESERVED_ATTRS = {
 
 @dataclasses.dataclass
 class PthQueryResult:
-    fqn: str 
-    data: Any 
+    fqn: str
+    data: Any
 
 def _convert_pth_module_to_pytree(module: Any, fqn: str = ""):
     from torch.nn import Module, ModuleList, ModuleDict, Sequential
@@ -66,7 +66,7 @@ def _convert_pth_module_to_pytree(module: Any, fqn: str = ""):
         for name, mod in module.named_children():
             res[name] = _convert_pth_module_to_pytree(mod, fqn=f"{fqn}.{name}" if fqn else name)
             res["__pth_child_cnt__"] += 1
-    return res 
+    return res
 
 def _pytree_path_to_fs_path(path: tuple[Any, ...]):
     from torch.utils import _pytree as pytree
@@ -123,7 +123,7 @@ def _do_query_on_var_dict_no_double_star(cur_items: list[tuple[str, Any]], query
         for fqn, cur_item in cur_items:
             if isinstance(item, PlainItem):
                 if not isinstance(cur_item, Mapping):
-                    continue 
+                    continue
                 if item.id not in cur_item:
                     continue
                 next_item = cur_item[item.id]
@@ -131,7 +131,7 @@ def _do_query_on_var_dict_no_double_star(cur_items: list[tuple[str, Any]], query
             elif isinstance(item, PartialGlob):
                 glob_re = item.get_glob_regex()
                 if not isinstance(cur_item, Mapping):
-                    continue 
+                    continue
                 for k, v in cur_item.items():
                     if glob_re.match(k):
                         new_items.append((fqn + f".{k}" if fqn else k, v))
@@ -171,7 +171,7 @@ def _do_query_on_var_dict_no_double_star(cur_items: list[tuple[str, Any]], query
                             k = str(i)
                             new_items.append((fqn + f".{k}" if fqn else k, v))
                 else:
-                    continue 
+                    continue
         cur_items = new_items
     return cur_items
 
@@ -184,7 +184,7 @@ def _validate_mod_query_on_single_path(cur_items: list[tuple[str, dict[str, Any]
         elif isinstance(query, PartialGlob):
             glob_re = query.get_glob_regex()
             if not glob_re.match(item_key):
-                return False 
+                return False
         elif isinstance(query, IndexItem):
             if not query.is_all:
                 idx = query.index
@@ -198,9 +198,9 @@ def _validate_mod_query_on_single_path(cur_items: list[tuple[str, dict[str, Any]
                 return False
         else:
             raise NotImplementedError
-    return True 
+    return True
 
-def _validate_varquery_on_single_path(cur_items: list[tuple[Union[str, int], dict[str, Any]]], query_items: list[QueryItem]):
+def _validate_varquery_on_single_path(cur_items: list[tuple[str | int, dict[str, Any]]], query_items: list[QueryItem]):
     # assert len(cur_items) == len(query_items)
     for (item_key, item), query in zip(cur_items, query_items):
         if isinstance(query, PlainItem):
@@ -209,7 +209,7 @@ def _validate_varquery_on_single_path(cur_items: list[tuple[Union[str, int], dic
         elif isinstance(query, PartialGlob):
             glob_re = query.get_glob_regex()
             if not glob_re.match(item_key):
-                return False 
+                return False
         elif isinstance(query, IndexItem):
             if not query.is_all:
                 idx = query.index
@@ -221,7 +221,7 @@ def _validate_varquery_on_single_path(cur_items: list[tuple[Union[str, int], dic
                 return False
         else:
             raise NotImplementedError
-    return True 
+    return True
 
 def _path_to_str(path: tuple[Any, ...]):
     from torch.utils import _pytree as pytree
@@ -313,7 +313,7 @@ def _do_query_on_module_dict_v2(data_dict: dict[str, Any], query: SingleQuery):
             is_valid_after = _validate_mod_query_on_single_path(trace[-length_after_double_star:], query.items[double_star_idx + 1:])
             if is_valid_before and is_valid_after:
                 res.append(item)
-    return res 
+    return res
 
 
 def _do_var_query(data_dict: Any, query: SingleQuery):
@@ -335,7 +335,7 @@ def _do_var_query(data_dict: Any, query: SingleQuery):
     res: list[PthQueryResult] = []
     for path, item in path_with_item:
         if len(path) >= length_before_double_star + length_after_double_star:
-            trace: list[tuple[Union[str, int], dict]] = []
+            trace: list[tuple[str | int, dict]] = []
             cur_item_for_query: Any = data_dict
             for j in range(len(path)):
                 path_item = path[j]
@@ -353,9 +353,9 @@ def _do_var_query(data_dict: Any, query: SingleQuery):
             if is_valid_before and is_valid_after:
                 fqn = _path_to_str(path)
                 res.append(PthQueryResult(fqn, item))
-    return res 
+    return res
 
-def simple_module_query(module: Any, query: Union[SingleQuery, ModuleWeightQuery], use_v2: bool = False):
+def simple_module_query(module: Any, query: SingleQuery | ModuleWeightQuery, use_v2: bool = False):
     import torch
     res: list[PthQueryResult] = []
 
@@ -393,15 +393,15 @@ def simple_module_query(module: Any, query: Union[SingleQuery, ModuleWeightQuery
                 try:
                     param = mod.get_buffer(parts[0])
                 except AttributeError:
-                    continue 
+                    continue
             should_continue = False
             for part in parts[1:]:
                 if hasattr(param, part):
                     param = getattr(param, part)
                 else:
-                    should_continue = True 
+                    should_continue = True
             if should_continue:
-                continue 
+                continue
             res.append(PthQueryResult(item["__fqn__"], param))
 
     else:
@@ -414,7 +414,7 @@ def _fwd_hook_for_mvq(mod, args, kwargs, output, queries: list[ModuleVariableQue
         query_key = query.type
         if query_key == "args":
             fqn_item = f"{fqn}@args"
-            query_data = args 
+            query_data = args
         elif query_key == "kwargs":
             fqn_item = f"{fqn}@kwargs"
             query_data = kwargs
@@ -439,7 +439,7 @@ def _bwd_hook_for_mvq(mod, args, output, queries: list[ModuleVariableQueryExpr],
         assert query_key != "kwargs", "backward hook does not support kwargs"
         if query_key == "args":
             fqn_item = f"{fqn}@grad_inputs"
-            query_data = args 
+            query_data = args
         elif query_key == "ret":
             fqn_item = f"{fqn}@grad_outputs"
             query_data = output
@@ -454,23 +454,23 @@ def _bwd_hook_for_mvq(mod, args, output, queries: list[ModuleVariableQueryExpr],
     callback(query_res_all)
     del query_res_all
 
-_PYTORCH_ROOT: Optional[Path] = None
-_PYTORCH_MODULE_ROOT: Optional[Path] = None
+_PYTORCH_ROOT: Path | None = None
+_PYTORCH_MODULE_ROOT: Path | None = None
 
 def _cached_get_pth_root():
     global _PYTORCH_ROOT
     global _PYTORCH_MODULE_ROOT
-    import torch 
-    from torch.nn.modules import module 
+    import torch
+    from torch.nn.modules import module
     if _PYTORCH_ROOT is None:
         _PYTORCH_ROOT = Path(torch.__file__).resolve().parent
     if _PYTORCH_MODULE_ROOT is None:
         _PYTORCH_MODULE_ROOT = Path(module.__file__).resolve()
     return _PYTORCH_ROOT, _PYTORCH_MODULE_ROOT
 
-def _get_first_non_module_frame(frame: Optional[FrameType]):
+def _get_first_non_module_frame(frame: FrameType | None):
     if frame is None or frame.f_back is None:
-        return None 
+        return None
     frame = frame.f_back
     module_pth_root = _cached_get_pth_root()[1]
     while frame is not None:
@@ -478,15 +478,15 @@ def _get_first_non_module_frame(frame: Optional[FrameType]):
         co_fname_path = Path(co_fname).resolve()
         # print(co_fname_path, module_pth_root)
         if module_pth_root != co_fname_path:
-            return frame 
+            return frame
         frame = frame.f_back
-    return None  
+    return None
 
 def _fwd_hook_for_msq(mod, args, output, queries: list[SingleQuery], callback: Callable[[list[Any]], None], fqn: str):
     cur_frame = inspect.currentframe()
     frame = _get_first_non_module_frame(cur_frame)
     if frame is None:
-        return 
+        return
     query_data = frame.f_locals
     query_res_all: list[Any] = []
     for query in queries:
@@ -507,7 +507,7 @@ class QueryHook:
         for h in self.hooks:
             h.remove()
 
-def install_module_hook_query(module: Any, queries: list[tuple[Union[ModuleVariableQuery, ModuleStackQuery], Callable[[list[Any]], None]]]):
+def install_module_hook_query(module: Any, queries: list[tuple[ModuleVariableQuery | ModuleStackQuery, Callable[[list[Any]], None]]]):
     handles: list[Any] = []
     for item in queries:
         query = item[0]
@@ -519,13 +519,13 @@ def install_module_hook_query(module: Any, queries: list[tuple[Union[ModuleVaria
             mod_fqn = mod_res.fqn
             with_kwargs = False
             if isinstance(query, ModuleVariableQuery):
-                hook = partial(_fwd_hook_for_mvq, 
+                hook = partial(_fwd_hook_for_mvq,
                             queries=query.var_queries,
                             callback=item[1],
                             fqn=mod_fqn)
                 with_kwargs = True
             else:
-                hook = partial(_fwd_hook_for_msq, 
+                hook = partial(_fwd_hook_for_msq,
                             queries=query.var_queries,
                             callback=item[1],
                             fqn=mod_fqn)
@@ -544,7 +544,7 @@ def install_module_bwd_hook_query(module: Any, queries: list[tuple[ModuleVariabl
             mod_fqn = mod_res.fqn
             for qitem in query.var_queries:
                 assert qitem.type != "kwargs", "backward hook does not support kwargs"
-            hook = partial(_bwd_hook_for_mvq, 
+            hook = partial(_bwd_hook_for_mvq,
                         queries=query.var_queries,
                         callback=item[1],
                         fqn=mod_fqn)
@@ -557,7 +557,7 @@ class RuntimeQueryContext:
     def __init__(self):
         self.result: dict[str, list[PthQueryResult]] = {}
 
-    def handle_result(self, res: list[PthQueryResult], key: str, to_cpu: bool = True, to_cpu_ctx_creator: Optional[Callable[[], ContextManager]]=None):
+    def handle_result(self, res: list[PthQueryResult], key: str, to_cpu: bool = True, to_cpu_ctx_creator: Callable[[], ContextManager] | None=None):
         if key not in self.result:
             self.result[key] = []
         import torch
@@ -573,38 +573,38 @@ class RuntimeQueryContext:
         self.result[key].extend(res)
 
 @contextlib.contextmanager
-def module_query_context(module: Any, /, to_cpu: bool = True, disabled: bool = False, 
-        to_cpu_ctx_creator: Optional[Callable[[], ContextManager]] = None, **queries: str):
+def module_query_context(module: Any, /, to_cpu: bool = True, disabled: bool = False,
+        to_cpu_ctx_creator: Callable[[], ContextManager] | None = None, **queries: str):
     ctx = RuntimeQueryContext()
     if disabled:
-        yield ctx 
+        yield ctx
         return
-    queries_item_list: list[tuple[Union[ModuleVariableQuery, ModuleStackQuery], Callable[[list[Any]], None]]] = []
+    queries_item_list: list[tuple[ModuleVariableQuery | ModuleStackQuery, Callable[[list[Any]], None]]] = []
     for query_key, query_str in queries.items():
-        query = parse_pmql(query_str) 
+        query = parse_pmql(query_str)
         assert isinstance(query, (ModuleVariableQuery, ModuleStackQuery)), "only support mvq and msq"
         queries_item_list.append((query, partial(ctx.handle_result, key=query_key, to_cpu=to_cpu, to_cpu_ctx_creator=to_cpu_ctx_creator)))
     handle = install_module_hook_query(module, queries_item_list)
     try:
-        yield ctx 
+        yield ctx
     finally:
         handle.remove()
 
 @contextlib.contextmanager
-def module_bwd_query_context(module: Any, /, to_cpu: bool = True, disabled: bool = False, 
-        to_cpu_ctx_creator: Optional[Callable[[], ContextManager]] = None, **queries: str):
+def module_bwd_query_context(module: Any, /, to_cpu: bool = True, disabled: bool = False,
+        to_cpu_ctx_creator: Callable[[], ContextManager] | None = None, **queries: str):
     ctx = RuntimeQueryContext()
     if disabled:
-        yield ctx 
+        yield ctx
         return
     queries_item_list: list[tuple[ModuleVariableQuery, Callable[[list[Any]], None]]] = []
     for query_key, query_str in queries.items():
-        query = parse_pmql(query_str) 
+        query = parse_pmql(query_str)
         assert isinstance(query,  ModuleVariableQuery), "only support mvq"
         queries_item_list.append((query, partial(ctx.handle_result, key=query_key, to_cpu=to_cpu, to_cpu_ctx_creator=to_cpu_ctx_creator)))
     handle = install_module_bwd_hook_query(module, queries_item_list)
     try:
-        yield ctx 
+        yield ctx
     finally:
         handle.remove()
 
@@ -615,9 +615,9 @@ def _analysis_result(res: list[PthQueryResult], handler: Callable[[list[PthQuery
 
 @contextlib.contextmanager
 def module_analysis_context(module: Any, handler: Callable[[list[PthQueryResult]], None], /, **queries: str):
-    queries_item_list: list[tuple[Union[ModuleVariableQuery, ModuleStackQuery], Callable[[list[Any]], None]]] = []
+    queries_item_list: list[tuple[ModuleVariableQuery | ModuleStackQuery, Callable[[list[Any]], None]]] = []
     for query_key, query_str in queries.items():
-        query = parse_pmql(query_str) 
+        query = parse_pmql(query_str)
         assert isinstance(query, (ModuleVariableQuery, ModuleStackQuery)), "only support mvq and msq"
         queries_item_list.append((query, partial(_analysis_result, handler=handler)))
     handle = install_module_hook_query(module, queries_item_list)

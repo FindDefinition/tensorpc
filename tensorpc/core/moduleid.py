@@ -29,19 +29,19 @@ import importlib.machinery
 from tensorpc.constants import TENSORPC_FILE_NAME_PREFIX
 
 
-def get_qualname_of_type(klass: Union[Type, Callable]) -> str:
+def get_qualname_of_type(klass: type | Callable) -> str:
     module = klass.__module__
     if module == 'builtins':
         return klass.__qualname__  # avoid outputs like 'builtins.str'
     return module + '.' + klass.__qualname__
 
-def get_module_id_of_type(klass: Union[Type, Callable]) -> str:
+def get_module_id_of_type(klass: type | Callable) -> str:
     module = klass.__module__
     if module == 'builtins':
         return klass.__qualname__  # avoid outputs like 'builtins.str'
     return module + '::' + "::".join(klass.__qualname__.split("."))
 
-def get_mro_qualnames_of_type(klass: Type) -> Set[str]:
+def get_mro_qualnames_of_type(klass: type) -> set[str]:
     mros = inspect.getmro(klass)
     return set(get_qualname_of_type(mro) for mro in mros)
 
@@ -65,11 +65,11 @@ def get_function_qualname(obj: Callable):
 if sys.version_info >= (3, 10):
     _ClassInfo: TypeAlias = type | types.UnionType | tuple["_ClassInfo", ...]
 else:
-    _ClassInfo: TypeAlias = Union[type, Tuple["_ClassInfo", ...]]
+    _ClassInfo: TypeAlias = type | tuple["_ClassInfo", ...]
 
 
 def loose_isinstance(obj, _class_or_tuple: _ClassInfo):
-    """for reloaded code, the type of obj may be different from the 
+    """for reloaded code, the type of obj may be different from the
     type of the class in the current module.
     """
     obj_qnames = get_mro_qualnames_of_type(type(obj))
@@ -94,7 +94,7 @@ class InMemoryFSItem:
 class InMemoryFS:
 
     def __init__(self):
-        self.fs_dict: Dict[str, InMemoryFSItem] = {}
+        self.fs_dict: dict[str, InMemoryFSItem] = {}
 
     def add_file(self, path: str, content: str):
         self.fs_dict[path] = InMemoryFSItem(path, len(content), time.time(),
@@ -153,7 +153,7 @@ class TypeMeta:
     def module_id(self):
         return self.module_key + "::" + self.local_key
 
-    def get_reloaded_module(self, in_memory_fs: Optional[InMemoryFS] = None):
+    def get_reloaded_module(self, in_memory_fs: InMemoryFS | None = None):
         if not self.is_path:
             module = sys.modules.get(self.module_key, None)
             # use importlib to reload module
@@ -195,14 +195,14 @@ class TypeMeta:
 
     @staticmethod
     def get_local_type_from_module_dict_qualname(qualname: str,
-                                                 module_dict: Dict[str, Any]):
+                                                 module_dict: dict[str, Any]):
         parts = qualname.split(".")
         obj = module_dict[parts[0]]
         for part in parts[1:]:
             obj = getattr(obj, part)
         return obj
 
-    def get_local_type_from_module_dict(self, module_dict: Dict[str, Any]):
+    def get_local_type_from_module_dict(self, module_dict: dict[str, Any]):
         parts = self.local_key.split("::")
         obj = module_dict[parts[0]]
         for part in parts[1:]:
@@ -210,7 +210,7 @@ class TypeMeta:
         return obj
 
 
-def get_obj_type_meta(obj_type) -> Optional[TypeMeta]:
+def get_obj_type_meta(obj_type) -> TypeMeta | None:
     module_id = get_module_id_of_type(obj_type)
     # qualname = get_qualname_of_type(obj_type)
     # spec = importlib.util.find_spec(qualname.split(".")[0])
@@ -303,7 +303,7 @@ def get_object_type_from_module_id(module_id: str):
     return obj
 
 def import_dynamic_func(func_id_or_code: str, is_func_id: bool):
-    """Import runtime func from function id (mod1.mod2.mod3::SubClass::Func) or 
+    """Import runtime func from function id (mod1.mod2.mod3::SubClass::Func) or
     code (only use last func defined in code).
     If func id or code is a class, we assume it contains no argument.
     """
@@ -314,7 +314,7 @@ def import_dynamic_func(func_id_or_code: str, is_func_id: bool):
     else:
         func_code = func_id_or_code
         tree = ast.parse(func_code)
-        all_func_nodes: List[ast.FunctionDef] = []
+        all_func_nodes: list[ast.FunctionDef] = []
         for node in tree.body:
             if isinstance(node, ast.FunctionDef):
                 all_func_nodes.append(node)
@@ -329,4 +329,4 @@ def import_dynamic_func(func_id_or_code: str, is_func_id: bool):
     if inspect.isclass(func):
         # assume zero-arg functor
         func = func()
-    return func 
+    return func

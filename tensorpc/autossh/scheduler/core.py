@@ -1,7 +1,7 @@
 import dataclasses
 
 import enum
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Any
 from tensorpc.autossh.coretypes import SSHTarget
 from .constants import TMUX_SESSION_TASK_PREFIX, TMUX_SESSION_NAME_SPLIT
 
@@ -47,8 +47,8 @@ class ResourceType(enum.Enum):
 
 @dataclasses.dataclass
 class TaskOutput:
-    userdata: Dict[str, Any]
-    paths: List[str]
+    userdata: dict[str, Any]
+    paths: list[str]
     timestamp: int
     progress: float
 
@@ -57,13 +57,13 @@ class TaskOutput:
 class TaskState:
     status: TaskStatus
     progress: float
-    outputs: List[TaskOutput]
+    outputs: list[TaskOutput]
     pid: int
     exception_str: str
     # timestamp when updated
     timestamp: int = -1
     # resources used by this task such as GPUs.
-    resources: List[Tuple[ResourceType,
+    resources: list[tuple[ResourceType,
                           int]] = dataclasses.field(default_factory=list)
     tmux_pane_last_lines: str = ""
 
@@ -76,7 +76,7 @@ class Task:
     command: str
     # when provide params as list, this task
     # will be executed multiple times with different params
-    params: Optional[List[Dict[str, Any]]] = None
+    params: list[dict[str, Any]] | None = None
     # set by scheduler
     # if user provide a id, scheduler use this id, otherwise scheduler generate a uuid
     # if user submit a id that already exists, scheduler will run iff task is not running
@@ -87,20 +87,20 @@ class Task:
 
     num_gpu_used: int = 0
     # if user provide allowed targets, scheduler will only run this task on these targets
-    allowed_target_ips: Optional[List[str]] = None
+    allowed_target_ips: list[str] | None = None
     state: TaskState = dataclasses.field(
         default_factory=lambda: TaskState(TaskStatus.Pending, 0.0, [], -1, ""))
     # if false, the tmux session will be closed after task finished or failed,
     # user can't check the stdout or error message.
     keep_tmux_session: bool = True
 
-    name: Optional[str] = None
+    name: str | None = None
 
     desc: str = ""
 
     cwd: str = ""
 
-    tags: List[str] = dataclasses.field(default_factory=list)
+    tags: list[str] = dataclasses.field(default_factory=list)
 
     def empty_state(self):
         self.state = TaskState(TaskStatus.Pending, 0.0, [], -1, "")

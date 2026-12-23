@@ -18,7 +18,7 @@ from tensorpc.dock import observe_function
 
 class TestNodeNode0(UserObjTree):
 
-    def __init__(self, wh: Tuple[float, float], uid: str = "0") -> None:
+    def __init__(self, wh: tuple[float, float], uid: str = "0") -> None:
         super().__init__()
         self.uid = uid
         self.wh = wh

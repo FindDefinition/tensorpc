@@ -30,7 +30,7 @@ class CursorFrameLineResult(FrameEventBase):
 
 @dataclass
 class CodeFragTracerResult:
-    frame_results: List[FrameEventBase]
+    frame_results: list[FrameEventBase]
     line_result: CursorFrameLineResult
 
 
@@ -40,16 +40,16 @@ class TraceInfo:
     path: Path
     func_name: str
     func_lineno: int
-    expr: Union[str, ast.AST]
+    expr: str | ast.AST
     lineno: int
     is_attr: bool
     is_store: bool
-    assign_lineno_range: Optional[Tuple[int, int]] = None
+    assign_lineno_range: tuple[int, int] | None = None
 
 
 def get_trace_infos_from_coderange_item(
-        item: AstCacheItem, code_range: Tuple[int, int, int,
-                                              int]) -> Optional[TraceInfo]:
+        item: AstCacheItem, code_range: tuple[int, int, int,
+                                              int]) -> TraceInfo | None:
     func_nodes = item.query_func_def_nodes_by_lineno_range(
         code_range[0], code_range[2])
     if not func_nodes:
@@ -63,7 +63,7 @@ def get_trace_infos_from_coderange_item(
         func_lineno = min([d.lineno for d in deco_list])
 
     coderange_nodes = item.query_code_range_nodes(*code_range)
-    expr_or_attr_nodes: List[Union[ast.expr, ast.Attribute, ast.Name]] = []
+    expr_or_attr_nodes: list[ast.expr | ast.Attribute | ast.Name] = []
     has_attr = False
     code_range_length = code_range[3] - code_range[1]
     for n in coderange_nodes:
@@ -131,18 +131,18 @@ class TracerContext(object):
                  trace_info: TraceInfo,
                  *,
                  _frame_cnt: int = 1):
-        self.target_frames: Set[FrameType] = set()
+        self.target_frames: set[FrameType] = set()
         self.thread_local = threading.local()
         # code type -> (should trace, filter_res)
         self._frame_cnt = _frame_cnt
-        self._inner_frame_fnames: Set[str] = set(
+        self._inner_frame_fnames: set[str] = set(
             [TracerContext.__enter__.__code__.co_filename])
         self._trace_info = trace_info
         self._expr_found = False
-        self._trace_cur_assign_range: Optional[Tuple[int, int]] = None
+        self._trace_cur_assign_range: tuple[int, int] | None = None
 
-        self.result_call_stack: List[FrameEventBase] = []
-        self.result_line: Optional[CursorFrameLineResult] = None
+        self.result_call_stack: list[FrameEventBase] = []
+        self.result_line: CursorFrameLineResult | None = None
 
     def _filter_frame(self, frame: FrameType):
         frame_path = Path(frame.f_code.co_filename).resolve()
@@ -294,7 +294,7 @@ class TracerContext(object):
 class CursorFuncTracer:
     def __init__(self) -> None:
         self._ast_cache = AstCache()
-        self._cached_trace_file: Dict[str, Set[Path]] = {}
+        self._cached_trace_file: dict[str, set[Path]] = {}
 
     def _get_func_id(self, func: Callable):
         if inspect.ismethod(func):
@@ -305,14 +305,14 @@ class CursorFuncTracer:
     def prepare_func_trace(
             self,
             func: Callable,
-            args: Tuple,
-            kwargs: Dict[str, Any],
-            traced_folders: Optional[Set[Union[str, Path]]] = None,
-            max_depth: int = 10000) -> Tuple[List[FrameEventCall], Any]:
+            args: tuple,
+            kwargs: dict[str, Any],
+            traced_folders: set[str | Path] | None = None,
+            max_depth: int = 10000) -> tuple[list[FrameEventCall], Any]:
         func_id = self._get_func_id(func)
         with CallTracerContext(max_depth=max_depth, traced_folders=traced_folders) as ctx:
             func_res = func(*args, **kwargs)
-        
+
         self._cached_trace_file[func_id] = {
             Path(o.filename).resolve()
             for o in ctx.result_call_stack
@@ -322,10 +322,10 @@ class CursorFuncTracer:
     def run_trace_from_code_range(
             self,
             func: Callable,
-            args: Tuple,
-            kwargs: Dict[str, Any],
+            args: tuple,
+            kwargs: dict[str, Any],
             path: str,
-            code_range: Tuple[int, int, int, int]) -> Optional[CodeFragTracerResult]:
+            code_range: tuple[int, int, int, int]) -> CodeFragTracerResult | None:
         func_id = self._get_func_id(func)
         if func_id in self._cached_trace_file:
             if Path(path).resolve() not in self._cached_trace_file[func_id]:

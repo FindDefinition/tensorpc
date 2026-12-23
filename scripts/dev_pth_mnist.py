@@ -14,8 +14,8 @@ import torch.distributed as dist
 from torch.utils import _pytree as pytree
 
 from tensorpc.apps.distssh.client import TorchDistributedCkptClient, pth_control_point, PerfMonitorClient
-from tensorpc.apps.distssh.constants import TENSORPC_ENV_DISTSSH_URL_WITH_PORT
-import tensorpc 
+from tensorpc.apps.cm.constants import TENSORPC_ENV_CM_NODEMGR_URL_WITH_PORT
+import tensorpc
 def distributed_is_initialized():
     if distributed.is_available():
         if distributed.is_initialized():
@@ -24,22 +24,22 @@ def distributed_is_initialized():
 
 import contextlib
 from typing import Any, Dict, List, Optional, Tuple, cast
-import dataclasses 
+import dataclasses
 import contextvars
 import time as pytime
 
 class PerfContext:
     def __init__(self) -> None:
-        self._ns_stack: List[str] = []
-        self._measures: Dict[Tuple[str, ...], List[Tuple[torch.cuda.Event,
+        self._ns_stack: list[str] = []
+        self._measures: dict[tuple[str, ...], list[tuple[torch.cuda.Event,
                                                          torch.cuda.Event, Any]]] = {}
-        self._print_pair: List[Tuple[str, float]] = []
-        self.perf_result: Dict[Tuple[str, ...], List[float]] = {}
-        self.perf_result_timestamp_metadatas: Dict[Tuple[str, ...], List[tuple[int, int, Any]]] = {}
+        self._print_pair: list[tuple[str, float]] = []
+        self.perf_result: dict[tuple[str, ...], list[float]] = {}
+        self.perf_result_timestamp_metadatas: dict[tuple[str, ...], list[tuple[int, int, Any]]] = {}
 
-        self._enable_controlled_by_root: Optional[bool] = None
+        self._enable_controlled_by_root: bool | None = None
         self.perf_result_root: float = 0.0
-        self._first_event: Optional[torch.cuda.Event] = None
+        self._first_event: torch.cuda.Event | None = None
         self._first_cpu_timestamp: int = 0
 
     def get_last_name_perf_results(self) -> dict[str, list[float]]:
@@ -80,7 +80,7 @@ class PerfContext:
 
 
 PERF_CONTEXT: contextvars.ContextVar[
-    Optional[PerfContext]] = contextvars.ContextVar("perf_context",
+    PerfContext | None] = contextvars.ContextVar("perf_context",
                                                     default=None)
 
 
@@ -96,7 +96,7 @@ def __enter_perf_conetxt(perf_ctx: PerfContext):
 @contextlib.contextmanager
 def perf_context(name: str,
                  *,
-                 stream: Optional[torch.cuda.Stream] = None,
+                 stream: torch.cuda.Stream | None = None,
                  enable: bool = True,
                  print_result: bool = True,
                  control_child_enable: bool = False,
@@ -149,9 +149,9 @@ def perf_context(name: str,
     finally:
         ctx._ns_stack.pop()
     if is_root:
-        all_times: Dict[Tuple[str, ...], List[float]] = {}
-        all_timestamps: Dict[Tuple[str, ...], List[tuple[int, int, Any]]] = {}
-        assert ctx._first_event is not None 
+        all_times: dict[tuple[str, ...], list[float]] = {}
+        all_timestamps: dict[tuple[str, ...], list[tuple[int, int, Any]]] = {}
+        assert ctx._first_event is not None
         for key, data in ctx._measures.items():
             for pair in data:
                 pair[0].synchronize()
@@ -231,8 +231,8 @@ class Trainer(object):
         self.device = device
 
     def fit(self, epochs):
-        distssh_url = os.environ.get(TENSORPC_ENV_DISTSSH_URL_WITH_PORT)
-        assert distssh_url is not None 
+        distssh_url = os.environ.get(TENSORPC_ENV_CM_NODEMGR_URL_WITH_PORT)
+        assert distssh_url is not None
         with tensorpc.RemoteManager(distssh_url) as robj:
             ckpt_client = TorchDistributedCkptClient(robj, 4, 4, -1)
             # flash_ckpt_stream = torch.cuda.Stream()
@@ -401,7 +401,7 @@ def main():
     parser.add_argument('--batch-size', type=int, default=128)
     args = parser.parse_args()
     world_size = os.environ.get('WORLD_SIZE')
-    assert world_size is not None 
+    assert world_size is not None
     if args.no_cuda:
         local_rank = int(os.environ["LOCAL_RANK"])
         dist.init_process_group("gloo", rank=local_rank)

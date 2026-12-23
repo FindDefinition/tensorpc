@@ -27,9 +27,8 @@ import traceback
 import numpy as np
 
 from tensorpc import compat
-from tensorpc.constants import TENSORPC_PORT_MAX_TRY
 from tensorpc.core.defs import ServiceDef
-from tensorpc.core.server_core import ProtobufServiceCore, ServerDistributedMeta, ServerMeta
+from tensorpc.core.server_core import ProtobufServiceCore, ServerMeta, ServeOptions
 from tensorpc.core.serviceunit import ServiceEventType
 from tensorpc.protos_export import remote_object_pb2 as remote_object_pb2
 from tensorpc.protos_export import rpc_message_pb2
@@ -40,11 +39,9 @@ from tensorpc.core.httpservers import aiohttp_impl as httpserver
 # from tensorpc.core.httpservers import blacksheep_impl as httpserver
 import aiohttp
 
-from tensorpc.utils.wait_tools import get_free_ports
+from tensorpc.utils.wait_tools import get_free_ports, get_primary_ip
 
 LOGGER = get_logger("tensorpc.aioserver", log_time_format="[%x %X]")
-
-_ONE_DAY_IN_SECONDS = 60 * 60 * 24
 
 
 class AsyncRemoteObjectService(remote_object_pb2_grpc.RemoteObjectServicer):
@@ -102,7 +99,7 @@ class AsyncRemoteObjectService(remote_object_pb2_grpc.RemoteObjectServicer):
                 yield res
         except:
             traceback.print_exc()
-            raise 
+            raise
 
     async def RemoteStreamCall(self, request_iterator, context):
         async for res in self.server_core.remote_stream_call_async(
@@ -114,7 +111,7 @@ class AsyncRemoteObjectService(remote_object_pb2_grpc.RemoteObjectServicer):
             return await self.server_core.client_stream_async(request_iterator)
         except:
             traceback.print_exc()
-            raise 
+            raise
 
     async def BiStreamRemoteCall(self, request_iterator, context):
         try:
@@ -171,46 +168,36 @@ _cleanup_coroutines = []
 
 async def serve_service(
         service: AsyncRemoteObjectService,
-        wait_time=-1,
-        port=50051,
-        length=-1,
-        is_local=False,
-        max_threads=10,
-        process_id=-1,
-        ssl_key_path: str = "",
-        ssl_crt_path: str = "",
-        grpc_options: Optional[List[Tuple[str, Union[str, int]]]] = None,
-        start_thread_ev: Optional[threading.Event] = None,
-        max_port_retry: int = TENSORPC_PORT_MAX_TRY):
+        grpc_options: list[tuple[str, str | int]] | None = None,
+        start_thread_ev: threading.Event | None = None):
     assert isinstance(service, AsyncRemoteObjectService)
-    if is_local and process_id >= 0:
+    opts = service.server_core.serve_options
+    if opts.is_local and opts.process_id >= 0:
         if hasattr(os, "sched_setaffinity"):
             # lock process to cpu to increase performance.
             LOGGER.info("lock worker {} to core {}".format(
-                process_id, process_id))
-            os.sched_setaffinity(0, [process_id])
-    wait_interval = _ONE_DAY_IN_SECONDS
-    if wait_time > 0:
-        wait_interval = wait_time
-    options = []
-    if length > 0:
-        options = [('grpc.max_send_message_length', length * 1024 * 1024),
-                   ('grpc.max_receive_message_length', length * 1024 * 1024)]
-    options.append(('grpc.so_reuseport', 0))
+                opts.process_id, opts.process_id))
+            os.sched_setaffinity(0, [opts.process_id])
+    chan_opts: list[tuple[str, str | int]] = []
+    if opts.length > 0:
+        chan_opts = [('grpc.max_send_message_length', opts.length * 1024 * 1024),
+                     ('grpc.max_receive_message_length', opts.length * 1024 * 1024)]
+    chan_opts.append(('grpc.so_reuseport', 0))
     if grpc_options is not None:
-        options = grpc_options  # override
-    server = grpc.aio.server(options=options)
+        chan_opts = grpc_options  # override
+    server = grpc.aio.server(options=chan_opts)
     remote_object_pb2_grpc.add_RemoteObjectServicer_to_server(service, server)
     credentials = None
-    if ssl_key_path != "" and ssl_key_path != "":
-        with open(ssl_key_path, "rb") as f:
+    if opts.ssl_key_path != "" and opts.ssl_crt_path != "":
+        with open(opts.ssl_key_path, "rb") as f:
             private_key = f.read()
-        with open(ssl_crt_path, "rb") as f:
+        with open(opts.ssl_crt_path, "rb") as f:
             certificate_chain = f.read()
         credentials = grpc.ssl_server_credentials([(private_key,
                                                     certificate_chain)])
 
-    for i in range(max_port_retry):
+    port = opts.port
+    for i in range(opts.max_port_retry):
         if port == -1:
             port = get_free_ports(1)[0]
         url = '[::]:{}'.format(port)
@@ -219,7 +206,7 @@ async def serve_service(
                 server.add_secure_port(url, credentials)
             else:
                 server.add_insecure_port(url)
-            LOGGER.warning("server started at {}".format(url))
+            LOGGER.warning("server started at {}({})".format(url, get_primary_ip()))
             break
         except:
             traceback.print_exc()
@@ -228,12 +215,13 @@ async def serve_service(
         raise RuntimeError("Cannot find free port")
     server_core = service.server_core
     server_core._set_port(port)
-    await server_core.run_event_async(ServiceEventType.BeforeServerStart)
+    with server_core.enter_exec_context(is_loopback_call=True):
+        await server_core.run_event_async(ServiceEventType.BeforeServerStart)
     if start_thread_ev is not None:
         start_thread_ev.set()
     await server.start()
-    loop = asyncio.get_running_loop()
-    await server_core.run_event_async(ServiceEventType.AfterServerStart)
+    with server_core.enter_exec_context(is_loopback_call=True):
+        await server_core.run_event_async(ServiceEventType.AfterServerStart)
 
     async def server_graceful_shutdown():
         # Shuts down the server with 5 seconds of grace period. During the
@@ -249,45 +237,32 @@ async def serve_service(
     # this may be run in keyboard handler.
     async with server_core._shutdown_handler_lock:
         if not server_core._is_exit_async_run:
-            await server_core.run_event_async(ServiceEventType.Exit)
+            with server_core.enter_exec_context(is_loopback_call=True):
+                await server_core.run_event_async(ServiceEventType.Exit)
             server_core._is_exit_async_run = True
 
 
-async def serve_with_http_async(server_core: ProtobufServiceCore,
-                                url: str,
-                                wait_time=-1,
-                                port=50051,
-                                http_port=50052,
-                                length=-1,
-                                is_local=False,
-                                max_threads=10,
-                                process_id=-1,
-                                ssl_key_path: str = "",
-                                ssl_crt_path: str = "",
-                                max_port_retry: int = TENSORPC_PORT_MAX_TRY):
-    smeta = ServerMeta(port=port, http_port=http_port)
+async def serve_with_http_async(server_core: ProtobufServiceCore):
+    opts = server_core.serve_options
+    http_port = opts.resolved_http_port()
 
-    # server_core = ProtobufServiceCore(url, service_def, False, smeta)
     async with aiohttp.ClientSession() as sess:
         server_core.init_http_client_session(sess)
 
-        url = '[::]:{}'.format(port)
         with server_core.enter_global_context():
             with server_core.enter_exec_context(is_loopback_call=True):
                 await server_core._init_async_members()
                 await server_core.run_event_async(ServiceEventType.Init)
-            service = AsyncRemoteObjectService(server_core, is_local, length)
-            grpc_task = serve_service(service, wait_time, port, length,
-                                      is_local, max_threads, process_id,
-                                      ssl_key_path, ssl_crt_path,
-                                      max_port_retry=max_port_retry)
+            service = AsyncRemoteObjectService(server_core, opts.is_local,
+                                              opts.length)
+            grpc_task = serve_service(service)
             http_task = httpserver.serve_service_core_task(
                 server_core,
                 http_port,
                 is_sync=False,
                 standalone=False,
-                ssl_key_path=ssl_key_path,
-                ssl_crt_path=ssl_crt_path)
+                ssl_key_path=opts.ssl_key_path,
+                ssl_crt_path=opts.ssl_crt_path)
             return await asyncio.gather(grpc_task, http_task)
 
 
@@ -303,82 +278,38 @@ async def run_exit_async(server_core: ProtobufServiceCore):
                         server_core._is_exit_async_run = True
 
 async def serve_async(sc: ProtobufServiceCore,
-                      wait_time=-1,
-                      port=50051,
-                      length=-1,
-                      is_local=False,
-                      max_threads=10,
-                      process_id=-1,
-                      ssl_key_path: str = "",
-                      ssl_crt_path: str = "",
-                      start_thread_ev: Optional[threading.Event] = None,
-                      max_port_retry: int = TENSORPC_PORT_MAX_TRY):
+                      start_thread_ev: threading.Event | None = None):
     server_core = sc
+    opts = server_core.serve_options
     with server_core.enter_global_context():
         with server_core.enter_exec_context(is_loopback_call=True):
             await server_core._init_async_members()
             await server_core.run_event_async(ServiceEventType.Init)
-        service = AsyncRemoteObjectService(server_core, is_local, length)
-        grpc_task = serve_service(service, wait_time, port, length, is_local,
-                                  max_threads, process_id, ssl_key_path,
-                                  ssl_crt_path, start_thread_ev=start_thread_ev,
-                                  max_port_retry=max_port_retry)
-
-        return await grpc_task
+        service = AsyncRemoteObjectService(server_core, opts.is_local,
+                                          opts.length)
+        return await serve_service(service, start_thread_ev=start_thread_ev)
 
 
-def serve(service_def: ServiceDef,
-          wait_time=-1,
-          port=50051,
-          length=-1,
-          is_local=False,
-          max_threads=10,
-          process_id=-1,
-          ssl_key_path: str = "",
-          ssl_crt_path: str = "",
-          create_loop: bool = False,
-          max_port_retry: int = TENSORPC_PORT_MAX_TRY,
-          dist_meta: Optional[ServerDistributedMeta] = None):
-    url = '[::]:{}'.format(port)
-    smeta = ServerMeta(port=port, http_port=-1)
-    server_core = ProtobufServiceCore(url, service_def, False, smeta, dist_meta)
-    return serve_service_core(server_core, wait_time, length, is_local,
-                              max_threads, process_id, ssl_key_path, ssl_crt_path,
-                              max_port_retry=max_port_retry,
-                              dist_meta=dist_meta)
+def serve(service_def: ServiceDef, options: ServeOptions | None = None):
+    if options is None:
+        options = ServeOptions()
+    url = '[::]:{}'.format(options.port)
+    smeta = ServerMeta(port=options.port, http_port=-1)
+    server_core = ProtobufServiceCore(url, service_def, False, smeta,
+                                      options.dist_meta, options)
+    return serve_service_core(server_core)
 
 def serve_service_core(service_core: ProtobufServiceCore,
-          wait_time=-1,
-          length=-1,
-          is_local=False,
-          max_threads=10,
-          process_id=-1,
-          ssl_key_path: str = "",
-          ssl_crt_path: str = "",
-          create_loop: bool = False,
-          start_thread_ev: Optional[threading.Event] = None,
-          max_port_retry: int = TENSORPC_PORT_MAX_TRY,
-          dist_meta: Optional[ServerDistributedMeta] = None):
-    # url = '[::]:{}'.format(port)
-    # smeta = ServerMeta(port=port, http_port=-1)
-    # server_core = ProtobufServiceCore(url, service_def, False, smeta)
-    if create_loop:
+                       start_thread_ev: threading.Event | None = None):
+    opts = service_core.serve_options
+    if opts.create_loop:
         loop = asyncio.new_event_loop()
     else:
         loop = asyncio.get_event_loop()
     try:
         service_core._loop = loop
         loop.run_until_complete(
-            serve_async(service_core,
-                        port=service_core.server_meta.port,
-                        length=length,
-                        is_local=is_local,
-                        max_threads=max_threads,
-                        process_id=process_id,
-                        ssl_key_path=ssl_key_path,
-                        ssl_crt_path=ssl_crt_path,
-                        start_thread_ev=start_thread_ev,
-                        max_port_retry=max_port_retry))
+            serve_async(service_core, start_thread_ev=start_thread_ev))
     except KeyboardInterrupt:
         loop.run_until_complete(run_exit_async(service_core))
         print("shutdown by keyboard interrupt")
@@ -387,52 +318,33 @@ def serve_service_core(service_core: ProtobufServiceCore,
             loop.run_until_complete(*_cleanup_coroutines)
             _cleanup_coroutines.pop()
         service_core._loop = None
-        if create_loop:
+        if opts.create_loop:
             loop.close()
-        if dist_meta is not None:
-            dist_meta.cleanup()
+        if opts.dist_meta is not None:
+            opts.dist_meta.cleanup()
 
 
 # import uvloop
-def serve_with_http(service_def: ServiceDef,
-                    wait_time=-1,
-                    port=50051,
-                    http_port=50052,
-                    length=-1,
-                    is_local=False,
-                    max_threads=10,
-                    process_id=-1,
-                    ssl_key_path: str = "",
-                    ssl_crt_path: str = "",
-                    max_port_retry: int = TENSORPC_PORT_MAX_TRY,
-                    dist_meta: Optional[ServerDistributedMeta] = None):
-    url = '[::]:{}'.format(port)
-    smeta = ServerMeta(port=port, http_port=http_port)
-    server_core = ProtobufServiceCore(url, service_def, False, smeta, dist_meta)
+def serve_with_http(service_def: ServiceDef, options: ServeOptions | None = None):
+    if options is None:
+        options = ServeOptions()
+    http_port = options.resolved_http_port()
+    url = '[::]:{}'.format(options.port)
+    smeta = ServerMeta(port=options.port, http_port=http_port)
+    server_core = ProtobufServiceCore(url, service_def, False, smeta,
+                                      options.dist_meta, options)
     loop = asyncio.get_event_loop()
     try:
         # uvloop.install()
         # print("UVLOOP")
         server_core._loop = loop
-        loop.run_until_complete(
-            serve_with_http_async(server_core,
-                                  url,
-                                  wait_time=wait_time,
-                                  port=port,
-                                  http_port=http_port,
-                                  length=length,
-                                  is_local=is_local,
-                                  max_threads=max_threads,
-                                  process_id=process_id,
-                                  ssl_key_path=ssl_key_path,
-                                  ssl_crt_path=ssl_crt_path,
-                                  max_port_retry=max_port_retry))
+        loop.run_until_complete(serve_with_http_async(server_core))
     except KeyboardInterrupt:
         loop.run_until_complete(run_exit_async(server_core))
         print("shutdown by keyboard interrupt")
     finally:
         if _cleanup_coroutines:
             loop.run_until_complete(*_cleanup_coroutines)
-        server_core._loop = None 
-        if dist_meta is not None:
-            dist_meta.cleanup()
+        server_core._loop = None
+        if options.dist_meta is not None:
+            options.dist_meta.cleanup()

@@ -1,7 +1,7 @@
 import abc
 import asyncio
 from collections.abc import Sequence
-from typing import Any, Callable, Optional, Union 
+from typing import Any, Callable, Optional, Union
 from tensorpc.apps.cflow.model import ComputeFlowDrafts, ComputeFlowModel, ComputeFlowModelRoot, ComputeNodeModel, ComputeNodeRuntime
 from tensorpc.apps.cflow.executors.base import NodeExecutorBase
 from tensorpc.dock.components import mui
@@ -17,15 +17,15 @@ class SchedulerBase(abc.ABC):
         ...
 
     @abc.abstractmethod
-    def assign_node_executor(self, nodes: Sequence[ComputeNodeModel], executors: Sequence[NodeExecutorBase]) -> dict[str, Union[NodeExecutorBase, Callable[[ComputeNodeModel], NodeExecutorBase]]]:
+    def assign_node_executor(self, nodes: Sequence[ComputeNodeModel], executors: Sequence[NodeExecutorBase]) -> dict[str, NodeExecutorBase | Callable[[ComputeNodeModel], NodeExecutorBase]]:
         ...
 
     @abc.abstractmethod
-    async def schedule(self, flow: ComputeFlowModel, 
-                        node_inputs: dict[str, dict[str, Any]], 
+    async def schedule(self, flow: ComputeFlowModel,
+                        node_inputs: dict[str, dict[str, Any]],
                         executors: Sequence[NodeExecutorBase],
                         executor_term_buffers: dict[str, TerminalBuffer],
-                        shutdown_ev: asyncio.Event) -> Optional[asyncio.Task]:
+                        shutdown_ev: asyncio.Event) -> asyncio.Task | None:
         """Schedule nodes with its args.
 
         Args:
@@ -33,7 +33,7 @@ class SchedulerBase(abc.ABC):
             node_inputs: The inputs for each node.
             executors: The executors to run the nodes.
             executor_term_buffers: The terminal buffers for executor with SSH Terminal.
-                the Main UI will create buffers in init. temp executors need 
+                the Main UI will create buffers in init. temp executors need
                 to add its buffer to this dict temporarily.
             shutdown_ev: An event to signal shutdown.
         """

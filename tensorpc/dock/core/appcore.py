@@ -31,12 +31,12 @@ if TYPE_CHECKING:
     from ..flowapp.app import App, EditableApp
     from .component import Component, AppEvent
 
-CORO_NONE = Union[Coroutine[None, None, None], None]
-CORO_ANY: TypeAlias = Union[Coroutine[None, None, Any], Any]
+CORO_NONE = Coroutine[None, None, None] | None
+CORO_ANY: TypeAlias = Coroutine[None, None, Any] | Any
 
-EventDataType: TypeAlias = Union[int, str]
+EventDataType: TypeAlias = int | str
 
-SimpleEventType: TypeAlias = Union[Tuple[EventDataType, Any], Tuple[EventDataType, Any, Optional[str]]]
+SimpleEventType: TypeAlias = tuple[EventDataType, Any] | tuple[EventDataType, Any, str | None]
 T = TypeVar("T")
 
 T_comp = TypeVar("T_comp")
@@ -48,21 +48,21 @@ class Event:
     data: Any
     # only used for data model component such as table.
     # key indicates the id of template item.
-    keys: Union[Undefined, List[str]] = undefined
+    keys: Undefined | list[str] = undefined
     # for template control components.
-    indexes: Union[Undefined, List[int]] = undefined
+    indexes: Undefined | list[int] = undefined
 
-    def get_keys_checked(self) -> List[str]:
+    def get_keys_checked(self) -> list[str]:
         assert not isinstance(self.keys, Undefined)
         return self.keys
 
-    def get_indexes_checked(self) -> List[int]:
+    def get_indexes_checked(self) -> list[int]:
         assert not isinstance(self.indexes, Undefined)
         return self.indexes
 
 class EventHandler:
 
-    def __init__(self, cb: Callable, simple_event: bool = True, converter: Optional[Callable[[Any], Any]] = None) -> None:
+    def __init__(self, cb: Callable, simple_event: bool = True, converter: Callable[[Any], Any] | None = None) -> None:
         self.cb = cb
         self.simple_event = simple_event
         self.converter = converter
@@ -104,17 +104,17 @@ class EventHandler:
 class EventHandlers:
 
     def __init__(self,
-                 handlers: List[EventHandler],
+                 handlers: list[EventHandler],
                  stop_propagation: bool = False,
-                 throttle: Optional[NumberType] = None,
-                 debounce: Optional[NumberType] = None,
+                 throttle: NumberType | None = None,
+                 debounce: NumberType | None = None,
                  backend_only: bool = False,
                  simple_event: bool = True,
-                 update_ops: Optional[list[Any]] = None,
-                 key_codes: Optional[list[str]] = None,
+                 update_ops: list[Any] | None = None,
+                 key_codes: list[str] | None = None,
                  set_pointer_capture: bool = False,
                  release_pointer_capture: bool = False,
-                 key_hold_interval_delay: Optional[NumberType] = None) -> None:
+                 key_hold_interval_delay: NumberType | None = None) -> None:
 
         self.handlers = handlers
         self.stop_propagation = stop_propagation
@@ -131,7 +131,7 @@ class EventHandlers:
         self.key_hold_interval_delay = key_hold_interval_delay
 
     def to_dict(self):
-        res: Dict[str, Any] = {
+        res: dict[str, Any] = {
             "stopPropagation": self.stop_propagation,
         }
         if self.debounce is not None:
@@ -192,25 +192,25 @@ class EventHandlingContext:
 
     def __init__(self, uid: UniqueTreeIdForComp) -> None:
         self.comp_uid = uid
-        self.delayed_callbacks: List[Callable[[], CORO_ANY]] = []
+        self.delayed_callbacks: list[Callable[[], CORO_ANY]] = []
 
 
 APP_CONTEXT_VAR: contextvars.ContextVar[
-    Optional[AppContext]] = contextvars.ContextVar("flowapp_context",
+    AppContext | None] = contextvars.ContextVar("flowapp_context",
                                                    default=None)
 
 EVENT_HANDLING_CONTEXT_VAR: contextvars.ContextVar[
-    Optional[EventHandlingContext]] = contextvars.ContextVar("flowapp_event_context",
+    EventHandlingContext | None] = contextvars.ContextVar("flowapp_event_context",
                                                    default=None)
 
 
-def get_app_context() -> Optional[AppContext]:
+def get_app_context() -> AppContext | None:
     return APP_CONTEXT_VAR.get()
 
-def get_event_handling_context() -> Optional[EventHandlingContext]:
+def get_event_handling_context() -> EventHandlingContext | None:
     return EVENT_HANDLING_CONTEXT_VAR.get()
 
-_BATCH_EVENT_CONTEXT: contextvars.ContextVar[Optional["AppEvent"]] = contextvars.ContextVar("BatchEventContext", default=None)
+_BATCH_EVENT_CONTEXT: contextvars.ContextVar["AppEvent | None"] = contextvars.ContextVar("BatchEventContext", default=None)
 
 @contextlib.contextmanager
 def enter_batch_event_context(event: "AppEvent"):
@@ -289,24 +289,23 @@ def enqueue_delayed_callback(cb: Callable[[], CORO_ANY]):
     ctx.delayed_callbacks.append(cb)
 
 def find_component(
-        type: Type[T_comp],
-        validator: Optional[Callable[[T_comp],
-                                     bool]] = None) -> Optional[T_comp]:
+        type: type[T_comp],
+        validator: Callable[[T_comp], bool] | None = None) -> T_comp | None:
     appctx = get_app_context()
     assert appctx is not None, "you must use this function in app"
     return appctx.app.find_component(type, validator)
 
 
 def find_all_components(
-        type: Type[T_comp],
+        type: type[T_comp],
         check_nested: bool = False,
-        validator: Optional[Callable[[T_comp], bool]] = None) -> List[T_comp]:
+        validator: Callable[[T_comp], bool] | None = None) -> list[T_comp]:
     appctx = get_app_context()
     assert appctx is not None, "you must use this function in app"
     return appctx.app.find_all_components(type, check_nested, validator)
 
 
-def find_component_by_uid(uid: str) -> Optional["Component"]:
+def find_component_by_uid(uid: str) -> "Component | None":
     appctx = get_app_context()
     assert appctx is not None, "you must use this function in app"
     try:
@@ -316,7 +315,7 @@ def find_component_by_uid(uid: str) -> Optional["Component"]:
 
 
 def find_component_by_uid_with_type_check(
-        uid: str, type: Type[T_comp]) -> Optional[T_comp]:
+        uid: str, type: type[T_comp]) -> T_comp | None:
     appctx = get_app_context()
     assert appctx is not None, "you must use this function in app"
     try:
@@ -369,9 +368,9 @@ class _CompReloadMeta:
     cb_qualname: str
 
 
-def create_reload_metas(uid_to_comp: Dict[str, "Component"], path: str):
+def create_reload_metas(uid_to_comp: dict[str, "Component"], path: str):
     path_resolve = str(Path(path).resolve())
-    metas: List[_CompReloadMeta] = []
+    metas: list[_CompReloadMeta] = []
     for k, v in uid_to_comp.items():
         # try:
         #     # if comp is inside tensorpc official, ignore it.

@@ -43,7 +43,7 @@ from tensorpc.dock.components.plus.styles import get_tight_icon_tab_theme_horizo
 from tensorpc.dock.flowapp.appstorage import AppDraftFileStoreBackend
 
 from tensorpc.apps.mls.backends import tritonstd
-import numpy as np 
+import numpy as np
 from tensorpc.core import dataclass_dispatch as dataclasses
 from tensorpc.dock.core.appcore import AppSpecialEventType
 from tensorpc.dock.vscode.coretypes import VscodeTensorpcMessage, VscodeTensorpcMessageType
@@ -60,7 +60,7 @@ class EditorActions(enum.Enum):
 class ExprTraceData:
     for_steps: tuple[int, ...]
     grid_id: int
-    value: Union[tritonstd.Tensor, int, float, bool]
+    value: tritonstd.Tensor | int | float | bool
 
 @dataclasses.dataclass(kw_only=True, config=dataclasses.PyDanticConfigForAnyObject)
 class LocalMatrix(Matrix):
@@ -71,9 +71,9 @@ class LocalMatrix(Matrix):
 class LocalMemoryModel:
     matrix: LocalMatrix
     minimap: plus.hud.MinimapModel
-    hover: Optional[str] = None
+    hover: str | None = None
 
-    @classmethod 
+    @classmethod
     def empty(cls):
         return cls(
             matrix=LocalMatrix.empty(),
@@ -90,9 +90,9 @@ class ExprTraceMemoryModel:
     labels: list[LabelWithId]
     minimap: plus.hud.MinimapModel
     title: str = "expr trace"
-    hover: Optional[str] = None
+    hover: str | None = None
 
-    @staticmethod 
+    @staticmethod
     def empty():
         return ExprTraceMemoryModel(
             matrices=[],
@@ -212,9 +212,9 @@ class MatrixTableContainer(mui.TooltipFlexBox):
 
 @dataclasses.dataclass(kw_only=True)
 class TritonSimThreadStateModel:
-    label: str 
+    label: str
     is_paused: bool = False
-    cur_local_tensor_id: Optional[tuple[str, str]] = None
+    cur_local_tensor_id: tuple[str, str] | None = None
 
 @dataclasses.dataclass(kw_only=True, config=dataclasses.PyDanticConfigForAnyObject)
 class TritonSimModel:
@@ -232,7 +232,7 @@ class TritonSimModel:
     local_mat: LocalMemoryModel = dataclasses.field(default_factory=LocalMemoryModel.empty)
     expr_trace_matrices: ExprTraceMemoryModel
     thread_options: Annotated[list[TritonSimThreadStateModel], DraftFieldMeta(is_store_external=True)]  = dataclasses.field(default_factory=list)
-    cur_thread_option: Annotated[Optional[TritonSimThreadStateModel], DraftFieldMeta(is_store_external=True)] = None
+    cur_thread_option: Annotated[TritonSimThreadStateModel | None, DraftFieldMeta(is_store_external=True)] = None
 
     @pfl.js.mark_js_compilable
     def _on_hover_pfl_single(self, data: three.PointerEvent):
@@ -277,7 +277,7 @@ class TritonSimModel:
     @pfl.js.mark_js_compilable
     def _on_matrix_table_elem_enter_pfl(self, data: three.PointerEvent):
         if data.dataIndexes:
-            dataIndexes = pfl.compiler_remove_optional(data.dataIndexes)
+            dataIndexes = pfl.compiler.remove_optional(data.dataIndexes)
             local_mat = self.expr_trace_matrices.matrices[dataIndexes[0]]
             for mat in self.expr_trace_matrices.matrices:
                 mat.hovered = False
@@ -286,7 +286,7 @@ class TritonSimModel:
     @pfl.js.mark_js_compilable
     def _on_matrix_table_elem_click_pfl(self, data: three.PointerEvent):
         if data.dataIndexes:
-            dataIndexes = pfl.compiler_remove_optional(data.dataIndexes)
+            dataIndexes = pfl.compiler.remove_optional(data.dataIndexes)
             local_mat = self.expr_trace_matrices.matrices[dataIndexes[0]]
             for mat in self.expr_trace_matrices.matrices:
                 mat.selected = False
@@ -316,7 +316,7 @@ class TritonSimModel:
     @pfl.js.mark_js_compilable
     def _on_matrix_table_elem_hover_pfl(self, data: three.PointerEvent):
         if data.dataIndexes:
-            dataIndexes = pfl.compiler_remove_optional(data.dataIndexes)
+            dataIndexes = pfl.compiler.remove_optional(data.dataIndexes)
             local_mat = self.expr_trace_matrices.matrices[dataIndexes[0]]
             # hover vis
             point_unified_x = data.pointLocal[0] + 0.5
@@ -372,12 +372,12 @@ class TritonSimModel:
     def _on_hover_leave_pfl_single(self, data: three.PointerEvent):
         self.local_mat.hover = None
         for global_key, mat in self.global_mem.matrices.items():
-            # mat.temp_fill_pos = None 
+            # mat.temp_fill_pos = None
             # mat.temp_fill_color = None
             mat.temp_aabb_line_pos = None
             mat.temp_aabb_line_size = None
 
-    def get_global_fill(self, global_key: str, inds: np.ndarray, is_persist: bool = True, color_advance: Optional[np.ndarray] = None):
+    def get_global_fill(self, global_key: str, inds: np.ndarray, is_persist: bool = True, color_advance: np.ndarray | None = None):
         global_mat = self.global_mem.matrices[global_key]
         return global_mat.get_global_fill(global_key, inds, is_persist=is_persist, color_advance=color_advance)
 
@@ -414,8 +414,7 @@ def get_key_from_prefix_data(prefix: InlineCompPrefix, data: str) -> str:
     """
     return f"{prefix.value}-{data}"
 
-_WATCHDOG_MODIFY_EVENT_TYPES = Union[watchdog.events.DirModifiedEvent,
-                                     watchdog.events.FileModifiedEvent]
+_WATCHDOG_MODIFY_EVENT_TYPES = watchdog.events.DirModifiedEvent | watchdog.events.FileModifiedEvent
 
 class _WatchDogForKernelFile(watchdog.events.FileSystemEventHandler):
 
@@ -437,7 +436,7 @@ class _WatchDogForKernelFile(watchdog.events.FileSystemEventHandler):
                     src_path = src_path.decode("utf-8")
                 cur_mtime = Path(src_path).stat().st_mtime
                 if cur_mtime == self._ignore_mtime and self._ignore_mtime != -1:
-                    return 
+                    return
                 # print(f"File modified: {src_path}, mtime: {cur_mtime}, ignore_mtime: {self._ignore_mtime}")
                 self._ignore_mtime = cur_mtime
                 return self._on_modified(event)
@@ -454,11 +453,11 @@ def _temp_module_path_getter(fn: Any, path_editor: str, code_editor: str):
 
 @dataclasses_plain.dataclass
 class TritonKernelManagerState:
-    fn: Callable 
-    cur_fn_name: str 
+    fn: Callable
+    cur_fn_name: str
     fn_names: list[str]
-    path: str 
-    content: str 
+    path: str
+    content: str
     content_lines: list[str]
     lib: pfl.PFLLibrary
     module_dict: dict[str, Any]
@@ -467,12 +466,12 @@ class TritonKernelManagerState:
     expr_trace_runner: tritonstd.TritonKernelRunner
     finder_dict: dict[str, pfl.PFLTreeNodeFinder]
     expr_finder_dict: dict[str, pfl.PFLTreeExprFinder]
-    runner_task: Optional[asyncio.Task] = None
-    expr_trace_task: Optional[asyncio.Task] = None
-    mapper_new_to_old: Optional[SCDItem] = None
-    watchdog_watcher: Optional[_WatchDogForKernelFile] = None
-    watchdog_observer: Optional[Any] = None
-    bkpts: Optional[list[mui.MonacoBreakpoint]] = None
+    runner_task: asyncio.Task | None = None
+    expr_trace_task: asyncio.Task | None = None
+    mapper_new_to_old: SCDItem | None = None
+    watchdog_watcher: _WatchDogForKernelFile | None = None
+    watchdog_observer: Any | None = None
+    bkpts: list[mui.MonacoBreakpoint] | None = None
 
     def setup_watchdog(self, handler: Callable[[_WATCHDOG_MODIFY_EVENT_TYPES], None], ignore_mtime: float) -> None:
         assert self.watchdog_observer is None and self.watchdog_watcher is None
@@ -485,14 +484,14 @@ class TritonKernelManagerState:
         if self.watchdog_observer is not None:
             self.watchdog_observer.stop()
             self.watchdog_observer.join()
-        self.watchdog_observer = None 
+        self.watchdog_observer = None
         if self.watchdog_watcher is not None:
             self.watchdog_watcher._disable = True
         self.watchdog_watcher = None
 
     def switch_lib_in_same_file(self, new_fn_name: str):
         new_fn = self.module_dict[new_fn_name]
-        runner = tritonstd.parse_triton_compilable_to_runner(new_fn, do_meta_eval=True, 
+        runner = tritonstd.parse_triton_compilable_to_runner(new_fn, do_meta_eval=True,
             # module_code_path_getter=lambda x: (self.content, self.path)
             module_code_path_getter=partial(_temp_module_path_getter, path_editor=self.path, code_editor=self.content)
             )
@@ -501,7 +500,7 @@ class TritonKernelManagerState:
         finder_dict: dict[str, pfl.PFLTreeNodeFinder] = {}
         expr_finder_dict: dict[str, pfl.PFLTreeExprFinder] = {}
         for k, v in lib.all_compiled.items():
-            finder_dict[k] = pfl.PFLTreeNodeFinder(v, (pfl.PFLName, pfl.PFLAttribute, pfl.PFLArg)) 
+            finder_dict[k] = pfl.PFLTreeNodeFinder(v, (pfl.PFLName, pfl.PFLAttribute, pfl.PFLArg))
             expr_finder_dict[k] = pfl.PFLTreeExprFinder(v)
         self.fn = new_fn
         self.cur_fn_name = new_fn_name
@@ -513,12 +512,12 @@ class TritonKernelManagerState:
         self.mapper_new_to_old = None
 
 class TritonKernelManager:
-    def __init__(self, item: AstCacheItem, path: str, lineno: int, fn_name: Optional[str] = None, bkpts: Optional[list[mui.MonacoBreakpoint]] = None,
-            fixed_inline_env: Optional[TritonInlineRunEnv] = None):
-        self._compiled_tmp_file_path: Optional[str] = None
+    def __init__(self, item: AstCacheItem, path: str, lineno: int, fn_name: str | None = None, bkpts: list[mui.MonacoBreakpoint] | None = None,
+            fixed_inline_env: TritonInlineRunEnv | None = None):
+        self._compiled_tmp_file_path: str | None = None
         if fn_name is None:
             func_nodes = find_toplevel_func_node_container_by_lineno(cast(ast.Module, item.tree), lineno)
-            assert func_nodes is not None 
+            assert func_nodes is not None
 
             fn_node = func_nodes[-1]
             assert isinstance(fn_node, ast.FunctionDef), "Function node must be a FunctionDef"
@@ -528,13 +527,13 @@ class TritonKernelManager:
         self._runner_task_ev = asyncio.Event()
         self._fixed_inline_env = fixed_inline_env
 
-    @property 
+    @property
     def grid_size(self):
-        return self.state.runner.triton_sim_info.grid_size 
+        return self.state.runner.triton_sim_info.grid_size
 
-    @property 
+    @property
     def runner(self):
-        return self.state.runner 
+        return self.state.runner
 
     def setup_watchdog(self, handler: Callable[[_WATCHDOG_MODIFY_EVENT_TYPES], None], ignore_mtime: float) -> None:
         self.state.setup_watchdog(handler, ignore_mtime)
@@ -560,10 +559,10 @@ class TritonKernelManager:
             self._compiled_tmp_file_path = None
         self.state.stop_watchdog()
 
-    def _get_module_dict_init(self, path: str, code: Optional[str] = None):
+    def _get_module_dict_init(self, path: str, code: str | None = None):
         module_import_path = find_submodule_from_file(path)
         if module_import_path is None:
-            assert code is not None 
+            assert code is not None
             mod_dict = self._get_module_dict_by_code(path, code)
         else:
             mod_dict = importlib.import_module(module_import_path).__dict__
@@ -571,7 +570,7 @@ class TritonKernelManager:
         for k, v in mod_dict.items():
             v = tritonstd.may_triton_func(v)
             meta = pfl.get_compilable_meta(v)
-            
+
             if meta is not None and isinstance(meta, tritonstd.TritonSimFuncMeta):
                 if meta.inline_run_env_fn is not None:
                     fn_options.append(k)
@@ -582,7 +581,7 @@ class TritonKernelManager:
         module = types.ModuleType(path)
         spec = importlib.machinery.ModuleSpec(path, None, origin=path)
         module.__spec__ = spec
-        use_tmp_file: bool = False 
+        use_tmp_file: bool = False
         if use_tmp_file:
             if self._compiled_tmp_file_path is not None:
                 # remove from linecache
@@ -603,19 +602,19 @@ class TritonKernelManager:
         mod_dict = module.__dict__
         return mod_dict
 
-    def _get_state_from_code(self, path: str, code: str, fn_name: str, 
-            bkpts: Optional[list[mui.MonacoBreakpoint]] = None,
-            fixed_inline_env: Optional[TritonInlineRunEnv] = None):
+    def _get_state_from_code(self, path: str, code: str, fn_name: str,
+            bkpts: list[mui.MonacoBreakpoint] | None = None,
+            fixed_inline_env: TritonInlineRunEnv | None = None):
         mod_dict, fn_names = self._get_module_dict_init(path, code)
         fn = mod_dict[fn_name]
-        runner = tritonstd.parse_triton_compilable_to_runner(fn, do_meta_eval=True, 
+        runner = tritonstd.parse_triton_compilable_to_runner(fn, do_meta_eval=True,
             module_code_path_getter=partial(_temp_module_path_getter, path_editor=path, code_editor=code),
             external_inline_env=fixed_inline_env)
         lib = runner._library
         finder_dict: dict[str, pfl.PFLTreeNodeFinder] = {}
         expr_finder_dict: dict[str, pfl.PFLTreeExprFinder] = {}
         for k, v in lib.all_compiled.items():
-            finder_dict[k] = pfl.PFLTreeNodeFinder(v, (pfl.PFLName, pfl.PFLAttribute, pfl.PFLArg)) 
+            finder_dict[k] = pfl.PFLTreeNodeFinder(v, (pfl.PFLName, pfl.PFLAttribute, pfl.PFLArg))
             expr_finder_dict[k] = pfl.PFLTreeExprFinder(v)
         state = TritonKernelManagerState(
             fn=fn,
@@ -646,8 +645,8 @@ class TritonKernelManager:
         self.state = self._get_state_from_code(self.state.path, new_code, self.state.cur_fn_name, self.state.bkpts, self._fixed_inline_env)
         self.state.watchdog_observer = prev_state.watchdog_observer
         self.state.watchdog_watcher = prev_state.watchdog_watcher
-        
-    def run_to_use_task(self, grid_idxes: Sequence[int], lineno: int, thread_id: Optional[str] = None):
+
+    def run_to_use_task(self, grid_idxes: Sequence[int], lineno: int, thread_id: str | None = None):
         unwrapped_fn = self.runner.get_unwrapped_triton_fn(self.state.fn)
         stmt = self.state.lib.find_stmt_by_path_lineno(self.state.lib.get_module_by_func(unwrapped_fn).compile_info.path, lineno)
         if stmt is not None:
@@ -664,10 +663,10 @@ class TritonKernelManager:
                         inline_env = self.runner.get_triton_fn_inline_env(unwrapped_fn, tritonstd.TritonSimExecType.SIM)
                     # use data in inline_env to create tensor visualization.
                     func_node = self.runner._library.get_compiled_unit_specs(unwrapped_fn)[0]
-                    self._runner_task = asyncio.create_task(self.runner.run_until(lineno, func_node.uid, 
+                    self._runner_task = asyncio.create_task(self.runner.run_until(lineno, func_node.uid,
                         exit_event=self._runner_task_ev, external_inline_env=inline_env))
                     return inline_env
-        return None 
+        return None
 
     async def run_expr_trace_kernel_test(self):
         return await self.state.expr_trace_runner.run_kernel_test(self.state.fn, external_inline_env=self._fixed_inline_env)
@@ -683,24 +682,24 @@ class TritonKernelManager:
                 inline_env = self.runner.get_triton_fn_inline_env(unwrapped_fn, tritonstd.TritonSimExecType.SIM)
             # use data in inline_env to create tensor visualization.
             func_node = self.runner._library.get_compiled_unit_specs(unwrapped_fn)[0]
-            self._runner_task = asyncio.create_task(self.runner.run_func(func_node.uid, 
+            self._runner_task = asyncio.create_task(self.runner.run_func(func_node.uid,
                 exit_event=self._runner_task_ev, external_inline_env=inline_env))
             return inline_env
-        return None 
+        return None
 
     def find_nearest_node_by_line_col(self, lineno: int, col_offset: int):
         for k, finder in self.state.finder_dict.items():
             res = finder.find_nearest_node_by_line_col(lineno, col_offset)
             if res is not None:
                 return k, res
-        return None, None 
+        return None, None
 
     def find_expr_node_by_source_loc(self, sloc: pfl.SourceLocType):
         for k, finder in self.state.expr_finder_dict.items():
             res = finder.find_expr_by_source_loc(sloc)
             if res is not None:
                 return k, res
-        return None, None 
+        return None, None
 
     async def stop_run(self):
         if self.runner.has_paused_thread():
@@ -717,7 +716,7 @@ class TritonCompiledViewer(mui.FlexBox):
         self.editor = mui.MonacoEditor("", "c", "")
         self.editor.prop(readOnly=True, minWidth=0, minHeight=0)
         self.select = mui.Autocomplete("triton", [], self._on_select)
-        self.select.prop(size="small", 
+        self.select.prop(size="small",
                 textFieldProps=mui.TextFieldProps(
                             muiMargin="dense",
                             variant="outlined")
@@ -755,7 +754,7 @@ class TritonCompiledViewer(mui.FlexBox):
                 out = subprocess.check_output(
                     ["ptxas", f.name, "-v", "--warn-on-spills", f"-arch={arch}"],
                     stderr=subprocess.STDOUT,
-                    universal_newlines=True) 
+                    universal_newlines=True)
                 print(out)
 
     async def _on_select(self, option):
@@ -779,13 +778,13 @@ class TritonCompiledViewer(mui.FlexBox):
 
 @dataclasses.dataclass(kw_only=True, config=dataclasses.PyDanticConfigForAnyObject)
 class TritonSimAppModel:
-    path: Optional[str] = None 
-    fn_name: Optional[str] = None
-    lineno: Optional[int] = None
+    path: str | None = None
+    fn_name: str | None = None
+    lineno: int | None = None
     bkpts: dict[str, list[mui.MonacoBreakpoint]] = dataclasses.field(default_factory=dict)
     fn_options: Annotated[list[Any], DraftFieldMeta(is_store_external=True)]  = dataclasses.field(default_factory=list)
-    cur_fn_option: Annotated[Optional[Any], DraftFieldMeta(is_store_external=True)] = None
-    is_external_kernel: bool = False 
+    cur_fn_option: Annotated[Any | None, DraftFieldMeta(is_store_external=True)] = None
+    is_external_kernel: bool = False
 
 class TritonSim:
     @mark_create_layout
@@ -818,11 +817,11 @@ class TritonSim:
         })
         self.app_dm.event_storage_fetched.on(self._handle_app_dm_storage_fetched)
         editor_acts: list[mui.MonacoEditorAction] = [
-            mui.MonacoEditorAction(id=EditorActions.RUN_TO.value, 
+            mui.MonacoEditorAction(id=EditorActions.RUN_TO.value,
                 label="Run Towards Here", contextMenuOrder=1.5,
-                contextMenuGroupId="tensorpc-pfl-editor-action", 
+                contextMenuGroupId="tensorpc-pfl-editor-action",
                 keybindings=[([mui.MonacoKeyMod.Shift], 3)]),
-            mui.MonacoEditorAction(id=EditorActions.EXPR_TRACE.value, 
+            mui.MonacoEditorAction(id=EditorActions.EXPR_TRACE.value,
                 label="Trace Selected Expr", contextMenuOrder=1.5,
                 contextMenuGroupId="tensorpc-pfl-editor-action"),
         ]
@@ -851,10 +850,10 @@ class TritonSim:
                 .bind_fields(disabled=f"(not {draft.cur_thread_option.is_paused}) if {draft.cur_thread_option} else True"),
             mui.HBox([]).prop(flex=1),
             mui.IconButton(mui.IconType.QueryStats, self._on_launch_triton)
-                .prop(tooltip="Run Triton Kernel", size="small", iconSize="small", muiColor="error", 
+                .prop(tooltip="Run Triton Kernel", size="small", iconSize="small", muiColor="error",
                       progressColor="primary", progressSize=28),
             mui.IconButton(mui.IconType.DataObject, lambda: self._ptx_viewer_dialog.set_open(True))
-                .prop(tooltip="Check Triton Viewer", size="small", iconSize="small", muiColor="error", 
+                .prop(tooltip="Check Triton Viewer", size="small", iconSize="small", muiColor="error",
                       progressColor="primary"),
         ])
         self.editor.prop(minWidth=0, minHeight=0, actions=editor_acts, options=mui.MonacoEditorOptions(glyphMargin=True))
@@ -865,7 +864,7 @@ class TritonSim:
         self.editor.event_editor_save.on(self._handle_editor_save)
         self.editor.event_change.on(self._handle_editor_debounced_change)
         self.editor.event_editor_breakpoint_change.on(self._handle_editor_bkpt_change)
-        self._runner: Optional[TritonKernelManager] = None
+        self._runner: TritonKernelManager | None = None
         self._global_mem = GlobalMemContainer(external_dm=self.dm, external_draft=draft.global_mem, use_view=True)
         self._ast_cache = AstCache()
         self._editor_lock = asyncio.Lock()
@@ -887,18 +886,18 @@ class TritonSim:
         y_slider.event_change.on(partial(self._handle_slider_change, axis=1))
         z_slider.event_change.on(partial(self._handle_slider_change, axis=2))
 
-        self._block_run_backend_state: Optional[SingleBlockRunState] = None
-        self._cur_observed_local_tensor_key: Optional[tuple[str, str]] = None
-        self._cur_traced_expr: Optional[tuple[pfl.SourceLocType, str, list[str]]] = None
+        self._block_run_backend_state: SingleBlockRunState | None = None
+        self._cur_observed_local_tensor_key: tuple[str, str] | None = None
+        self._cur_traced_expr: tuple[pfl.SourceLocType, str, list[str]] | None = None
 
-        self._next_bkpt_set_lineno_tid: Optional[str] = None
+        self._next_bkpt_set_lineno_tid: str | None = None
 
         self._watchdog_lock = threading.Lock()
         # some network based fs modify event may trigger multiple times
         # during write, so we need to debounce it to avoid incomplete write.
         self._fs_event_debounce = 0.1
         self._kernel_select = mui.Autocomplete("kernel", [])
-        self._kernel_select.prop(size="small", 
+        self._kernel_select.prop(size="small",
                                 textFieldProps=mui.TextFieldProps(
                                                 muiMargin="dense",
                                                 variant="outlined")
@@ -907,7 +906,7 @@ class TritonSim:
         self._kernel_select.bind_draft_change(self.app_dm.get_draft().cur_fn_option)
         self._kernel_select.event_change.on(self._handle_kernel_select_change)
         self._thread_select = mui.Autocomplete("thread", [])
-        self._thread_select.prop(size="small", 
+        self._thread_select.prop(size="small",
                                 textFieldProps=mui.TextFieldProps(
                                                 muiMargin="dense",
                                                 variant="outlined")
@@ -934,7 +933,7 @@ class TritonSim:
                 debug_toolbar,
                 mui.HDivider(),
                 x_slider,
-                y_slider, 
+                y_slider,
                 z_slider,
                 mui.HDivider(),
                 self.tree.prop(flex=2),
@@ -986,7 +985,7 @@ class TritonSim:
                     draft.lineno = None
                     draft.fn_options = []
                     draft.cur_fn_option = None
-                raise 
+                raise
             await self._init_new_runner(
                 runner,
                 model.lineno
@@ -1031,7 +1030,7 @@ class TritonSim:
         await self._runner.run_single_block(grid_idxes)
 
     async def _init_sim_info(self):
-        assert self._runner is not None 
+        assert self._runner is not None
         async with self.dm.draft_update() as draft:
             draft.grid_size_x_range = (0, self._runner.grid_size[0] - 1, 1)
             draft.grid_size_y_range = (0, self._runner.grid_size[1] - 1, 1)
@@ -1041,7 +1040,7 @@ class TritonSim:
             draft.grid_idx_z = min(self.dm.model.grid_idx_z, self._runner.grid_size[2] - 1)
         sim_info = self._runner.runner.triton_sim_info
         gmem = sim_info.global_mem
-        assert gmem is not None 
+        assert gmem is not None
         mat_dict: dict[str, np.ndarray] = {}
         for k, block in gmem.memory_blocks.items():
             mat_dict[k] = block.get_data_view_checked()
@@ -1050,7 +1049,7 @@ class TritonSim:
     async def _handle_editor_save(self, ev: mui.MonacoSaveEvent):
         assert self._runner is not None, "Runner must be initialized before saving"
         prev_is_paused = self._runner.runner.is_paused()
-        new_bkpt_lineno = None 
+        new_bkpt_lineno = None
         if prev_is_paused:
             decors = ev.decorationsRanges
             if decors is not None:
@@ -1061,7 +1060,7 @@ class TritonSim:
 
     def _handle_external_file_change(self, event: _WATCHDOG_MODIFY_EVENT_TYPES, loop: asyncio.AbstractEventLoop):
         if self._runner is None:
-            return 
+            return
         if isinstance(event, watchdog.events.FileModifiedEvent):
             with self._watchdog_lock:
                 if isinstance(event.src_path, bytes):
@@ -1090,7 +1089,7 @@ class TritonSim:
             draft.expr_trace_matrices.title = "expr trace"
             draft.global_mem.matrices.clear()
 
-    async def _recompile(self, new_content: str, bkpt_lineno: Optional[int] = None, write_to_file: bool = True):
+    async def _recompile(self, new_content: str, bkpt_lineno: int | None = None, write_to_file: bool = True):
         assert self._runner is not None, "Runner must be initialized before saving"
         main_thread = self._runner.runner.get_main_thread()
         prev_is_paused = main_thread is not None and main_thread.is_paused()
@@ -1134,7 +1133,7 @@ class TritonSim:
                 self._cur_traced_expr = None
             # here we don't use end lineno because we shouldn't trace multiple lines expr
             await self._expr_trace(key, (mapped_lineno, sloc[1], mapped_lineno, sloc[3]))
-            
+
     async def _handle_kernel_select_change(self, option):
         new_fn_name = option["label"]
         assert self._runner is not None, "Runner must be initialized before saving"
@@ -1181,10 +1180,10 @@ class TritonSim:
             if self._runner is not None:
                 await self._runner.stop_run()
                 self._runner.close()
-            assert data.selections is not None 
+            assert data.selections is not None
             # vscode.Selection use zero-based line numbers and col offset
             # monaco.Selection use 1-based for both. oh my god
-            lineno = data.selections[0].start.line + 1 
+            lineno = data.selections[0].start.line + 1
             path = data.currentUri
             assert path.startswith("file://"), "Current URI must be a file URI"
             path = path[7:]
@@ -1205,8 +1204,8 @@ class TritonSim:
             if self._runner is None:
                 return
 
-            assert data.selections is not None 
-            lineno = data.selections[0].start.line + 1 
+            assert data.selections is not None
+            lineno = data.selections[0].start.line + 1
             end_lineno = data.selections[0].end.line + 1
             col_start = data.selections[0].start.character
             if end_lineno != lineno:
@@ -1225,7 +1224,7 @@ class TritonSim:
 
     async def _init_new_runner(self, runner: TritonKernelManager, lineno: int):
         self._runner = runner
-        # do simple validate in each recompile 
+        # do simple validate in each recompile
         # use copy to avoid trigger ui events
         await self._runner.validate()
 
@@ -1242,7 +1241,7 @@ class TritonSim:
 
     async def _handle_slider_change(self, value: Any, axis: int):
         if self._runner is None:
-            return 
+            return
         self._validate_editor_has_unsave()
         old_value = [self.x_slider.int(), self.y_slider.int(), self.z_slider.int()]
         old_value[axis] = value
@@ -1287,7 +1286,7 @@ class TritonSim:
                 assert isinstance(ten, (tritonstd.Tensor, tritonstd.PointerTensor))
                 if isinstance(ten, tritonstd.Tensor):
                     for global_key in self.dm.model.global_mem.matrices.keys():
-                        draft.global_mem.matrices[global_key].temp_fill_pos = None 
+                        draft.global_mem.matrices[global_key].temp_fill_pos = None
                         draft.global_mem.matrices[global_key].temp_fill_color = None
                     storage = self._set_local_memory_model_draft(draft.local_mat.matrix, ten)
                     indices_dict = storage.indices
@@ -1321,7 +1320,7 @@ class TritonSim:
         # add persist memory access data to global matrix.
         async with self.dm.draft_update() as draft:
             updated_keys: set[str] = set()
-            assert self._block_run_backend_state is not None 
+            assert self._block_run_backend_state is not None
             for op in io_ops:
                 # accumulate and unique the indices
                 msg = f"Global memory {op.name} not found in backend state {self._block_run_backend_state.global_access_indices.keys()}"
@@ -1369,7 +1368,7 @@ class TritonSim:
                 type=mui.JsonLikeType.Object.value,
                 typeStr="Load" if op.is_load else "Store",
                 value=str(op.shape)
-            ) 
+            )
             items.append(node)
         self._cur_recorded_io_ops.extend(io_ops)
         dummy_node = mui.JsonLikeNode.create_dummy()
@@ -1377,9 +1376,9 @@ class TritonSim:
         await self.io_ops_tree.send_and_wait(self.io_ops_tree.update_event(tree=dummy_node, ignoreRoot=True))
         await self._recorded_io_ops_to_global(io_ops)
 
-    def _sync_threads_status_draft(self, draft: TritonSimModel, select_thread_id: Optional[str] = None):
+    def _sync_threads_status_draft(self, draft: TritonSimModel, select_thread_id: str | None = None):
         if self._runner is None:
-            return 
+            return
         all_threads = self._runner.runner.get_all_threads()
         cur_model = self.dm.model
         if not all_threads:
@@ -1425,9 +1424,9 @@ class TritonSim:
                     )
                 draft.thread_options.append(new_t)
 
-    async def _sync_threads_status(self, select_thread_id: Optional[str] = None):
+    async def _sync_threads_status(self, select_thread_id: str | None = None):
         if self._runner is None:
-            return 
+            return
         async with self.dm.draft_update() as draft:
             self._sync_threads_status_draft(draft, select_thread_id=select_thread_id)
 
@@ -1441,7 +1440,7 @@ class TritonSim:
     async def _handle_thread_select_change(self, option):
         thread_id = option["label"]
         if self._runner is None:
-            return 
+            return
         thread = self._runner.runner.get_thread(thread_id)
         await self._switch_to_thread(thread)
 
@@ -1464,7 +1463,7 @@ class TritonSim:
                 node = ctrl.node
                 slider = mui.BlenderSlider(ctrl.range.start, ctrl.range.stop, ctrl.range.step)
                 slider.event_change.on(partial(self._handle_slider, slider=slider, ctrl=ctrl))
-                slider.prop(width="50%", showControlButton=True, showTotal=True, showStep=True, 
+                slider.prop(width="50%", showControlButton=True, showTotal=True, showStep=True,
                     isInteger=True, forwardOnly=True, zIndex=10, alwaysShowButton=True)
                 inline_comp = mui.MonacoEditor.InlineComponent(
                     slider,
@@ -1502,11 +1501,11 @@ class TritonSim:
 
     async def _handle_enter_bkpt(self, thread_id: str, bkpt: PFLRunnerBreakpoint):
         if self._runner is None:
-            return 
+            return
         await self._sync_threads_status()
         cur_thread_opt = self.dm.model.cur_thread_option
         if cur_thread_opt is not None and cur_thread_opt.label != thread_id:
-            return 
+            return
         if self._next_bkpt_set_lineno_tid is not None and self._next_bkpt_set_lineno_tid == thread_id:
             await self.editor.set_line_number(bkpt.node.source_loc[0])
             self._next_bkpt_set_lineno_tid = None
@@ -1560,14 +1559,14 @@ class TritonSim:
                 draft.global_mem.matrices[global_key].temp_fill_pos = None
                 draft.global_mem.matrices[global_key].temp_mask_pos = None
 
-    
+
     async def _handle_leave_bkpt(self, thread_id: str, bkpt: PFLRunnerBreakpoint):
         if self._runner is None:
-            return 
+            return
         await self._sync_threads_status()
         cur_thread_opt = self.dm.model.cur_thread_option
         if cur_thread_opt is not None and cur_thread_opt.label != thread_id:
-            return 
+            return
         await self.tree.tree.set_root_object_dict({})
         await self.editor.set_decorations("common", [])
         for k, v in self.editor.childs_complex.icomps.items():
@@ -1584,9 +1583,9 @@ class TritonSim:
 
     async def _handle_slider(self, value: mui.NumberType, slider: mui.BlenderSlider, ctrl: PFLRunnerCtrlFor):
         if self._runner is None:
-            return 
+            return
         if self._runner._runner_task is None:
-            return 
+            return
         cur_thread = self.dm.model.cur_thread_option
         if cur_thread is None:
             return
@@ -1597,7 +1596,7 @@ class TritonSim:
             ctrl.step = new
             ctrl.should_pause = False
             self._runner.runner.release_breakpoint(cur_thread_id)
-    
+
     def _get_cur_grid_idxes(self) -> tuple[int, int, int]:
         return self.dm.model.grid_idx_x, self.dm.model.grid_idx_y, self.dm.model.grid_idx_z
 
@@ -1623,7 +1622,7 @@ class TritonSim:
 
     async def _handle_editor_acts(self, act: mui.MonacoActionEvent):
         if self._runner is None:
-            return 
+            return
         if act.action == EditorActions.RUN_TO.value:
             if act.selection is not None:
                 self._validate_editor_has_unsave()
@@ -1632,7 +1631,7 @@ class TritonSim:
                 if inline_env is not None:
                     sim_info = inline_env.get_userdata_typed(tritonstd.TritonSimInfo)
                     gmem = sim_info.global_mem
-                    assert gmem is not None 
+                    assert gmem is not None
                     mat_dict: dict[str, np.ndarray] = {}
                     for k, block in gmem.memory_blocks.items():
                         mat_dict[k] = block.get_data_view_checked()
@@ -1681,7 +1680,7 @@ class TritonSim:
                 # for v in grid_id_to_res.values():
                 #     v.sort(key=lambda x: x.for_steps)
                 max_cnt = max(len(v) for v in grid_id_to_res.values())
-                grid_is_row = True 
+                grid_is_row = True
                 draft.expr_trace_matrices.matrices.clear()
                 draft.expr_trace_matrices.labels.clear()
                 grid_id_cnt = 0
@@ -1691,7 +1690,7 @@ class TritonSim:
                     grid_keys = list(grid_id_to_res.keys())
                     for j in range(len(grid_id_to_res)):
                         gid = grid_keys[j]
-                        label = LabelWithId(text=f"B{gid}", id=str(gid)) 
+                        label = LabelWithId(text=f"B{gid}", id=str(gid))
                         result_matrix[j][0] = label
                         labels.append(label)
                 else:
@@ -1730,13 +1729,13 @@ class TritonSim:
                         else:
                             result_matrix[j + 1][grid_id_cnt] = mat
                         item_cnt += 1
-                    grid_id_cnt += 1 
+                    grid_id_cnt += 1
                 draft.expr_trace_matrices.labels = labels
                 for label in labels:
                     if mat_fontsize_min is None:
                         mat_fontsize_min = 5
                     label.fontSize = mat_fontsize_min / 2
-                    
+
                 max_w, max_h = layout_table_inplace(result_matrix)
                 for i, row in enumerate(result_matrix):
                     for j, cell in enumerate(row):
@@ -1751,7 +1750,7 @@ class TritonSim:
 
     async def _handle_editor_cursor_selection(self, ev: mui.MonacoSelectionEvent):
         if self._runner is None:
-            return 
+            return
         try:
             lineno = ev.selections[0].startLineNumber # 1-based in monaco.Selection
             col = ev.selections[0].startColumn # 1-based
@@ -1762,17 +1761,17 @@ class TritonSim:
             func_uid, node = self._runner.find_nearest_node_by_line_col(lineno, col - 1)
             if node is not None and func_uid is not None:
                 if not isinstance(node, pfl.PFLName):
-                    return 
+                    return
                 if not node.st.has_metadata(tritonstd.Tensor, ):
-                    return 
+                    return
                 meta = node.st.metadata_checked
                 assert isinstance(meta, (tritonstd.Tensor, ))
                 await self._create_local_tensor_panel(func_uid, node.id, meta.shape)
                 self._cur_observed_local_tensor_key = (func_uid, node.id)
-            
+
         except Exception as e:
             traceback.print_exc()
-            raise 
+            raise
 
     async def _create_local_tensor_panel(self, func_uid: str, obj_name: str, shape: list[int]):
         assert self._runner is not None
@@ -1805,11 +1804,11 @@ class TritonSim:
 
     def _remove_spec_suffix_of_func_uid(self, func_uid: str) -> str:
         parts = UniqueTreeId(func_uid).parts
-        return parts[0] 
+        return parts[0]
 
-    async def hover_query(self, hqevent: mui.MonacoHoverQueryEvent) -> Optional[mui.MonacoHover]:
+    async def hover_query(self, hqevent: mui.MonacoHoverQueryEvent) -> mui.MonacoHover | None:
         if self._runner is None:
-            return 
+            return
         lineno = hqevent.position.lineNumber
 
         col = hqevent.position.column
@@ -1841,18 +1840,18 @@ class TritonSim:
             return mui.MonacoHover([
                 mui.MonacoMarkdownString(value=msg)
             ], range=mui.MonacoRange(loc[0], loc[1] + 1, loc[2], loc[3] + 1))
-        return None 
+        return None
 
-    async def inlay_hint_query(self, ev: mui.MonacoInlayHintQueryEvent) -> Optional[mui.MonacoInlayHintList]:
+    async def inlay_hint_query(self, ev: mui.MonacoInlayHintQueryEvent) -> mui.MonacoInlayHintList | None:
         res: list[mui.MonacoInlayHint] = []
         if self._runner is None:
-            return 
+            return
         cur_thread_opt = self.dm.model.cur_thread_option
 
         if cur_thread_opt is not None and cur_thread_opt.is_paused:
             cur_thread = self._runner.runner.get_thread(cur_thread_opt.label)
             stack = cur_thread.get_cur_bkpt_checked().stack
-            mapper: Optional[SCDItem] = None
+            mapper: SCDItem | None = None
             new_value = ev.value
             query_range = ev.range
             if new_value is not None:
@@ -1888,12 +1887,12 @@ class TritonSim:
                         ))
         if res:
             return mui.MonacoInlayHintList(res)
-        return None 
+        return None
 
 
     def _handle_editor_debounced_change(self, change):
         if self._runner is None:
-            return 
+            return
         new_value = change["value"]
         new_value_lines = new_value.split("\n")
         self._runner.state.mapper_new_to_old = SourceChangeDiffCache.get_raw_item_for_mapping(new_value_lines, self._runner.state.content_lines)
@@ -1904,18 +1903,18 @@ class TritonSim:
         res = await self._runner.run_triton_bench_sync()
         if res is not None:
             await self._triton_viewer.set_triton_compile_info(self._runner.state.cur_fn_name, res)
-    
+
     def _get_sim_bkpt_descs(self, path: str, bkpts: list[mui.MonacoBreakpoint]):
         bkpts_desc: dict[tuple[str, int], PFLBreakpointDesc] = {}
         cur_path = path
         for bkpt in bkpts:
             if bkpt.enabled:
-                bkpts_desc[(cur_path, bkpt.lineNumber)] = PFLBreakpointDesc(bkpt.lineNumber) 
+                bkpts_desc[(cur_path, bkpt.lineNumber)] = PFLBreakpointDesc(bkpt.lineNumber)
         return bkpts_desc
 
     async def _handle_editor_bkpt_change(self, bkpts: list[mui.MonacoBreakpoint]):
         if self._runner is None:
-            return 
+            return
         cur_path = self._runner.state.path
         bkpts_desc = self._get_sim_bkpt_descs(cur_path, bkpts)
         self._runner.runner.sync_breakpoints(bkpts_desc)
@@ -1926,8 +1925,7 @@ class TritonSim:
         await self._triton_viewer.set_triton_compile_info(func_id, info)
 
 def _main():
-    from tensorpc.dock.core.datamodel import _compile_pfllibrary
-    _compile_pfllibrary(TritonSimModel)
+    pfl.compile_dataclass_to_pfllibrary(TritonSimModel)
 
 
 if __name__ == "__main__":

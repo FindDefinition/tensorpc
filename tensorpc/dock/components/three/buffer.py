@@ -1,10 +1,10 @@
 from typing_extensions import Annotated, Literal
 from typing import (Union, Any, Optional)
-import enum 
-import base64 
+import enum
+import base64
 from tensorpc.core.datamodel.asdict import DataClassWithUndefined
 
-import numpy as np 
+import numpy as np
 from pydantic import field_validator
 
 import tensorpc.core.dataclass_dispatch as dataclasses
@@ -27,18 +27,18 @@ class BufferMeshControlType(enum.Enum):
     CalculateVertexNormals = 1
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class BufferMeshProps(Object3dContainerBaseProps):
-    initialBuffers: Union[dict[str, np.ndarray], Undefined] = undefined
-    initialIndex: Union[np.ndarray, Undefined] = undefined
-    limit: Union[int, Undefined] = undefined
-    initialCalcVertexNormals: Union[bool, Undefined] = undefined
+    initialBuffers: dict[str, np.ndarray] | Undefined = undefined
+    initialIndex: np.ndarray | Undefined = undefined
+    limit: int | Undefined = undefined
+    initialCalcVertexNormals: bool | Undefined = undefined
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class BufferMeshUpdate(DataClassWithUndefined):
     data: np.ndarray
-    offset: Union[int, Undefined] = undefined
+    offset: int | Undefined = undefined
     # newCount: Union[int, Undefined] = undefined
 
 
@@ -50,11 +50,11 @@ class BufferMesh(O3dContainerWithEventBase[BufferMeshProps,
             initial_buffers: dict[str, np.ndarray],
             limit: int,
             children: ThreeLayoutType,
-            initial_index: Union[np.ndarray, Undefined] = undefined) -> None:
+            initial_index: np.ndarray | Undefined = undefined) -> None:
         """initialIndex and initialBuffers must be specified in init,
         they can't be setted in update_event.
         WARNING: this element should only be used for advanced usage.
-        if you use this with wrong inputs, the frontend may crash. 
+        if you use this with wrong inputs, the frontend may crash.
         Args:
             initial_index: if undefined, user can't setted in update_buffers.
             initial_buffers: dict of threejs buffer attributes.
@@ -100,12 +100,12 @@ class BufferMesh(O3dContainerWithEventBase[BufferMeshProps,
     async def update_buffers(self,
                              updates: dict[str, BufferMeshUpdate],
                              update_bound: bool = False,
-                             new_index: Optional[np.ndarray] = None,
-                             new_count: Optional[int] = None):
+                             new_index: np.ndarray | None = None,
+                             new_count: int | None = None):
         """
-        Args: 
+        Args:
             updates: contains the updates for each buffer, the key must be in initialBuffers.
-            update_bound: if true, the bound will be updated. user should update this when they 
+            update_bound: if true, the bound will be updated. user should update this when they
                 change the position.
             new_index: if not None, the index will be updated.
         """
@@ -136,12 +136,12 @@ class BufferMesh(O3dContainerWithEventBase[BufferMeshProps,
         return await self.send_and_wait(self.create_comp_event(res))
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class VoxelMeshProps(Object3dContainerBaseProps):
-    size: Union[NumberType, Undefined] = undefined
-    centers: Union[np.ndarray, Undefined] = undefined
-    colors: Union[np.ndarray, Undefined] = undefined
-    limit: Union[int, Undefined] = undefined
+    size: NumberType | Undefined = undefined
+    centers: np.ndarray | Undefined = undefined
+    colors: np.ndarray | Undefined = undefined
+    limit: int | Undefined = undefined
 
 
 class VoxelMesh(O3dContainerWithEventBase[VoxelMeshProps, ThreeComponentType]):
@@ -151,7 +151,7 @@ class VoxelMesh(O3dContainerWithEventBase[VoxelMeshProps, ThreeComponentType]):
                  size: float,
                  limit: int,
                  children: ThreeLayoutType,
-                 colors: Union[np.ndarray, Undefined] = undefined) -> None:
+                 colors: np.ndarray | Undefined = undefined) -> None:
         if not isinstance(colors, Undefined):
             assert centers.shape[0] == colors.shape[
                 0], "centers and colors must have same length"
@@ -179,15 +179,15 @@ class VoxelMesh(O3dContainerWithEventBase[VoxelMeshProps, ThreeComponentType]):
         return self._update_props_base(propcls)
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class InstancedMeshProps(Object3dContainerBaseProps):
-    transforms: Union[np.ndarray, Undefined] = undefined
-    scales: Union[np.ndarray, Undefined] = undefined
-    colors: Union[np.ndarray, Undefined] = undefined
-    limit: Union[int, Undefined] = undefined
+    transforms: np.ndarray | Undefined = undefined
+    scales: np.ndarray | Undefined = undefined
+    colors: np.ndarray | Undefined = undefined
+    limit: int | Undefined = undefined
     # when your data have special form such as 2d aabb, you can use faster raycaster.
     # 2d_aabb: your transforms must be (n, 3) array and located in a z = constant plane.
-    raycaster: Union[Literal["2d_aabb"], Undefined] = undefined
+    raycaster: Literal["2d_aabb"] | Undefined = undefined
 
 
 class InstancedMesh(O3dContainerWithEventBase[InstancedMeshProps,
@@ -197,11 +197,11 @@ class InstancedMesh(O3dContainerWithEventBase[InstancedMeshProps,
                  transforms: np.ndarray,
                  limit: int,
                  children: ThreeLayoutType,
-                 colors: Union[np.ndarray, Undefined] = undefined,
-                 scales: Union[np.ndarray, Undefined] = undefined,) -> None:
+                 colors: np.ndarray | Undefined = undefined,
+                 scales: np.ndarray | Undefined = undefined,) -> None:
         """
         Args:
-            transforms: (n, 4, 4) or (n, 7) or (n, 3) array, 
+            transforms: (n, 4, 4) or (n, 7) or (n, 3) array,
                 for (n, 4, 4) array, each 4x4 matrix is a transform.
                 for (n, 7) array, each row is [x, y, z, qx, qy, qz, qw].
                 for (n, 3) array, each row is [x, y, z].

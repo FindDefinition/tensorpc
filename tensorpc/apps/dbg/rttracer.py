@@ -30,12 +30,12 @@ from tensorpc.apps.dbg.serv_names import serv_names
 
 THREAD_GLOBALS = threading.local()
 
-RTTRACER_CONTEXT: contextvars.ContextVar[Optional["RTTracerContext"]] = contextvars.ContextVar('RTTRACER_CONTEXT', default=None)
+RTTRACER_CONTEXT: contextvars.ContextVar["RTTracerContext | None"] = contextvars.ContextVar('RTTRACER_CONTEXT', default=None)
 
 class ChromeTraceStorage:
     def __init__(self, proc_name: str, enable_lock: bool = True, pid: int = 0, tid: int = 0):
         self._lock = threading.Lock() if enable_lock else None
-        self._chrome_trace_events: List[dict] = [
+        self._chrome_trace_events: list[dict] = [
             {
                 "name": "process_name",
                 "ph": "M",
@@ -134,20 +134,20 @@ class ChromeTraceStorage:
         return {
             "traceEvents": new_results
         }
-            
+
 
 class RTTracerContext(object):
     def __init__(self,
                 storage: ChromeTraceStorage,
                  *,
                  _frame_cnt: int = 1):
-        self.target_frames: Set[FrameType] = set()
+        self.target_frames: set[FrameType] = set()
         self.thread_local = threading.local()
         # code type -> (should trace, filter_res)
         self._frame_cnt = _frame_cnt
-        self._inner_frame_fnames: Set[str] = set(
+        self._inner_frame_fnames: set[str] = set(
             [RTTracerContext.__enter__.__code__.co_filename])
-        self._chrome_trace_events: List[dict] = []
+        self._chrome_trace_events: list[dict] = []
         self._storage = storage
         self._ctx_token = None
 
@@ -202,7 +202,7 @@ class RTTracerContext(object):
     def _is_internal_frame(self, frame: FrameType):
         res = frame.f_code.co_filename in self._inner_frame_fnames or frame.f_code.co_name.startswith("<")
         res |= frame.f_code.co_filename.endswith("pytree.py")
-        return res 
+        return res
 
     def _trace_ret_only_func(self, frame: FrameType, event, arg):
         if event == "return":
@@ -227,7 +227,7 @@ def record_instant_event(name: str, args: Any = None):
     ctx._storage.log_instant(name, args)
 
 @contextlib.contextmanager
-def enter_tracer(key: str, *, process_name: Optional[str] = None, frame_cnt: int = 1, pid: Optional[int] = None):
+def enter_tracer(key: str, *, process_name: str | None = None, frame_cnt: int = 1, pid: int | None = None):
     if pid is None:
         pid = os.getpid()
     storage = ChromeTraceStorage(key if process_name is None else process_name, pid=pid, tid=threading.get_ident())

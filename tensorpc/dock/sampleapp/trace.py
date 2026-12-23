@@ -37,7 +37,7 @@ class TraceDevApp:
     async def _trace_start(self):
         await self.md.write("Tracing started")
 
-    async def _trace_end(self, result: Optional[CodeFragTracerResult]):
+    async def _trace_end(self, result: CodeFragTracerResult | None):
         await self.md.write("Tracing End")
         if result is not None:
             print(result.line_result.eval_result)

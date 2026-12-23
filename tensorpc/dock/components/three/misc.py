@@ -2,10 +2,10 @@ import asyncio
 import json
 from typing_extensions import Annotated, Literal, TypeAlias
 from typing import (Callable, Union, Any, Optional, Coroutine)
-import enum 
-import base64 
+import enum
+import base64
 
-import numpy as np 
+import numpy as np
 from pydantic import field_validator
 import urllib.request
 
@@ -23,46 +23,46 @@ from tensorpc.dock.components.mui import (Image as MUIImage, PointerEventsProper
 from pydantic import field_validator, model_validator
 from typing_extensions import Self
 
-from .base import (PyDanticConfigForNumpy, NumberType, ThreeBasicProps, ThreeComponentBase, Object3dBaseProps, Vector3Type, 
+from .base import (PyDanticConfigForNumpy, NumberType, ThreeBasicProps, ThreeComponentBase, Object3dBaseProps, Vector3Type,
     Object3dWithEventBase, InteractableProps, ValueType, ThreeContainerBase, ThreeComponentType,
     Object3dContainerBase, Object3dContainerBaseProps, ThreeLayoutType)
 from tensorpc.core.httpservers.core import JS_MAX_SAFE_INT
 
-_CORO_NONE: TypeAlias = Union[Coroutine[None, None, None], None]
+_CORO_NONE: TypeAlias = Coroutine[None, None, None] | None
 
 @dataclasses.dataclass
 class ColorMap:
     type: Literal["jet"] = "jet"
-    min: Union[NumberType, Undefined] = undefined
-    max: Union[NumberType, Undefined] = undefined
+    min: NumberType | Undefined = undefined
+    max: NumberType | Undefined = undefined
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class PointProps(Object3dBaseProps):
     limit: int = 0
-    points: Union[np.ndarray, Undefined] = undefined
-    colors: Union[np.ndarray, str, Undefined] = undefined
-    attrs: Union[np.ndarray, Undefined] = undefined
-    attrFields: Union[Sequence[str], Undefined] = undefined
-    labels: Union[np.ndarray, Undefined] = undefined
-    labelColorArray: Union[Sequence[Vector3Type], Undefined] = undefined
+    points: np.ndarray | Undefined = undefined
+    colors: np.ndarray | str | Undefined = undefined
+    attrs: np.ndarray | Undefined = undefined
+    attrFields: Sequence[str] | Undefined = undefined
+    labels: np.ndarray | Undefined = undefined
+    labelColorArray: Sequence[Vector3Type] | Undefined = undefined
     sizeAttenuation: bool = False
     size: float = 3.0
-    sizes: Union[np.ndarray, Undefined] = undefined
-    encodeMethod: Union[Literal["none", "int16"], Undefined] = undefined
-    encodeScale: Union[NumberType, Undefined] = undefined
-    enableBvh: Union[bool, Undefined] = undefined
-    colorMap: Union[ColorMap, Undefined] = undefined
+    sizes: np.ndarray | Undefined = undefined
+    encodeMethod: Literal["none", "int16"] | Undefined = undefined
+    encodeScale: NumberType | Undefined = undefined
+    enableBvh: bool | Undefined = undefined
+    colorMap: ColorMap | Undefined = undefined
 
     @field_validator('points')
-    def points_validator(cls, v: Union[np.ndarray, Undefined]):
+    def points_validator(cls, v: np.ndarray | Undefined):
         if not isinstance(v, Undefined):
             assert v.dtype == np.float32 or v.dtype == np.uint8
             assert v.ndim == 2 and v.shape[1] in [3, 4]
         return v
 
     @field_validator('labelColorArray')
-    def label_color_array_validator(cls, v: Union[Sequence[Vector3Type], Undefined]):
+    def label_color_array_validator(cls, v: Sequence[Vector3Type] | Undefined):
         if not isinstance(v, Undefined):
             assert len(v) <= 20, "max 20 label color"
         return v
@@ -98,7 +98,7 @@ class Points(Object3dWithEventBase[PointProps]):
         return False
 
     @staticmethod
-    def _check_colors(colors, points: Optional[np.ndarray] = None):
+    def _check_colors(colors, points: np.ndarray | None = None):
         if isinstance(colors, np.ndarray):
             if colors.ndim == 1:
                 assert colors.dtype == np.uint8, "when gray, must be uint8"
@@ -107,10 +107,10 @@ class Points(Object3dWithEventBase[PointProps]):
             if points is not None:
                 assert points.shape[0] == colors.shape[0]
 
-    async def set_colors_in_range(self, colors: Union[str, np.ndarray],
+    async def set_colors_in_range(self, colors: str | np.ndarray,
                                   begin: int, end: int):
         """
-        Args: 
+        Args:
             cam2world: camera to world matrix, 4x4 ndaray or 16 list
             distance: camera orbit target distance.
         """
@@ -141,26 +141,18 @@ class Points(Object3dWithEventBase[PointProps]):
 
     async def update_points(self,
                             points: np.ndarray,
-                            colors: Optional[Union[np.ndarray, str,
-                                                   Undefined]] = None,
-                            attrs: Optional[Union[np.ndarray,
-                                                  Undefined]] = None,
-                            attr_fields: Optional[list[str]] = None,
-                            limit: Optional[int] = None,
-                            sizes: Optional[Union[np.ndarray,
-                                                  Undefined]] = None,
+                            colors: np.ndarray | str | Undefined | None = None,
+                            attrs: np.ndarray | Undefined | None = None,
+                            attr_fields: list[str] | None = None,
+                            limit: int | None = None,
+                            sizes: np.ndarray | Undefined | None = None,
                             size_attenuation: bool = False,
-                            size: Optional[Union[NumberType,
-                                                 Undefined]] = None,
-                            encode_method: Optional[Union[Literal["none",
-                                                                  "int16"],
-                                                          Undefined]] = None,
-                            encode_scale: Optional[Union[NumberType,
-                                                         Undefined]] = 50,
-                            color_map: Optional[Union[ColorMap, Undefined]] = None,
-                            labels: Optional[Union[np.ndarray,
-                                                         Undefined]] = None,
-                            label_color_array: Optional[Union[list[tuple[Vector3Type]], Undefined]] = None):
+                            size: NumberType | Undefined | None = None,
+                            encode_method: Literal["none", "int16"] | Undefined | None = None,
+                            encode_scale: NumberType | Undefined | None = 50,
+                            color_map: ColorMap | Undefined | None = None,
+                            labels: np.ndarray | Undefined | None = None,
+                            label_color_array: list[tuple[Vector3Type]] | Undefined | None = None):
         # TODO better check, we must handle all errors before sent to frontend.
         assert points.ndim == 2 and points.shape[1] in [
             3, 4
@@ -246,18 +238,18 @@ class Points(Object3dWithEventBase[PointProps]):
         return self._update_props_base(propcls)
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class SegmentsProps(ThreeBasicProps):
     limit: int = 0
-    lines: Union[np.ndarray, Undefined] = undefined
-    colors: Union[np.ndarray, Undefined] = undefined
+    lines: np.ndarray | Undefined = undefined
+    colors: np.ndarray | Undefined = undefined
     lineWidth: float = 1.0
-    color: Annotated[Union[str, Undefined], typemetas.ColorRGB()] = undefined
-    transparent: Union[bool, Undefined] = undefined
-    opacity: Annotated[Union[NumberType, Undefined],
+    color: Annotated[str | Undefined, typemetas.ColorRGB()] = undefined
+    transparent: bool | Undefined = undefined
+    opacity: Annotated[NumberType | Undefined,
                        typemetas.CommonObject(default=1.0)] = undefined
-    layers: Annotated[Union[int, Undefined],
-                      typemetas.RangedInt(0, 31, 1, default=0)] = undefined
+    layers: Annotated[int | Undefined,
+                      typemetas.RangedInt(lo=0, hi=31, step=1, default=0)] = undefined
 
     @staticmethod
     def lines_validator(v: np.ndarray):
@@ -265,7 +257,7 @@ class SegmentsProps(ThreeBasicProps):
         assert v.ndim == 3 and v.shape[1] == 2 and v.shape[2] == 3
 
     @field_validator('lines')
-    def _lines_validator(cls, v: Union[np.ndarray, Undefined]):
+    def _lines_validator(cls, v: np.ndarray | Undefined):
         if not isinstance(v, Undefined):
             cls.lines_validator(v)
         return v
@@ -277,7 +269,7 @@ class Segments(ThreeComponentBase[SegmentsProps]):
         self,
         limit: int,
         line_width: float = 1.0,
-        color: Annotated[Union[str, Undefined],
+        color: Annotated[str | Undefined,
                          typemetas.ColorRGB()] = undefined
     ) -> None:
         super().__init__(UIType.ThreeSegments, SegmentsProps)
@@ -306,9 +298,8 @@ class Segments(ThreeComponentBase[SegmentsProps]):
 
     async def update_lines(self,
                            lines: np.ndarray,
-                           colors: Optional[Union[np.ndarray,
-                                                  Undefined]] = None,
-                           limit: Optional[int] = None):
+                           colors: np.ndarray | Undefined | None = None,
+                           limit: int | None = None):
         assert lines.ndim == 3 and lines.shape[1] == 2 and lines.shape[
             2] == 3, f"{lines.shape} lines must be [N, 2, 3]"
         if limit is not None:
@@ -353,18 +344,18 @@ class Segments(ThreeComponentBase[SegmentsProps]):
         return self._update_props_base(propcls)
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class Boxes2DProps(Object3dBaseProps):
-    centers: Union[np.ndarray, Undefined] = undefined
-    dimensions: Union[np.ndarray, Undefined] = undefined
-    colors: Union[np.ndarray, Undefined] = undefined
-    attrs: Union[list[str], Undefined] = undefined
-    color: Annotated[Union[str, Undefined], typemetas.ColorRGB()] = undefined
-    alpha: Union[NumberType, Undefined] = undefined
-    lineColor: Union[str, Undefined] = undefined
-    lineWidth: Union[NumberType, Undefined] = undefined
-    hoverLineColor: Union[str, Undefined] = undefined
-    hoverLineWidth: Union[NumberType, Undefined] = undefined
+    centers: np.ndarray | Undefined = undefined
+    dimensions: np.ndarray | Undefined = undefined
+    colors: np.ndarray | Undefined = undefined
+    attrs: list[str] | Undefined = undefined
+    color: Annotated[str | Undefined, typemetas.ColorRGB()] = undefined
+    alpha: NumberType | Undefined = undefined
+    lineColor: str | Undefined = undefined
+    lineWidth: NumberType | Undefined = undefined
+    hoverLineColor: str | Undefined = undefined
+    hoverLineWidth: NumberType | Undefined = undefined
 
 
 class Boxes2D(Object3dWithEventBase[Boxes2DProps]):
@@ -395,12 +386,10 @@ class Boxes2D(Object3dWithEventBase[Boxes2DProps]):
         return res
 
     async def update_boxes(self,
-                           centers: Optional[np.ndarray] = None,
-                           dimensions: Optional[np.ndarray] = None,
-                           colors: Optional[Union[np.ndarray,
-                                                  Undefined]] = None,
-                           attrs: Optional[Union[list[str],
-                                                 Undefined]] = None):
+                           centers: np.ndarray | None = None,
+                           dimensions: np.ndarray | None = None,
+                           colors: np.ndarray | Undefined | None = None,
+                           attrs: list[str] | Undefined | None = None):
         # TODO check props in
         assert not isinstance(self.props.centers, Undefined)
         upd: dict[str, Any] = {}
@@ -462,17 +451,17 @@ class Boxes2D(Object3dWithEventBase[Boxes2DProps]):
 
 @dataclasses.dataclass
 class BoundingBoxProps(Object3dBaseProps, InteractableProps):
-    dimension: Union[Vector3Type, Undefined] = undefined
-    edgeWidth: Union[float, Undefined] = undefined
-    edgeColor: Annotated[Union[str, int, Undefined],
+    dimension: Vector3Type | Undefined = undefined
+    edgeWidth: float | Undefined = undefined
+    edgeColor: Annotated[str | int | Undefined,
                          typemetas.ColorRGB(default="green")] = undefined
-    emissive: Annotated[Union[str, int, Undefined],
+    emissive: Annotated[str | int | Undefined,
                         typemetas.ColorRGB(default="red")] = undefined
-    color: Annotated[Union[str, int, Undefined],
+    color: Annotated[str | int | Undefined,
                      typemetas.ColorRGB(default="red")] = undefined
-    opacity: Annotated[Union[NumberType, Undefined],
+    opacity: Annotated[NumberType | Undefined,
                        typemetas.CommonObject(default=0.3)] = undefined
-    edgeOpacity: Annotated[Union[NumberType, Undefined],
+    edgeOpacity: Annotated[NumberType | Undefined,
                            typemetas.CommonObject(default=0.5)] = undefined
     checked: bool = False
     addCross: bool = True
@@ -552,18 +541,18 @@ class AxesHelper(ThreeComponentBase[AxesHelperProps]):
 
 @dataclasses.dataclass
 class EdgesProps(ThreeBasicProps):
-    threshold: Union[NumberType, Undefined] = undefined
-    color: Union[ValueType, Undefined] = undefined
-    scale: Union[NumberType, Undefined] = undefined
+    threshold: NumberType | Undefined = undefined
+    color: ValueType | Undefined = undefined
+    scale: NumberType | Undefined = undefined
 
 
 class Edges(ThreeComponentBase[EdgesProps]):
 
     def __init__(
         self,
-        threshold: Union[NumberType, Undefined] = undefined,
-        color: Union[ValueType, Undefined] = undefined,
-        scale: Union[NumberType, Undefined] = undefined,
+        threshold: NumberType | Undefined = undefined,
+        color: ValueType | Undefined = undefined,
+        scale: NumberType | Undefined = undefined,
     ) -> None:
         super().__init__(UIType.ThreeEdges, EdgesProps)
         self.props.threshold = threshold
@@ -583,21 +572,21 @@ class Edges(ThreeComponentBase[EdgesProps]):
 
 @dataclasses.dataclass
 class WireframeProps(ThreeBasicProps):
-    fillOpacity: Union[NumberType, Undefined] = undefined
-    fillMix: Union[NumberType, Undefined] = undefined
-    strokeOpacity: Union[NumberType, Undefined] = undefined
-    thickness: Union[NumberType, Undefined] = undefined
-    colorBackfaces: Union[bool, Undefined] = undefined
-    dashInvert: Union[bool, Undefined] = undefined
-    dash: Union[bool, Undefined] = undefined
-    dashRepeats: Union[NumberType, Undefined] = undefined
-    dashLength: Union[NumberType, Undefined] = undefined
-    squeeze: Union[bool, Undefined] = undefined
-    squeezeMin: Union[NumberType, Undefined] = undefined
-    squeezeMax: Union[NumberType, Undefined] = undefined
-    stroke: Union[ValueType, Undefined] = undefined
-    backfaceStroke: Union[ValueType, Undefined] = undefined
-    fill: Union[ValueType, Undefined] = undefined
+    fillOpacity: NumberType | Undefined = undefined
+    fillMix: NumberType | Undefined = undefined
+    strokeOpacity: NumberType | Undefined = undefined
+    thickness: NumberType | Undefined = undefined
+    colorBackfaces: bool | Undefined = undefined
+    dashInvert: bool | Undefined = undefined
+    dash: bool | Undefined = undefined
+    dashRepeats: NumberType | Undefined = undefined
+    dashLength: NumberType | Undefined = undefined
+    squeeze: bool | Undefined = undefined
+    squeezeMin: NumberType | Undefined = undefined
+    squeezeMax: NumberType | Undefined = undefined
+    stroke: ValueType | Undefined = undefined
+    backfaceStroke: ValueType | Undefined = undefined
+    fill: ValueType | Undefined = undefined
 
 
 class Wireframe(ThreeComponentBase[WireframeProps]):
@@ -620,13 +609,13 @@ class Wireframe(ThreeComponentBase[WireframeProps]):
 
 @dataclasses.dataclass
 class InfiniteGridHelperProps(Object3dBaseProps):
-    size1: Annotated[Union[NumberType, Undefined],
-                     RangedFloat(1, 50, 0.1)] = undefined
-    size2: Annotated[Union[NumberType, Undefined],
-                     RangedFloat(1, 200, 0.5)] = undefined
-    color: Annotated[Union[str, Undefined], typemetas.ColorRGB()] = undefined
-    distance: Union[NumberType, Undefined] = undefined
-    axes: Union[str, Undefined] = undefined
+    size1: Annotated[NumberType | Undefined,
+                     RangedFloat(lo=1, hi=50, step=0.1)] = undefined
+    size2: Annotated[NumberType | Undefined,
+                     RangedFloat(lo=1, hi=200, step=0.5)] = undefined
+    color: Annotated[str | Undefined, typemetas.ColorRGB()] = undefined
+    distance: NumberType | Undefined = undefined
+    axes: str | Undefined = undefined
 
 
 class InfiniteGridHelper(ThreeComponentBase[InfiniteGridHelperProps]):
@@ -654,21 +643,20 @@ class InfiniteGridHelper(ThreeComponentBase[InfiniteGridHelperProps]):
         return self._update_props_base(propcls)
 
 
-@dataclasses.dataclass(config=PyDanticConfigForNumpy)
+@dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class ImageProps(Object3dBaseProps, InteractableProps):
-    image: Union[np.ndarray, str,
-                 bytes] = dataclasses.field(default_factory=str)
-    segments: Union[NumberType, Undefined] = undefined
-    color: Annotated[Union[str, int, Undefined],
+    image: np.ndarray | str | bytes = dataclasses.field(default_factory=str)
+    segments: NumberType | Undefined = undefined
+    color: Annotated[str | int | Undefined,
                      typemetas.ColorRGB()] = undefined
-    zoom: Union[NumberType, Undefined] = undefined
-    grayscale: Union[NumberType, Undefined] = undefined
-    toneMapped: Union[bool, Undefined] = undefined
-    transparent: Union[bool, Undefined] = undefined
-    opacity: Union[NumberType, Undefined] = undefined
+    zoom: NumberType | Undefined = undefined
+    grayscale: NumberType | Undefined = undefined
+    toneMapped: bool | Undefined = undefined
+    transparent: bool | Undefined = undefined
+    opacity: NumberType | Undefined = undefined
     # if image isn't dynamic, you should cache it, otherwise
     # don't cache it. False by default.
-    cached: Union[bool, Undefined] = undefined
+    cached: bool | Undefined = undefined
 
 class Image(Object3dWithEventBase[ImageProps]):
 
@@ -746,8 +734,8 @@ class ScreenShot(ThreeComponentBase[ScreenShotProps]):
         propcls = self.propcls
         return self._update_props_base(propcls)
 
-    async def trigger_screen_shot(self, data: Optional[Any] = None):
-        """when you provide a data, we will use image and 
+    async def trigger_screen_shot(self, data: Any | None = None):
+        """when you provide a data, we will use image and
         this data to call your callback
         """
         # check data is can be converted to json
@@ -770,7 +758,7 @@ class _PendingState:
 
     def __init__(self,
                  ev: asyncio.Event,
-                 result: Optional[Any] = None) -> None:
+                 result: Any | None = None) -> None:
         self.ev = ev
         self.result = result
 
@@ -840,18 +828,18 @@ class ScreenShotSyncReturn(ThreeComponentBase[ScreenShotProps]):
 
 @dataclasses.dataclass
 class HtmlProps(Object3dContainerBaseProps):
-    prepend: Union[bool, Undefined] = undefined
-    center: Union[bool, Undefined] = undefined
-    fullscreen: Union[bool, Undefined] = undefined
-    eps: Union[float, Undefined] = undefined
-    distanceFactor: Union[float, Undefined] = undefined
-    sprite: Union[bool, Undefined] = undefined
-    transform: Union[bool, Undefined] = undefined
-    zIndexRange: Union[list[Union[int, float]], Undefined] = undefined
-    wrapperClass: Union[str, Undefined] = undefined
-    pointerEvents: Union[PointerEventsProperties, Undefined] = undefined
-    occlude: Union[bool, Undefined] = undefined
-    insideFlex: Union[bool, Undefined] = undefined
+    prepend: bool | Undefined = undefined
+    center: bool | Undefined = undefined
+    fullscreen: bool | Undefined = undefined
+    eps: float | Undefined = undefined
+    distanceFactor: float | Undefined = undefined
+    sprite: bool | Undefined = undefined
+    transform: bool | Undefined = undefined
+    zIndexRange: list[int | float] | Undefined = undefined
+    wrapperClass: str | Undefined = undefined
+    pointerEvents: PointerEventsProperties | Undefined = undefined
+    occlude: bool | Undefined = undefined
+    insideFlex: bool | Undefined = undefined
 
 
 class Html(Object3dContainerBase[HtmlProps, MUIComponentType]):
@@ -874,42 +862,37 @@ class Html(Object3dContainerBase[HtmlProps, MUIComponentType]):
 
 @dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class TextProps(Object3dBaseProps):
-    value: Union[str, list[str]] = ""
-    positions: Union[np.ndarray, list[Vector3Type], Undefined] = undefined
-    colors: Union[np.ndarray, list[Vector3Type], Undefined] = undefined
-    characters: Union[str, Undefined] = undefined
-    color: Annotated[Union[str, int, Undefined],
+    value: str | list[str] = ""
+    positions: np.ndarray | list[Vector3Type] | Undefined = undefined
+    colors: np.ndarray | list[Vector3Type] | Undefined = undefined
+    characters: str | Undefined = undefined
+    color: Annotated[str | int | Undefined,
                      typemetas.ColorRGB(default="white")] = undefined
     fontSize: Annotated[
-        Union[NumberType, Undefined],
-        typemetas.RangedFloat(0.1, 20, 0.02, default=1)] = undefined
-    maxWidth: Union[NumberType, Undefined] = undefined
-    lineHeight: Union[NumberType, Undefined] = undefined
-    letterSpacing: Union[NumberType, Undefined] = undefined
-    textAlign: Union[Literal["left", "right", "center", "justify"],
-                     Undefined] = undefined
-    font: Union[str, Undefined] = undefined
-    anchorX: Union[NumberType, Literal["left", "center", "right"],
-                   Undefined] = undefined
-    anchorY: Union[NumberType, Literal["top", "top-baseline", "middle",
-                                       "bottom-baseline", "bottom"],
-                   Undefined] = undefined
-    clipRect: Union[tuple[NumberType, NumberType, NumberType, NumberType],
-                    Undefined] = undefined
-    depthOffset: Union[NumberType, Undefined] = undefined
-    direction: Union[Literal["auto", "ltr", "rtl"], Undefined] = undefined
-    overflowWrap: Union[Literal["normal", "break-word"], Undefined] = undefined
-    whiteSpace: Union[Literal['normal', 'nowrap'], Undefined] = undefined
-    outlineWidth: Union[ValueType, Undefined] = undefined
-    outlineOffsetX: Union[ValueType, Undefined] = undefined
-    outlineOffsetY: Union[ValueType, Undefined] = undefined
-    outlineBlur: Union[ValueType, Undefined] = undefined
-    outlineColor: Union[str, Undefined] = undefined
-    outlineOpacity: Union[NumberType, Undefined] = undefined
-    strokeWidth: Union[ValueType, Undefined] = undefined
-    strokeColor: Union[NumberType, Undefined] = undefined
-    strokeOpacity: Union[NumberType, Undefined] = undefined
-    fillOpacity: Union[NumberType, Undefined] = undefined
+        NumberType | Undefined,
+        typemetas.RangedFloat(lo=0.1, hi=20, step=0.02, default=1)] = undefined
+    maxWidth: NumberType | Undefined = undefined
+    lineHeight: NumberType | Undefined = undefined
+    letterSpacing: NumberType | Undefined = undefined
+    textAlign: Literal["left", "right", "center", "justify"] | Undefined = undefined
+    font: str | Undefined = undefined
+    anchorX: NumberType | Literal["left", "center", "right"] | Undefined = undefined
+    anchorY: NumberType | Literal["top", "top-baseline", "middle", "bottom-baseline", "bottom"] | Undefined = undefined
+    clipRect: tuple[NumberType, NumberType, NumberType, NumberType] | Undefined = undefined
+    depthOffset: NumberType | Undefined = undefined
+    direction: Literal["auto", "ltr", "rtl"] | Undefined = undefined
+    overflowWrap: Literal["normal", "break-word"] | Undefined = undefined
+    whiteSpace: Literal['normal', 'nowrap'] | Undefined = undefined
+    outlineWidth: ValueType | Undefined = undefined
+    outlineOffsetX: ValueType | Undefined = undefined
+    outlineOffsetY: ValueType | Undefined = undefined
+    outlineBlur: ValueType | Undefined = undefined
+    outlineColor: str | Undefined = undefined
+    outlineOpacity: NumberType | Undefined = undefined
+    strokeWidth: ValueType | Undefined = undefined
+    strokeColor: NumberType | Undefined = undefined
+    strokeOpacity: NumberType | Undefined = undefined
+    fillOpacity: NumberType | Undefined = undefined
 
     @model_validator(mode="after")
     def _check_value(self) -> Self:
@@ -923,10 +906,10 @@ class TextProps(Object3dBaseProps):
 
 class Text(Object3dWithEventBase[TextProps]):
 
-    def __init__(self, init: Union[str, list[str]], positions: Optional[Union[np.ndarray, list[Vector3Type]]] = None) -> None:
+    def __init__(self, init: str | list[str], positions: np.ndarray | list[Vector3Type] | None = None) -> None:
         super().__init__(UIType.ThreeText, TextProps)
         if isinstance(init, str):
-            assert positions is None 
+            assert positions is None
         else:
             assert positions is not None
         self.props.value = init
@@ -957,28 +940,24 @@ class Text(Object3dWithEventBase[TextProps]):
 
 @dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class LineProps(Object3dBaseProps):
-    points: Union[list[tuple[NumberType, NumberType,
-                       NumberType]], np.ndarray] = dataclasses.field(default_factory=list)
-    color: Annotated[Union[str, Undefined], typemetas.ColorRGB()] = undefined
-    dashed: Union[bool, Undefined] = undefined
-    dashSize: Union[NumberType, Undefined] = undefined
-    gapSize: Union[NumberType, Undefined] = undefined
-    vertexColors: Union[tuple[NumberType, NumberType, NumberType], np.ndarray,
-                        Undefined] = undefined
-    lineWidth: Union[NumberType, Undefined] = undefined
-    segments: Union[bool, Undefined] = undefined
-    transparent: Union[bool, Undefined] = undefined
-    opacity: Annotated[Union[NumberType, Undefined],
+    points: list[tuple[NumberType, NumberType, NumberType]] | np.ndarray = dataclasses.field(default_factory=list)
+    color: Annotated[str | Undefined, typemetas.ColorRGB()] = undefined
+    dashed: bool | Undefined = undefined
+    dashSize: NumberType | Undefined = undefined
+    gapSize: NumberType | Undefined = undefined
+    vertexColors: tuple[NumberType, NumberType, NumberType] | np.ndarray | Undefined = undefined
+    lineWidth: NumberType | Undefined = undefined
+    segments: bool | Undefined = undefined
+    transparent: bool | Undefined = undefined
+    opacity: Annotated[NumberType | Undefined,
                        typemetas.CommonObject(default=1.0)] = undefined
-    variant: Union[Literal["default", "aabb"], Undefined] = undefined
-    aabbSizes: Union[tuple[NumberType, NumberType,
-                       NumberType], np.ndarray, Undefined] = undefined
+    variant: Literal["default", "aabb"] | Undefined = undefined
+    aabbSizes: tuple[NumberType, NumberType, NumberType] | np.ndarray | Undefined = undefined
 
 class Line(Object3dWithEventBase[LineProps]):
 
     def __init__(
-        self, points: Union[np.ndarray, list[tuple[NumberType, NumberType,
-                                                   NumberType]]]
+        self, points: np.ndarray | list[tuple[NumberType, NumberType, NumberType]]
     ) -> None:
         super().__init__(UIType.ThreeLine, LineProps)
         if isinstance(points, np.ndarray):
@@ -1005,17 +984,17 @@ class Line(Object3dWithEventBase[LineProps]):
 
 @dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class LineShapeProps(Object3dBaseProps):
-    pathOps: list[tuple[int, list[Union[float, bool]]]] = dataclasses.field(
+    pathOps: list[tuple[int, list[float | bool]]] = dataclasses.field(
         default_factory=list)
-    color: Annotated[Union[str, Undefined], typemetas.ColorRGB()] = undefined
-    dashed: Union[bool, Undefined] = undefined
-    dashSize: Union[NumberType, Undefined] = undefined
-    gapSize: Union[NumberType, Undefined] = undefined
-    lineWidth: Union[NumberType, Undefined] = undefined
-    transparent: Union[bool, Undefined] = undefined
-    opacity: Annotated[Union[NumberType, Undefined],
+    color: Annotated[str | Undefined, typemetas.ColorRGB()] = undefined
+    dashed: bool | Undefined = undefined
+    dashSize: NumberType | Undefined = undefined
+    gapSize: NumberType | Undefined = undefined
+    lineWidth: NumberType | Undefined = undefined
+    transparent: bool | Undefined = undefined
+    opacity: Annotated[NumberType | Undefined,
                        typemetas.CommonObject(default=1.0)] = undefined
-    divisions: Union[NumberType, Undefined] = undefined
+    divisions: NumberType | Undefined = undefined
 
 class LineShape(Object3dWithEventBase[LineShapeProps]):
 
@@ -1035,21 +1014,20 @@ class LineShape(Object3dWithEventBase[LineShapeProps]):
 
 @dataclasses.dataclass
 class ContactShadowsProps(Object3dBaseProps):
-    opacity: Annotated[Union[NumberType, Undefined],
+    opacity: Annotated[NumberType | Undefined,
                        typemetas.CommonObject(default=1.0)] = undefined
-    width: Union[NumberType, Undefined] = undefined
-    height: Union[NumberType, Undefined] = undefined
-    blur: Union[NumberType, Undefined] = undefined
-    near: Union[NumberType, Undefined] = undefined
-    far: Union[NumberType, Undefined] = undefined
-    smooth: Union[bool, Undefined] = undefined
-    resolution: Union[NumberType, Undefined] = undefined
-    frames: Union[int, Undefined] = undefined
-    scale: Union[NumberType, tuple[NumberType, NumberType],
-                 Undefined] = undefined
-    color: Annotated[Union[int, str, Undefined],
+    width: NumberType | Undefined = undefined
+    height: NumberType | Undefined = undefined
+    blur: NumberType | Undefined = undefined
+    near: NumberType | Undefined = undefined
+    far: NumberType | Undefined = undefined
+    smooth: bool | Undefined = undefined
+    resolution: NumberType | Undefined = undefined
+    frames: int | Undefined = undefined
+    scale: NumberType | tuple[NumberType, NumberType] | Undefined = undefined
+    color: Annotated[int | str | Undefined,
                      typemetas.ColorRGB()] = undefined
-    depthWrite: Union[bool, Undefined] = undefined
+    depthWrite: bool | Undefined = undefined
 
 
 class ContactShadows(ThreeComponentBase[ContactShadowsProps]):
@@ -1070,24 +1048,20 @@ class ContactShadows(ThreeComponentBase[ContactShadowsProps]):
 
 @dataclasses.dataclass
 class GizmoHelperShadowsProps(ThreeBasicProps):
-    alignment: Union[Literal["top-left", "top-right", "bottom-right",
-                             "bottom-left", "bottom-center", "center-right",
-                             "center-left", "center-center", "top-center"],
-                     Undefined] = undefined
-    margin: Union[tuple[NumberType, NumberType], Undefined] = undefined
-    renderPriority: Union[int, Undefined] = undefined
-    autoClear: Union[bool, Undefined] = undefined
-    axisColors: Union[tuple[str, str, str], Undefined] = undefined
-    axisScale: Union[tuple[NumberType, NumberType, NumberType],
-                     Undefined] = undefined
-    labels: Union[tuple[str, str, str], Undefined] = undefined
-    axisHeadScale: Union[NumberType, Undefined] = undefined
-    labelColor: Annotated[Union[str, Undefined],
+    alignment: Literal["top-left", "top-right", "bottom-right", "bottom-left", "bottom-center", "center-right", "center-left", "center-center", "top-center"] | Undefined = undefined
+    margin: tuple[NumberType, NumberType] | Undefined = undefined
+    renderPriority: int | Undefined = undefined
+    autoClear: bool | Undefined = undefined
+    axisColors: tuple[str, str, str] | Undefined = undefined
+    axisScale: tuple[NumberType, NumberType, NumberType] | Undefined = undefined
+    labels: tuple[str, str, str] | Undefined = undefined
+    axisHeadScale: NumberType | Undefined = undefined
+    labelColor: Annotated[str | Undefined,
                           typemetas.ColorRGB()] = undefined
-    hideNegativeAxes: Union[bool, Undefined] = undefined
-    hideAxisHeads: Union[bool, Undefined] = undefined
-    disabled: Union[bool, Undefined] = undefined
-    font: Union[str, Undefined] = undefined
+    hideNegativeAxes: bool | Undefined = undefined
+    hideAxisHeads: bool | Undefined = undefined
+    disabled: bool | Undefined = undefined
+    font: str | Undefined = undefined
 
 
 class GizmoHelper(ThreeComponentBase[GizmoHelperShadowsProps]):
@@ -1108,11 +1082,11 @@ class GizmoHelper(ThreeComponentBase[GizmoHelperShadowsProps]):
 
 @dataclasses.dataclass
 class SelectionContextProps(ContainerBaseProps):
-    multiple: Union[bool, Undefined] = undefined
-    box: Union[bool, Undefined] = undefined
-    border: Union[str, Undefined] = undefined
-    backgroundColor: Union[str, Undefined] = undefined
-    useOutline: Union[bool, Undefined] = undefined
+    multiple: bool | Undefined = undefined
+    box: bool | Undefined = undefined
+    border: str | Undefined = undefined
+    backgroundColor: str | Undefined = undefined
+    useOutline: bool | Undefined = undefined
 
 
 class SelectionContext(ThreeContainerBase[SelectionContextProps,
@@ -1120,8 +1094,8 @@ class SelectionContext(ThreeContainerBase[SelectionContextProps,
 
     def __init__(
             self,
-            children: Optional[ThreeLayoutType] = None,
-            callback: Optional[Callable[[Any], _CORO_NONE]] = None) -> None:
+            children: ThreeLayoutType | None = None,
+            callback: Callable[[Any], _CORO_NONE] | None = None) -> None:
         if children is None:
             children = {}
         if isinstance(children, Sequence):
@@ -1153,11 +1127,11 @@ class SelectionContext(ThreeContainerBase[SelectionContextProps,
 
 @dataclasses.dataclass
 class OutlinesProps(ThreeBasicProps):
-    color: Annotated[Union[str, Undefined], typemetas.ColorRGB()] = undefined
-    opacity: Union[Undefined, NumberType] = undefined
-    transparent: Union[Undefined, bool] = undefined
-    thickness: Union[Undefined, NumberType] = undefined
-    angle: Union[Undefined, NumberType] = undefined
+    color: Annotated[str | Undefined, typemetas.ColorRGB()] = undefined
+    opacity: Undefined | NumberType = undefined
+    transparent: Undefined | bool = undefined
+    thickness: Undefined | NumberType = undefined
+    angle: Undefined | NumberType = undefined
 
 
 class Outlines(ThreeComponentBase[OutlinesProps]):
@@ -1177,18 +1151,18 @@ class Outlines(ThreeComponentBase[OutlinesProps]):
 
 @dataclasses.dataclass
 class BvhProps(ContainerBaseProps):
-    splitStrategy: Union[Literal["CENTER", "AVERAGE", "SAH"], Undefined] = undefined
-    verbose: Union[bool, Undefined] = undefined
-    setBoundingBox: Union[bool, Undefined] = undefined
-    maxDepth: Union[int, Undefined] = undefined
-    maxLeafTris: Union[int, Undefined] = undefined
-    indirect: Union[bool, Undefined] = undefined
+    splitStrategy: Literal["CENTER", "AVERAGE", "SAH"] | Undefined = undefined
+    verbose: bool | Undefined = undefined
+    setBoundingBox: bool | Undefined = undefined
+    maxDepth: int | Undefined = undefined
+    maxLeafTris: int | Undefined = undefined
+    indirect: bool | Undefined = undefined
 
 
 class Bvh(ThreeContainerBase[BvhProps, ThreeComponentType]):
     def __init__(
             self,
-            children: Optional[ThreeLayoutType] = None) -> None:
+            children: ThreeLayoutType | None = None) -> None:
         if children is None:
             children = {}
         if isinstance(children, Sequence):

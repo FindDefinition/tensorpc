@@ -24,10 +24,9 @@ from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Uni
 
 import grpc
 import numpy as np
-from tensorpc.constants import TENSORPC_PORT_MAX_TRY
 from tensorpc.core.defs import ServiceDef
 
-from tensorpc.core.server_core import ProtobufServiceCore, ServerMeta
+from tensorpc.core.server_core import ProtobufServiceCore, ServerMeta, ServeOptions
 
 from tensorpc.core.serviceunit import ServiceEventType
 from tensorpc.protos_export import remote_object_pb2 as remote_object_pb2
@@ -36,7 +35,7 @@ from tensorpc.protos_export import rpc_message_pb2
 from tensorpc.protos_export import \
     remote_object_pb2_grpc as remote_object_pb2_grpc
 from tensorpc.utils.rich_logging import get_logger
-from tensorpc.utils.wait_tools import get_free_ports
+from tensorpc.utils.wait_tools import get_free_ports, get_primary_ip
 
 LOGGER = get_logger("tensorpc.server")
 
@@ -141,36 +140,31 @@ class RemoteObjectService(remote_object_pb2_grpc.RemoteObjectServicer):
 
 
 def serve_service(service: RemoteObjectService,
-                  wait_time=-1,
-                  port=50051,
-                  length=-1,
-                  is_local=False,
-                  max_threads=10,
-                  process_id=-1,
                   credentials=None,
-                  grpc_options: Optional[List[Tuple[str, Union[str,
-                                                               int]]]] = None):
+                  grpc_options: list[tuple[str, str | int]] | None = None):
     assert isinstance(service, RemoteObjectService)
-    if is_local and process_id >= 0:
+    opts = service.server_core.serve_options
+    if opts.is_local and opts.process_id >= 0:
         if hasattr(os, "sched_setaffinity"):
             # lock process to cpu to increase performance.
             LOGGER.info("lock worker {} to core {}".format(
-                process_id, process_id))
-            getattr(os, "sched_setaffinity")(0, [process_id])
+                opts.process_id, opts.process_id))
+            getattr(os, "sched_setaffinity")(0, [opts.process_id])
     wait_interval = _ONE_DAY_IN_SECONDS
-    if wait_time > 0:
-        wait_interval = wait_time
-    options = []
-    if length > 0:
-        options = [('grpc.max_send_message_length', length * 1024 * 1024),
-                   ('grpc.max_receive_message_length', length * 1024 * 1024)]
-    options.append(('grpc.so_reuseport', 0))
+    if opts.wait_time > 0:
+        wait_interval = opts.wait_time
+    chan_opts: list[tuple[str, str | int]] = []
+    if opts.length > 0:
+        chan_opts = [('grpc.max_send_message_length', opts.length * 1024 * 1024),
+                     ('grpc.max_receive_message_length', opts.length * 1024 * 1024)]
+    chan_opts.append(('grpc.so_reuseport', 0))
     if grpc_options is not None:
-        options = grpc_options  # override
-    server = grpc.server(futures.ThreadPoolExecutor(max_workers=max_threads),
-                         options=options)
+        chan_opts = grpc_options  # override
+    server = grpc.server(futures.ThreadPoolExecutor(max_workers=opts.max_threads),
+                         options=chan_opts)
     remote_object_pb2_grpc.add_RemoteObjectServicer_to_server(service, server)
-    for i in range(TENSORPC_PORT_MAX_TRY):
+    port = opts.port
+    for i in range(opts.max_port_retry):
         if port == -1:
             port = get_free_ports(1)[0]
         url = '[::]:{}'.format(port)
@@ -179,7 +173,7 @@ def serve_service(service: RemoteObjectService,
                 server.add_secure_port(url, credentials)
             else:
                 server.add_insecure_port(url)
-            LOGGER.info("server started at {}".format(url))
+            LOGGER.warning("server started at {}({})".format(url, get_primary_ip()))
             break
         except:
             traceback.print_exc()
@@ -198,7 +192,7 @@ def serve_service(service: RemoteObjectService,
                 break
             with server_core.reset_timeout_lock:
                 interval = time.time() - server_core.latest_active_time
-                if wait_time > 0 and interval > wait_time:
+                if opts.wait_time > 0 and interval > opts.wait_time:
                     break
         server.stop(5)
         server.wait_for_termination()
@@ -212,74 +206,63 @@ def serve_service(service: RemoteObjectService,
 
 
 def serve(service_def: ServiceDef,
-          wait_time=-1,
-          port=50051,
-          length=-1,
-          is_local=False,
-          max_threads=10,
-          process_id=-1,
+          options: ServeOptions | None = None,
           credentials=None):
-    url = '[::]:{}'.format(port)
-    smeta = ServerMeta(port=port, http_port=-1)
-    server_core = ProtobufServiceCore(url, service_def, True, smeta)
+    if options is None:
+        options = ServeOptions()
+    url = '[::]:{}'.format(options.port)
+    smeta = ServerMeta(port=options.port, http_port=-1)
+    server_core = ProtobufServiceCore(url, service_def, True, smeta,
+                                      options.dist_meta, options)
     with server_core.enter_global_context():
         with server_core.enter_exec_context(is_loopback_call=True):
             server_core.run_event(ServiceEventType.Init)
-        service = RemoteObjectService(server_core, is_local, length)
-        return serve_service(service, wait_time, port, length, is_local,
-                             max_threads, process_id, credentials)
+        service = RemoteObjectService(server_core, options.is_local,
+                                      options.length)
+        return serve_service(service, credentials=credentials)
 
-def serve_service_core(service_core: ProtobufServiceCore,
-          wait_time=-1,
-          length=-1,
-          is_local=False,
-          max_threads=10,
-          process_id=-1,
-          credentials=None):
+def serve_service_core(service_core: ProtobufServiceCore, credentials=None):
+    opts = service_core.serve_options
     with service_core.enter_global_context():
         with service_core.enter_exec_context(is_loopback_call=True):
             service_core.run_event(ServiceEventType.Init)
-        service = RemoteObjectService(service_core, is_local, length)
-        return serve_service(service, wait_time, service_core.server_meta.port, length, is_local,
-                             max_threads, process_id, credentials)
+        service = RemoteObjectService(service_core, opts.is_local, opts.length)
+        return serve_service(service, credentials=credentials)
 
 def serve_with_http(service_def: ServiceDef,
-                    wait_time=-1,
-                    port=50051,
-                    http_port=50052,
-                    length=-1,
-                    is_local=False,
-                    max_threads=10,
-                    process_id=-1,
+                    options: ServeOptions | None = None,
                     credentials=None):
     from tensorpc.core.httpservers import aiohttp_impl as httpserver
 
+    if options is None:
+        options = ServeOptions()
+    http_port = options.resolved_http_port()
     # run grpc server in background, and ws in main
-    url = '[::]:{}'.format(port)
-    smeta = ServerMeta(port=port, http_port=http_port)
+    url = '[::]:{}'.format(options.port)
+    smeta = ServerMeta(port=options.port, http_port=http_port)
 
-    server_core = ProtobufServiceCore(url, service_def, True, smeta)
-    service = RemoteObjectService(server_core, is_local, length)
+    server_core = ProtobufServiceCore(url, service_def, True, smeta,
+                                      options.dist_meta, options)
+    service = RemoteObjectService(server_core, options.is_local, options.length)
     with server_core.enter_global_context():
         with server_core.enter_exec_context(is_loopback_call=True):
             server_core.run_event(ServiceEventType.Init)
-        kwargs = {
-            "service": service,
-            "wait_time": wait_time,
-            "port": port,
-            "length": length,
-            "is_local": is_local,
-            "max_threads": max_threads,
-            "process_id": process_id,
-            "credentials": credentials,
-        }
         threads = []
-        thread = threading.Thread(target=serve_service, kwargs=kwargs)
-        thread.setDaemon(True)
+        thread = threading.Thread(target=serve_service,
+                                  kwargs={
+                                      "service": service,
+                                      "credentials": credentials,
+                                  })
+        thread.daemon = True
         thread.start()
         threads.append(thread)
         try:
-            httpserver.serve_service_core(server_core, http_port)
+            httpserver.serve_service_core(
+                server_core,
+                http_port,
+                ssl_key_path=options.ssl_key_path,
+                ssl_crt_path=options.ssl_crt_path,
+            )
         finally:
             server_core.shutdown_event.set()
             # loop = asyncio.get_running_loop()

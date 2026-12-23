@@ -17,7 +17,7 @@ class TargetTracer(object):
                  target_fname: str,
                  target_co_qualname: str,
                  callback: Callable[[FrameType], Any],
-                 stop_callback: Optional[Callable[[], Any]] = None,
+                 stop_callback: Callable[[], Any] | None = None,
                  max_depth: int = 10000,
                  max_num_variable: int = 1):
         assert Python3_11AndLater, "only support python >= 3.11 due to requirement of co_qualname"
@@ -53,11 +53,11 @@ class TargetTracer(object):
             #     THREAD_GLOBALS.depth -= 1
             #     return None
             if frame.f_code.co_filename != self._target_fname or get_co_qualname_from_frame(frame) != self._target_co_qualname:
-                return None 
+                return None
         elif event == "return":
             # THREAD_GLOBALS.depth -= 1
             if frame.f_code.co_filename == self._target_fname and get_co_qualname_from_frame(frame) == self._target_co_qualname:
-                
+
                 if self._max_num_variable_state > 0:
                     self._callback(frame)
                     self._max_num_variable_state -= 1

@@ -13,14 +13,13 @@ import tensorpc.core.dataclass_dispatch as dataclasses
 from tensorpc.dock.components import mui
 import tensorpc.core.datamodel as D
 import psutil
-from tensorpc.apps.distssh.constants import (TENSORPC_DISTSSH_CLIENT_DEBUG_UI_KEY, TENSORPC_DISTSSH_UI_KEY,
-                                             TENSORPC_ENV_DISTSSH_URL_WITH_PORT,
-                                             )
+from tensorpc.apps.distssh.constants import (TENSORPC_DISTSSH_CLIENT_DEBUG_UI_KEY, TENSORPC_DISTSSH_UI_KEY)
 from tensorpc.dock.components.plus.styles import get_tight_icon_tab_theme_horizontal, get_tight_tab_theme_horizontal
-from ..typedefs import CheckpointActions, CheckpointMetadata, FTState, CmdStatus, MasterUIState, FTStatusBoxState, PyspyTraceMode, UILocalActions
+from ..typedefs import CheckpointActions, CheckpointMetadata, FTState, CmdStatus, MasterUIState, FTStatusBoxState, UILocalActions
 from tensorpc.apps.dbg.components.dbgpanel import MasterDebugPanel
 from tensorpc.apps.distssh.typedefs import CheckpointType, MasterActions
 import humanize
+from tensorpc.utils.pyspyutil import PyspyTraceMode
 
 class WorkersStatusBox(mui.DataFlexBox):
 
@@ -81,7 +80,7 @@ class CheckpointItem:
     name: str
     type: str
     step: int
-    size: Union[int, str]
+    size: int | str
     local_rank: int = 0
 
 class CheckpointManager(mui.FlexBox):
@@ -99,7 +98,7 @@ class CheckpointManager(mui.FlexBox):
             mui.DataGrid.ColumnDef("type", accessorKey="type"),
             mui.DataGrid.ColumnDef("step", accessorKey="step"),
             mui.DataGrid.ColumnDef("size", accessorKey="size"),
-            mui.DataGrid.ColumnDef("actions", cell=mui.MatchCase.binary_selection(CheckpointType.FIXED.name, 
+            mui.DataGrid.ColumnDef("actions", cell=mui.MatchCase.binary_selection(CheckpointType.FIXED.name,
                 mui.Typography("fixed"), mui.TooltipFlexBox("Send load ckpt msg to process inside breakpoint.", [
                     btn
                 ])).bind_fields(condition="type")),
@@ -128,7 +127,7 @@ class CheckpointManager(mui.FlexBox):
 
     async def _on_kvstore_item_change(self, store: dict[str, KVStoreItem]):
         item_getsize = prim.get_service(f"{BuiltinServiceKeys.ShmTrOnlyKVStore.value}.get_item_shm_size")
-        all_stores = store 
+        all_stores = store
         res_items: list[CheckpointItem] = []
         key_step_to_res_items: dict[tuple[str, int], CheckpointItem] = {}
         for k, v in all_stores.items():
@@ -182,7 +181,7 @@ class CheckpointManager(mui.FlexBox):
         return await self._release_bkpt_fn(msg)
 
 def _get_terminal_menus(term: terminal.AsyncSSHTerminal):
-    
+
     return mui.MenuList([
         mui.MenuItem("Clear", "Clear", iconSize="small", iconFontSize="small")
     ], term).prop(
@@ -196,7 +195,7 @@ class FaultToleranceUIMaster(mui.FlexBox):
                  term: terminal.AsyncSSHTerminal, debug_panel: MasterDebugPanel, port: int,
                  master_action_fn: Callable[[MasterActions], mui.CORO_ANY],
                  release_bkpt_fn: Callable[[Any], Awaitable[None]],
-                 fetch_debug_info_fn: Callable[[PyspyTraceMode], Awaitable[Optional[dict[tuple[int, int], Any]]]],
+                 fetch_debug_info_fn: Callable[[PyspyTraceMode], Awaitable[dict[tuple[int, int], Any] | None]],
                  enabled: bool = True, default_path: str = "default"):
         master_state = ui_state.client_states[master_rank]
         states = ui_state.client_states
@@ -259,8 +258,8 @@ class FaultToleranceUIMaster(mui.FlexBox):
         cared_menu_acts = [MasterActions.RECONNECT_ALL_CLIENT, MasterActions.CLEAR_ALL_CKPT, MasterActions.CLEAR_ALL_TERMINALS]
         for action in MasterActions:
             if action in cared_menu_acts:
-                menu_items.append(mui.MenuItem(action.value, action.value, 
-                    confirmMessage="Are You Sure?", 
+                menu_items.append(mui.MenuItem(action.value, action.value,
+                    confirmMessage="Are You Sure?",
                     confirmTitle=f"Dangerous Operation ({action.value})"))
         menu_items.extend([
             mui.MenuItem("divider1", divider=True),
@@ -423,7 +422,7 @@ class FaultToleranceUIMaster(mui.FlexBox):
     async def _handle_toggle_btn(self, enable: bool):
         if enable:
             # only master rank control point check this value, so no need to sent to all
-            # client. 
+            # client.
             self.dm.get_draft().client_states[self._master_rank].is_user_control_enabled = True
         else:
             self.dm.get_draft().client_states[self._master_rank].is_user_control_enabled = False
@@ -463,6 +462,7 @@ class FaultToleranceUIMaster(mui.FlexBox):
         if selected_state_dict is not None:
             rank = selected_state_dict["rank"]
             ip = selected_state_dict["ip"]
+            port = selected_state_dict["port"]
             if ev.old_value is not None:
                 if ev.old_value["rank"] == rank:
                     return
@@ -473,11 +473,11 @@ class FaultToleranceUIMaster(mui.FlexBox):
                 ])
             else:
                 await self._remote_terminal_box.set_new_layout([
-                    mui.RemoteBoxGrpc(ip, self._port,
+                    mui.RemoteBoxGrpc(ip, port,
                                       TENSORPC_DISTSSH_UI_KEY).prop(flex=1)
                 ])
                 await self._child_control_panel.set_new_layout([
-                    mui.RemoteBoxGrpc(ip, self._port,
+                    mui.RemoteBoxGrpc(ip, port,
                                       TENSORPC_DISTSSH_CLIENT_DEBUG_UI_KEY).prop(flex=1)
                 ])
             async with self.worker_status_box.draft_update(
@@ -499,7 +499,7 @@ class FaultToleranceUIMaster(mui.FlexBox):
                 await self._dialog_debug.set_open(True)
             elif act_local == UILocalActions.PYTORCH_SPY:
                 await self._pyspy_dbg_dialog.set_open(True)
-            return 
+            return
         act = MasterActions(act_id)
         coro = self._master_action_fn(act)
         if inspect.iscoroutine(coro):

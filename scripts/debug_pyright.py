@@ -5,7 +5,7 @@ from typing import Any, Callable, ClassVar, Optional, Type, Union, TypeVar, cast
 
 @dataclasses.dataclass
 class FooDcls:
-    dcls: Union[Type[DataclassType], Callable]
+    dcls: type[DataclassType] | Callable
 
 
 def foo(func):

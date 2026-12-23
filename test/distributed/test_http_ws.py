@@ -89,7 +89,7 @@ async def sess_url_local():
 
 
 @pytest.mark.asyncio
-async def test_remote_call(sess_url: Tuple[aiohttp.ClientSession, str, str]):
+async def test_remote_call(sess_url: tuple[aiohttp.ClientSession, str, str]):
     sess = sess_url[0]
     url = sess_url[1]
     wsurl = sess_url[2]

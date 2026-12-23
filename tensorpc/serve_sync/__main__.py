@@ -7,6 +7,7 @@ from tensorpc.core.client import RemoteManager
 from tensorpc.core.server import serve, serve_with_http
 from tensorpc.core.defs import Service, ServiceDef, from_yaml_path
 from tensorpc.core import BUILTIN_SERVICES
+from tensorpc.core.server_core import ServeOptions
 
 
 # TODO service prompt
@@ -15,7 +16,7 @@ def serve_in_terminal(*modules: str,
                       port=50051,
                       http_port=None,
                       length=-1,
-                      serv_def_file: Optional[str] = None,
+                      serv_def_file: str | None = None,
                       max_threads=10,
                       ssl_key_path: str = "",
                       ssl_crt_path: str = ""):
@@ -25,18 +26,18 @@ def serve_in_terminal(*modules: str,
         servs = [Service(m, {}) for m in modules]
         service_def = ServiceDef(servs)
     service_def.services.extend(BUILTIN_SERVICES)
-    if http_port is not None:
-        return serve_with_http(wait_time=wait_time,
-                               http_port=http_port,
-                               port=port,
-                               length=length,
-                               max_threads=max_threads,
-                               service_def=service_def)
-    return serve(wait_time=wait_time,
-                 port=port,
-                 length=length,
-                 max_threads=max_threads,
-                 service_def=service_def)
+    options = ServeOptions(
+        wait_time=wait_time,
+        port=port,
+        http_port=http_port,
+        length=length,
+        max_threads=max_threads,
+        ssl_key_path=ssl_key_path,
+        ssl_crt_path=ssl_crt_path,
+    )
+    if options.http_port is not None:
+        return serve_with_http(service_def, options)
+    return serve(service_def, options)
 
 
 def serve_in_terminal_main():

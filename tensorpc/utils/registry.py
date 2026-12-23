@@ -15,16 +15,18 @@
 import inspect
 from typing import Any, Callable, Dict, Hashable, List, Optional, Generic, Type, TypeVar, Union
 
-T = TypeVar("T", bound=Union[Type, Callable])
+T = TypeVar("T", bound=type | Callable)
 
+T_key = TypeVar("T_key", bound=type | Callable)
+T_value = TypeVar("T_value")
 
 class HashableRegistry(Generic[T]):
 
     def __init__(self, allow_duplicate: bool = False):
-        self.global_dict: Dict[Hashable, T] = {}
+        self.global_dict: dict[Hashable, T] = {}
         self.allow_duplicate = allow_duplicate
 
-    def register(self, func=None, key: Optional[Hashable] = None):
+    def register(self, func=None, key: Hashable | None = None):
 
         def wrapper(func: T) -> T:
             key_ = key
@@ -40,7 +42,7 @@ class HashableRegistry(Generic[T]):
         else:
             return wrapper(func)
 
-    def register_no_key(self, func: T):
+    def register_no_key(self, func: T) -> T:
 
         def wrapper(func: T) -> T:
             key_ = func.__name__
@@ -74,12 +76,12 @@ class HashableRegistry(Generic[T]):
 class HashableRegistryKeyOnly(Generic[T]):
 
     def __init__(self, allow_duplicate: bool = False):
-        self.global_dict: Dict[Hashable, T] = {}
-        self.fallback_validators_dict: Dict[Callable, T] = {}
+        self.global_dict: dict[Hashable, T] = {}
+        self.fallback_validators_dict: dict[Callable, T] = {}
 
         self.allow_duplicate = allow_duplicate
 
-    def register(self, key: Optional[Union[Hashable, Callable[[Hashable], bool]]] = None):
+    def register(self, key: Hashable | Callable[[Hashable], bool] | None = None):
 
         def wrapper(func: T) -> T:
             key_ = key
@@ -104,7 +106,7 @@ class HashableRegistryKeyOnly(Generic[T]):
     def items(self):
         yield from self.global_dict.items()
 
-    def check_fallback_validators(self, key: Any) -> Optional[T]:
+    def check_fallback_validators(self, key: Any) -> T | None:
         for validator, func in self.fallback_validators_dict.items():
             validator_res = validator(key)
             assert isinstance(validator_res, bool)
@@ -116,9 +118,9 @@ class HashableRegistryKeyOnly(Generic[T]):
 class HashableSeqRegistryKeyOnly(Generic[T]):
 
     def __init__(self):
-        self.global_dict: Dict[Hashable, List[T]] = {}
+        self.global_dict: dict[Hashable, list[T]] = {}
 
-    def register(self, key: Optional[Hashable] = None):
+    def register(self, key: Hashable | None = None):
 
         def wrapper(func: T) -> T:
             key_ = key
@@ -134,8 +136,35 @@ class HashableSeqRegistryKeyOnly(Generic[T]):
     def __contains__(self, key: Hashable):
         return key in self.global_dict
 
-    def __getitem__(self, key: Hashable) -> List[T]:
+    def __getitem__(self, key: Hashable) -> list[T]:
         return self.global_dict[key]
 
     def items(self):
         yield from self.global_dict.items()
+
+class DictRegistry(Generic[T_value]):
+
+    def __init__(self, allow_duplicate: bool = False):
+        self.global_dict: dict[Hashable, T_value] = {}
+        self.allow_duplicate = allow_duplicate
+
+
+    def register(self, key: Hashable):
+        def wrapper(func: T_value) -> T_value:
+            key_ = key
+            if not self.allow_duplicate and key_ in self.global_dict:
+                raise KeyError("key {} already exists".format(key_))
+            self.global_dict[key_] = func
+            return func
+
+        return wrapper
+
+    def __contains__(self, key: Hashable):
+        return key in self.global_dict
+
+    def __getitem__(self, key: Hashable):
+        return self.global_dict[key]
+
+    def items(self):
+        yield from self.global_dict.items()
+

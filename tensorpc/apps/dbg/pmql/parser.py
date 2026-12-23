@@ -3,10 +3,10 @@ from pathlib import Path
 import re
 from typing import Any, Optional, Union
 from typing_extensions import Literal, TypeAlias
-import lark 
+import lark
 from tensorpc.core import dataclass_dispatch as dataclasses
 from lark import Transformer, Token
-import glob 
+import glob
 
 _GRAMMAR_PATH = Path(__file__).parent / "grammar.lark"
 
@@ -18,29 +18,29 @@ with _GRAMMAR_PATH.open("r") as f:
 
 @dataclasses.dataclass
 class PlainItem:
-    id: str 
+    id: str
 
 @dataclasses.dataclass
 class TypeItem:
-    id: str 
+    id: str
 
 @dataclasses.dataclass
 class DoubleGlob:
-    pass 
+    pass
 
 @dataclasses.dataclass
 class IndexItem:
-    index: Union[int, str]
+    index: int | str
     is_all: bool
 
 @dataclasses.dataclass
 class IdentityItem:
-    pass 
+    pass
 
 @dataclasses.dataclass
 class PartialGlob:
     glob: list[str]
-    regex: Optional[re.Pattern] = None
+    regex: re.Pattern | None = None
 
     def get_glob_regex(self):
         if self.regex is None:
@@ -50,7 +50,7 @@ class PartialGlob:
             self.regex = re.compile(glob_re)
         return self.regex
 
-QueryItem: TypeAlias = Union[PlainItem, TypeItem, DoubleGlob, IndexItem, PartialGlob, IdentityItem]
+QueryItem: TypeAlias = PlainItem | TypeItem | DoubleGlob | IndexItem | PartialGlob | IdentityItem
 
 @dataclasses.dataclass
 class SingleQuery:
@@ -118,7 +118,7 @@ class PMQLTransformer(Transformer):
     def ESCAPED_STRING(self, s):
         (s,) = s
         return s[1:-1]
-        
+
     def SIGNED_INT(self, items):
         return int(items.value)
 
@@ -167,7 +167,7 @@ class PMQLTransformer(Transformer):
 
     def module_variable_query_expr(self, items):
         return ModuleVariableQueryExpr(items[0], SingleQuery(items[1:]))
-    
+
     def module_variable_query_exprs(self, items):
         return items
 

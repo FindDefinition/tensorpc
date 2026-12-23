@@ -40,7 +40,7 @@ class MemoryBlockDesc:
     dtype: DTypeEnum
     byte_offset: int = -1
     byte_offset_with_hole = -1
-    data_view: Optional[np.ndarray] = None
+    data_view: np.ndarray | None = None
     indices: dict[str, np.ndarray] = dataclasses.field(default_factory=dict)
     write_cnt: int = 0
 
@@ -78,7 +78,7 @@ class MemoryBlockDesc:
 
 def assign_random_memory_block_offset(
     descs: dict[str, MemoryBlockDesc],
-    memory_hole_range: Optional[tuple[int, int]] = None,
+    memory_hole_range: tuple[int, int] | None = None,
 ):
     # if memory_distance_range is None, use max size of descs
     if memory_hole_range is None:
@@ -142,8 +142,8 @@ class SimMemoryStorage(SimTensorStorage):
 
     def _map_pointer(
         self,
-        pointer: Union["SimPointerTensor", "SimPointerScalarBase"],
-        mask: Optional[SimTensor] = None,
+        pointer: "SimPointerTensor | SimPointerScalarBase",
+        mask: SimTensor | None = None,
     ):
         assert pointer.storage is not None
         origin_with_mask = np.empty_like(pointer.storage.data)
@@ -178,8 +178,8 @@ class SimMemoryStorage(SimTensorStorage):
 
     def _boundry_check_and_map_pointers(
         self,
-        pointer: Union["SimPointerTensor", "SimPointerScalarBase"],
-        mask: Optional[SimTensor] = None,
+        pointer: "SimPointerTensor | SimPointerScalarBase",
+        mask: SimTensor | None = None,
     ) -> _SimPointerMapResult:
         assert pointer.storage is not None
         if mask is not None:
@@ -201,10 +201,10 @@ class SimMemoryStorage(SimTensorStorage):
 
     def load(
         self,
-        pointer: Union["SimPointerTensor", "SimPointerScalarBase"],
-        mask: Optional[Union[SimTensor, bool]] = None,
-        other: Optional[Union[SimTensor, float, int, bool]] = None,
-        matrix_info: Optional[TensorSimIoMatrixInfo] = None,
+        pointer: "SimPointerTensor | SimPointerScalarBase",
+        mask: SimTensor | bool | None = None,
+        other: SimTensor | float | int | bool | None = None,
+        matrix_info: TensorSimIoMatrixInfo | None = None,
     ) -> SimTensor:
         if pointer.storage is None:
             assert not isinstance(pointer, SimPointerScalarBase)
@@ -243,7 +243,7 @@ class SimMemoryStorage(SimTensorStorage):
             return output
         else:
             output = empty([*pointer.shape, pointer.num_element], pointer.dtype)
-        
+
         output_data = output.get_storage_checked().data
         data_raw = block_data.view(pointer.dtype_to_np(pointer.dtype)).reshape(
             -1, pointer.num_element)
@@ -322,14 +322,13 @@ class SimMemoryStorage(SimTensorStorage):
 
     def store(
         self,
-        pointer: Union["SimPointerTensor", "SimPointerScalarBase"],
-        value: Union[SimTensor, int, float],
-        mask: Optional[Union[SimTensor, bool]] = None,
-        matrix_info: Optional[TensorSimIoMatrixInfo] = None,
-        atomic_op: Optional[Literal["add", "and", "cas", "max", "min", "or",
-                                    "xor", "xchg"]] = None,
-        atomic_cas_cmp: Optional[Union[SimTensor, int, float]] = None,
-    ) -> Optional[SimTensor]:
+        pointer: "SimPointerTensor | SimPointerScalarBase",
+        value: SimTensor | int | float,
+        mask: SimTensor | bool | None = None,
+        matrix_info: TensorSimIoMatrixInfo | None = None,
+        atomic_op: Literal["add", "and", "cas", "max", "min", "or", "xor", "xchg"] | None = None,
+        atomic_cas_cmp: SimTensor | int | float | None = None,
+    ) -> SimTensor | None:
         assert (pointer.num_element == 1
                 ), "Pointer must be a single element pointer for now"
         if pointer.storage is None:
@@ -501,7 +500,7 @@ class SimPointerTensor(SimTensorBase):
     # pointer of pointer is unsupported currently.
     # num_element: for vector load, only used when we directly target to raw backend, e.g. CUDA.
     num_element: int = 1
-    memory_storage: Optional[SimMemoryStorage] = None
+    memory_storage: SimMemoryStorage | None = None
 
     def __post_init__(self):
         if self.storage is not None:
@@ -521,9 +520,9 @@ class SimPointerTensor(SimTensorBase):
 
     def load(
         self,
-        mask: Optional[Union[bool, SimTensor]] = None,
-        other: Optional[Union[SimTensor, float, int, bool]] = None,
-        matrix_info: Optional[TensorSimIoMatrixInfo] = None,
+        mask: bool | SimTensor | None = None,
+        other: SimTensor | float | int | bool | None = None,
+        matrix_info: TensorSimIoMatrixInfo | None = None,
     ) -> SimTensor:
         if self.memory_storage is None:
             # create a meta tensor from self
@@ -535,12 +534,11 @@ class SimPointerTensor(SimTensorBase):
 
     def store(
         self,
-        value: Union[SimTensor, int, float],
-        mask: Optional[Union[bool, SimTensor]] = None,
-        matrix_info: Optional[TensorSimIoMatrixInfo] = None,
-        atomic_op: Optional[Literal["add", "and", "cas", "max", "min", "or",
-                                    "xor", "xchg"]] = None,
-        atomic_cas_cmp: Optional[Union[SimTensor, int, float]] = None,
+        value: SimTensor | int | float,
+        mask: bool | SimTensor | None = None,
+        matrix_info: TensorSimIoMatrixInfo | None = None,
+        atomic_op: Literal["add", "and", "cas", "max", "min", "or", "xor", "xchg"] | None = None,
+        atomic_cas_cmp: SimTensor | int | float | None = None,
     ):
         if self.memory_storage is None:
             old = SimTensor(shape=self.shape, dtype=self.dtype)
@@ -552,32 +550,32 @@ class SimPointerTensor(SimTensorBase):
                                          atomic_op=atomic_op,
                                          atomic_cas_cmp=atomic_cas_cmp)
 
-    def __add__(self, other: Union[SimTensor, int]) -> Self:
+    def __add__(self, other: SimTensor | int) -> Self:
         res = self._binary_base(cast(Self, other), BinOpType.ADD, False)
         assert isinstance(res, SimPointerTensor)
         return res
 
-    def __iadd__(self, other: Union[SimTensor, int]) -> Self:
+    def __iadd__(self, other: SimTensor | int) -> Self:
         res = self._binary_base(cast(Self, other), BinOpType.ADD, False, True)
         assert isinstance(res, SimPointerTensor)
         return res
 
-    def __radd__(self, other: Union[SimTensor, int]) -> Self:
+    def __radd__(self, other: SimTensor | int) -> Self:
         res = self._binary_base(cast(Self, other), BinOpType.ADD, True)
         assert isinstance(res, SimPointerTensor)
         return res
 
-    def __sub__(self, other: Union[SimTensor, int]) -> Self:
+    def __sub__(self, other: SimTensor | int) -> Self:
         res = self._binary_base(cast(Self, other), BinOpType.SUB, False)
         assert isinstance(res, SimPointerTensor)
         return res
 
-    def __isub__(self, other: Union[SimTensor, int]) -> Self:
+    def __isub__(self, other: SimTensor | int) -> Self:
         res = self._binary_base(cast(Self, other), BinOpType.SUB, False, True)
         assert isinstance(res, SimPointerTensor)
         return res
 
-    def __rsub__(self, other: Union[SimTensor, int]) -> Self:
+    def __rsub__(self, other: SimTensor | int) -> Self:
         res = self._binary_base(cast(Self, other), BinOpType.SUB, True)
         assert isinstance(res, SimPointerTensor)
         return res
@@ -588,7 +586,7 @@ class SimPointerScalarBase(SimTensorBase):
     # pointer tensor is always int64*, dtype is element type.
     # pointer of pointer is unsupported currently.
     num_element: int = 1
-    memory_storage: Optional[SimMemoryStorage] = None
+    memory_storage: SimMemoryStorage | None = None
 
     def __post_init__(self):
         assert self.is_scalar()
@@ -639,8 +637,7 @@ class SimPointerScalarBase(SimTensorBase):
     def __add__(self, other: int) -> Self:
         ...
 
-    def __add__(self, other: Union[SimTensor,
-                                   int]) -> Union[Self, SimPointerTensor]:
+    def __add__(self, other: SimTensor | int) -> Self | SimPointerTensor:
         if isinstance(other, int):
             return self._scalar_bin_op(other, BinOpType.ADD)
         res = self._to_pointer_tensor() + other
@@ -658,8 +655,7 @@ class SimPointerScalarBase(SimTensorBase):
         ...
 
     def __radd__(
-            self, other: Union[SimTensor,
-                               int]) -> Union[Self, SimPointerTensor]:
+            self, other: SimTensor | int) -> Self | SimPointerTensor:
         if isinstance(other, int):
             return self._scalar_bin_op(other, BinOpType.ADD)
         res = other + self._to_pointer_tensor()
@@ -673,8 +669,7 @@ class SimPointerScalarBase(SimTensorBase):
     def __sub__(self, other: int) -> Self:
         ...
 
-    def __sub__(self, other: Union[SimTensor,
-                                   int]) -> Union[Self, SimPointerTensor]:
+    def __sub__(self, other: SimTensor | int) -> Self | SimPointerTensor:
         if isinstance(other, int):
             return self._scalar_bin_op(other, BinOpType.SUB)
         res = self._to_pointer_tensor() - other
@@ -692,8 +687,7 @@ class SimPointerScalarBase(SimTensorBase):
         ...
 
     def __rsub__(
-            self, other: Union[SimTensor,
-                               int]) -> Union[Self, SimPointerTensor]:
+            self, other: SimTensor | int) -> Self | SimPointerTensor:
         if isinstance(other, int):
             return self._scalar_bin_op(other, BinOpType.SUB)
         res = other - self._to_pointer_tensor()
@@ -704,8 +698,8 @@ class SimPointerScalarBase(SimTensorBase):
 class SimPointerScalar(SimPointerScalarBase):
 
     def load(self,
-             mask: Optional[bool] = None,
-             other: Optional[Union[float, int]] = None) -> Union[float, int]:
+             mask: bool | None = None,
+             other: float | int | None = None) -> float | int:
         if self.memory_storage is None or self.storage is None:
             raise ValueError("can't load scalar meta")
         res = self.memory_storage.load(self, mask, other)
@@ -715,11 +709,10 @@ class SimPointerScalar(SimPointerScalarBase):
 
     def store(
         self,
-        value: Union[float, int],
-        mask: Optional[bool] = None,
-        atomic_op: Optional[Literal["add", "and", "cas", "max", "min", "or",
-                                    "xor", "xchg"]] = None,
-        atomic_cas_cmp: Optional[Union[SimTensor, int, float]] = None,
+        value: float | int,
+        mask: bool | None = None,
+        atomic_op: Literal["add", "and", "cas", "max", "min", "or", "xor", "xchg"] | None = None,
+        atomic_cas_cmp: SimTensor | int | float | None = None,
     ):
         if self.memory_storage is None:
             return
@@ -750,7 +743,7 @@ def create_pointer_scalar_meta(dtype: int,
 
 def create_pointer_tensor(
     dtype: int,
-    ptr: Union[np.ndarray, int],
+    ptr: np.ndarray | int,
     memory: SimMemoryStorage,
     num_element: int = 1,
 ) -> SimPointerTensor:
@@ -850,7 +843,7 @@ class SimTensorBlockPointer:
 
     def get_current_pointer_tensor_and_mask(
         self,
-        offsets: Optional[list[int]] = None
+        offsets: list[int] | None = None
     ) -> tuple[SimPointerTensor, SimTensor]:
         pointer_base = self.base
         if offsets is None:
@@ -875,7 +868,7 @@ class SimTensorBlockPointer:
                 ctx._logic_only_cached_offsets[tuple(self.block_shape)] = offsets_blocks
             else:
                 offsets_blocks = ctx._logic_only_cached_offsets[tuple(self.block_shape)]
-        else: 
+        else:
             offsets_blocks = np.meshgrid(
                 *[
                     np.arange(0, s, dtype=np.int64)
@@ -896,7 +889,7 @@ class SimTensorBlockPointer:
     def load(
         self,
         offsets: list[int],
-        other: Optional[Union[SimTensor, float, int, bool]] = None,
+        other: SimTensor | float | int | bool | None = None,
     ) -> SimTensor:
         if self.base.storage is None:
             # meta load
@@ -917,10 +910,9 @@ class SimTensorBlockPointer:
     def store(
         self,
         offsets: list[int],
-        value: Union[SimTensor, int, float],
-        atomic_op: Optional[Literal["add", "and", "cas", "max", "min", "or",
-                                    "xor", "xchg"]] = None,
-        atomic_cas_cmp: Optional[Union[SimTensor, int, float]] = None,
+        value: SimTensor | int | float,
+        atomic_op: Literal["add", "and", "cas", "max", "min", "or", "xor", "xchg"] | None = None,
+        atomic_cas_cmp: SimTensor | int | float | None = None,
     ):
         if self.base.storage is None:
             # meta load
@@ -949,7 +941,7 @@ def create_tensor_block_pointer(
     shape: list[int],
     strides: list[int],
     block_shape: list[int],
-    offset: Optional[list[int]] = None,
+    offset: list[int] | None = None,
 ) -> SimTensorBlockPointer:
     """Create a tensor block pointer."""
     if offset is None:

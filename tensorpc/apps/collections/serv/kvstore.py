@@ -26,7 +26,7 @@ def _align_up(size: int, align: int) -> int:
 class TensorInfo:
     shape: list[int]
     dtype: np.dtype
-    meta: Optional[Any]
+    meta: Any | None
 
     def get_byte_size(self):
         return int(np.prod(self.shape) * np.dtype(self.dtype).itemsize)
@@ -48,7 +48,7 @@ class PartialArrayInfo:
 class SharedArraySegmentDesc(TensorInfo):
     shm_offset: int = 0
     var_idx: int = -1
-    partial_info: Optional[PartialArrayInfo] = None
+    partial_info: PartialArrayInfo | None = None
 
     def get_partial_info_checked(self):
         assert self.partial_info is not None
@@ -150,7 +150,7 @@ class KVStoreEventType(enum.IntEnum):
 class KVStoreItem:
     mtime: float
     data: Any
-    metadata: Optional[Any]
+    metadata: Any | None
 
 
 @dataclasses.dataclass
@@ -181,7 +181,7 @@ class KVStore:
     async def set_item(self,
                        key: str,
                        value: Any,
-                       metadata: Optional[Any] = None):
+                       metadata: Any | None = None):
         self._store[key] = KVStoreItem(metadata=metadata,
                                        mtime=time.time(),
                                        data=value)
@@ -194,7 +194,7 @@ class KVStore:
     def get_item(self, key: str):
         return self._store[key].data
 
-    def get_all_keys(self) -> List[str]:
+    def get_all_keys(self) -> list[str]:
         return list(self._store.keys())
 
     def get_all_key_to_meta(self) -> dict[str, Any]:
@@ -210,7 +210,7 @@ class KVStore:
                 await self._event_emitter.emit_async(
                     KVStoreEventType.ITEM_CHANGE, self._store)
 
-    async def remove_items(self, keys: List[str]):
+    async def remove_items(self, keys: list[str]):
         for key in keys:
             await self.remove_item(key, emit_event=False)
         await self._event_emitter.emit_async(KVStoreEventType.ITEM_CHANGE,
@@ -289,7 +289,7 @@ class ShmKVStore:
             self,
             key: str,
             arr_descs: list[TensorInfo],
-            removed_keys: Optional[set[str]] = None):
+            removed_keys: set[str] | None = None):
         async with self._lock:
             if removed_keys is not None:
                 # try to reuse removed shared memory
@@ -348,7 +348,7 @@ class ShmKVStore:
                                 key: str,
                                 treespec: Any,
                                 arr_descs: list[TensorInfo],
-                                metadata: Optional[Any] = None):
+                                metadata: Any | None = None):
         async with self._lock:
             # validate value_arr_descs
             if key not in self._store_shared_segments:
@@ -382,7 +382,7 @@ class ShmKVStore:
         segments = self._store_shared_segments[key]
         return segments.shm.size
 
-    def get_all_keys(self) -> List[str]:
+    def get_all_keys(self) -> list[str]:
         return list(self._store.keys())
 
     def get_all_key_to_meta(self) -> dict[str, Any]:
@@ -404,7 +404,7 @@ class ShmKVStore:
                     await self._event_emitter.emit_async(
                         KVStoreEventType.ITEM_CHANGE, self._store)
 
-    async def remove_items(self, keys: List[str]):
+    async def remove_items(self, keys: list[str]):
         # async with self._lock:
         for key in keys:
             await self.remove_item(key, emit_event=False)
@@ -637,8 +637,8 @@ class ShmTrOnlyKVStore:
                              key: str,
                              treespec: Any,
                              client_arr_descs: list[TensorInfo],
-                             metadata: Optional[Any] = None,
-                             removed_keys: Optional[set[str]] = None):
+                             metadata: Any | None = None,
+                             removed_keys: set[str] | None = None):
         try:
             self._lazy_init_buffer()
             need_update = False
@@ -789,7 +789,7 @@ class ShmTrOnlyKVStore:
         segments = self._store[key]
         return segments.buffer.size
 
-    def get_all_keys(self) -> List[str]:
+    def get_all_keys(self) -> list[str]:
         return list(self._store.keys())
 
     def get_all_key_to_meta(self) -> dict[str, Any]:
@@ -806,7 +806,7 @@ class ShmTrOnlyKVStore:
                 await self._event_emitter.emit_async(
                     KVStoreEventType.ITEM_CHANGE, self._store)
 
-    async def remove_items(self, keys: List[str]):
+    async def remove_items(self, keys: list[str]):
         # async with self._lock:
         for key in keys:
             self._remove_item(key)

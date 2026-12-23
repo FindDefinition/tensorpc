@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional, Union
 from tensorpc.dock.components import mui, three
 from tensorpc.dock.components.plus.arraycommon import can_cast_to_np_array, try_cast_to_np_array
 from tensorpc.dock.components.plus.objinspect.tree import BasicObjectTree
-import numpy as np 
+import numpy as np
 from tensorpc.dock import appctx, marker
 
 def _smoothstep(x, x_min: float=0, x_max: float=1):
@@ -29,7 +29,7 @@ class Image(mui.Image):
                 with open(arr_or_path, "rb") as f:
                     self.prop(image=f.read())
             else:
-                import cv2 
+                import cv2
                 img = cv2.imread(arr_or_path)
                 self.prop(image=self.encode_image_bytes(img))
         else:
@@ -92,7 +92,7 @@ class ImageBatchChannelFirst(ImageBatch):
 
 
 class Video(mui.VideoPlayer):
-    def __init__(self, bytes_or_path: Union[bytes, str], suffix: Optional[str] = None):
+    def __init__(self, bytes_or_path: bytes | str, suffix: str | None = None):
         self._bytes_or_path = bytes_or_path
         self._modify_time_ns = time.time_ns()
         if isinstance(bytes_or_path, bytes):
@@ -110,7 +110,7 @@ class Video(mui.VideoPlayer):
 
     @marker.mark_will_unmount
     async def _on_unmount(self):
-        appctx.get_app().remove_file_resource(self._key) 
+        appctx.get_app().remove_file_resource(self._key)
 
     def _serve_video(self, req: mui.FileResourceRequest) -> mui.FileResource:
         if isinstance(self._bytes_or_path, str):
@@ -119,7 +119,7 @@ class Video(mui.VideoPlayer):
             return mui.FileResource(name=self._key, content=self._bytes_or_path, modify_timestamp_ns=self._modify_time_ns)
 
 class VideoMp4(Video):
-    def __init__(self, bytes_or_path: Union[bytes, str]):
+    def __init__(self, bytes_or_path: bytes | str):
         super().__init__(bytes_or_path, suffix=".mp4")
 
 def _parse_df_to_table(df, column_width: int = 75):
@@ -127,18 +127,18 @@ def _parse_df_to_table(df, column_width: int = 75):
 
     columns = df.columns
     dtypes = list(df.dtypes)
-    column_defs: List[mui.DataGridColumnDef] = [
+    column_defs: list[mui.DataGridColumnDef] = [
         mui.DataGrid.ColumnDef("id", accessorKey="id", width=column_width),
     ]
-    column_def_dict: Dict[str, mui.DataGridColumnDef] = {}
+    column_def_dict: dict[str, mui.DataGridColumnDef] = {}
     for column, dt in zip(columns, dtypes):
         if not isinstance(column, str):
             column = str(column)
         if dt != np.object_:
             col_type = mui.DataGridColumnSpecialType.Number
         else:
-            col_type = mui.undefined 
-        cdef = mui.DataGridColumnDef(id=column, header=column, specialType=col_type, width=column_width) 
+            col_type = mui.undefined
+        cdef = mui.DataGridColumnDef(id=column, header=column, specialType=col_type, width=column_width)
         if dt != np.object_:
             cdef.specialProps = mui.DataGridColumnSpecialProps(
                 mui.DataGridNumberCell(precision=6))
@@ -162,7 +162,7 @@ def _parse_df_to_table(df, column_width: int = 75):
                     new_row_dict[k] = v
         new_row_dict["id"] = str(idx)
         rows.append(new_row_dict)
-    
+
     dgrid = mui.DataGrid(column_defs, rows)
     dgrid.prop(rowHover=True,
                 stickyHeader=False,
@@ -200,8 +200,8 @@ class Unique(mui.FlexBox):
 
 class HistogramPlot(mui.FlexBox):
     def __init__(self, arr):
-        pass 
-        pass 
+        pass
+        pass
 
 class LinePlot(mui.FlexBox):
     pass

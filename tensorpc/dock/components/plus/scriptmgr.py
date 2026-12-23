@@ -49,7 +49,7 @@ class EditorActions(enum.Enum):
 @dataclasses.dataclass
 class Script:
     label: str
-    code: Union[str, Dict[str, str]]
+    code: str | dict[str, str]
     lang: str
 
     def get_code(self):
@@ -133,9 +133,9 @@ class ScriptManager(mui.FlexBox):
     """Deprecated, removed in v0.15
     """
     def __init__(self,
-                 storage_node_rid: Optional[str] = None,
-                 graph_id: Optional[str] = None,
-                 init_scripts: Optional[Dict[str, str]] = None):
+                 storage_node_rid: str | None = None,
+                 graph_id: str | None = None,
+                 init_scripts: dict[str, str] | None = None):
         """when storage_node_rid is None, use app node storage, else use the specified node storage
         """
         super().__init__()
@@ -149,9 +149,9 @@ class ScriptManager(mui.FlexBox):
                                                             minHeight=0,
                                                             minWidth=0)
         self.code_editor.prop(actions=[
-            mui.MonacoEditorAction(id=EditorActions.SaveAndRun.value, 
+            mui.MonacoEditorAction(id=EditorActions.SaveAndRun.value,
                 label="Save And Run", contextMenuOrder=1.5,
-                contextMenuGroupId="tensorpc-flow-editor-action", 
+                contextMenuGroupId="tensorpc-flow-editor-action",
                 keybindings=[([mui.MonacoKeyMod.Shift], 3)]),
         ])
         self.code_editor.event_editor_action.on(self._handle_editor_action)
@@ -216,7 +216,7 @@ class ScriptManager(mui.FlexBox):
         self.code_editor.event_component_ready.on(self._on_editor_ready)
         self.scripts.event_select_new_item.on(self._on_new_script)
         # used for apps and python scripts
-        self._manager_global_storage: Dict[str, Any] = {}
+        self._manager_global_storage: dict[str, Any] = {}
 
     @marker.mark_did_mount
     async def _on_mount(self):
@@ -231,7 +231,7 @@ class ScriptManager(mui.FlexBox):
             if self._init_graph_id is None:
                 self._graph_id = MasterMeta().graph_id
         # appctx.register_app_special_event_handler(AppSpecialEventType.RemoteCompMount, self._on_remote_comp_mount)
-    
+
     @marker.mark_will_unmount
     async def _on_unmount(self):
         # we clear the global storage when unmount to provide a way for user to reset the global storage
@@ -254,7 +254,7 @@ class ScriptManager(mui.FlexBox):
         items.sort(key=lambda x: x.userdata["timestamp"]
                    if not isinstance(x.userdata, mui.Undefined) else 0,
                    reverse=True)
-        options: List[Dict[str, Any]] = []
+        options: list[dict[str, Any]] = []
         for item in items:
             options.append({
                 "label": Path(item.name).stem,
@@ -299,7 +299,7 @@ class ScriptManager(mui.FlexBox):
             else:
                 code = item.code
             if item.lang == "python":
-                __tensorpc_script_res: List[Optional[Coroutine]] = [None]
+                __tensorpc_script_res: list[Coroutine | None] = [None]
                 lines = code.splitlines()
                 lines = [" " * 4 + line for line in lines]
                 run_name = f"run_{label}"
@@ -337,7 +337,7 @@ class ScriptManager(mui.FlexBox):
                     exec_path = Path(tempd) / "executable"
                     with open(path, "w") as f:
                         f.write(code)
-                    sources: List[Union[str, Path]] = [
+                    sources: list[str | Path] = [
                         path,
                     ]
                     build_meta = ccimport.BuildMeta()
@@ -428,7 +428,7 @@ class ScriptManager(mui.FlexBox):
             if item.lang == "app" or is_save_and_run:
                 await self._on_run_script()
 
-    async def _on_new_script(self, value, init_str: Optional[str] = None):
+    async def _on_new_script(self, value, init_str: str | None = None):
 
         new_item_name = value["label"]
         storage_key = f"{SCRIPT_STORAGE_KEY_PREFIX}/{new_item_name}"
@@ -497,7 +497,7 @@ class ScriptManager(mui.FlexBox):
         else:
             await self._on_run_script()
 
-def _create_init_script_states(lang_to_script: Optional[dict[str, str]] = None):
+def _create_init_script_states(lang_to_script: dict[str, str] | None = None):
     if lang_to_script is None:
         lang_to_script = _INITIAL_SCRIPT_PER_LANG
     return {
@@ -515,7 +515,7 @@ class ScriptState:
 
 @dataclasses.dataclass
 class ScriptModel:
-    label: str 
+    label: str
     language: str = "python"
     states: dict[str, ScriptState] = dataclasses.field(default_factory=_create_init_script_states)
 
@@ -531,14 +531,14 @@ class ScriptManagerModel:
 class ScriptManagerV2(mui.FlexBox):
 
     def __init__(self,
-                 storage_node_rid: Optional[str] = None,
-                 graph_id: Optional[str] = None,
-                 init_scripts: Optional[Dict[str, str]] = None,
-                 init_store_backend: Optional[tuple[DraftStoreBackendBase, str]] = None,
-                 frame: Optional[FrameType] = None,
+                 storage_node_rid: str | None = None,
+                 graph_id: str | None = None,
+                 init_scripts: dict[str, str] | None = None,
+                 init_store_backend: tuple[DraftStoreBackendBase, str] | None = None,
+                 frame: FrameType | None = None,
                  enable_app_backend: bool = True,
                  editor_path_uid: str = "scriptmgr_v2",
-                 ext_buttons: Optional[list[mui.IconButton]] = None):
+                 ext_buttons: list[mui.IconButton] | None = None):
         """Script manager that use draft storage
 
         """
@@ -562,9 +562,9 @@ class ScriptManagerV2(mui.FlexBox):
                                                             minWidth=0)
         self._code_fmt = PythonCodeFormatter()
         editor_acts: list[mui.MonacoEditorAction] = [
-            mui.MonacoEditorAction(id=EditorActions.SaveAndRun.value, 
+            mui.MonacoEditorAction(id=EditorActions.SaveAndRun.value,
                 label="Save And Run", contextMenuOrder=1.5,
-                contextMenuGroupId="tensorpc-flow-editor-action", 
+                contextMenuGroupId="tensorpc-flow-editor-action",
                 keybindings=[([mui.MonacoKeyMod.Shift], 3)]),
         ]
         for backend in self._code_fmt.get_all_supported_backends():
@@ -626,7 +626,7 @@ class ScriptManagerV2(mui.FlexBox):
         self.dm = mui.DataModel(init_model, [
             mui.HBox([
                 self._scripts_select.prop(flex=1).bind_fields(
-                    options="scripts", 
+                    options="scripts",
                     value="scripts[cur_script_idx]"),
                 self.langs.bind_fields(disabled="cur_script_idx == -1"),
                 self._save_and_run_btn,
@@ -646,7 +646,7 @@ class ScriptManagerV2(mui.FlexBox):
         cur_script_draft = draft.scripts[draft.cur_script_idx]
         cur_code_draft = cur_script_draft.states[cur_script_draft.language]
         code_path_draft = create_literal_draft(f"{self._editor_path_uid}/%s.%s") % (cur_script_draft.label, cur_script_draft.language)
-        self.code_editor.bind_draft_change_uncontrolled(cur_code_draft.code, 
+        self.code_editor.bind_draft_change_uncontrolled(cur_code_draft.code,
             code_path_draft, cur_script_draft.language,
             lang_modifier=lambda x: _LANG_TO_VSCODE_MAPPING[x])
         if init_store_backend is not None:
@@ -678,7 +678,7 @@ class ScriptManagerV2(mui.FlexBox):
         self.dm.event_storage_fetched.on(self._on_editor_ready)
 
         # used for apps and python scripts
-        self._manager_global_storage: Dict[str, Any] = {}
+        self._manager_global_storage: dict[str, Any] = {}
 
     @marker.mark_did_mount
     async def _on_mount(self):
@@ -693,7 +693,7 @@ class ScriptManagerV2(mui.FlexBox):
             if self._init_graph_id is None:
                 self._graph_id = MasterMeta().graph_id
         appctx.register_app_special_event_handler(AppSpecialEventType.RemoteCompMount, self._on_remote_comp_mount)
-    
+
     @marker.mark_will_unmount
     async def _on_unmount(self):
         # we clear the global storage when unmount to provide a way for user to reset the global storage
@@ -738,7 +738,7 @@ class ScriptManagerV2(mui.FlexBox):
         if action == EditorActions.SaveAndRun.value:
             await self._on_save_and_run()
         elif action.startswith("FormatCode-"):
-            assert act_ev.userdata is not None 
+            assert act_ev.userdata is not None
             backend = act_ev.userdata["backend"]
             cur_idx = self.dm.model.cur_script_idx
             cur_script = self.dm.model.scripts[cur_idx]
@@ -814,7 +814,7 @@ class ScriptManagerV2(mui.FlexBox):
         else:
             await self._on_run_script()
 
-    async def _on_run_script(self, cur_lang: Optional[str] = None, code: Optional[str] = None):
+    async def _on_run_script(self, cur_lang: str | None = None, code: str | None = None):
         if self.dm.model.cur_script_idx != -1:
             cur_script = self.dm.model.scripts[self.dm.model.cur_script_idx]
             if cur_lang is None:
@@ -830,7 +830,7 @@ class ScriptManagerV2(mui.FlexBox):
                     code_comp = compile(code, fname, "exec")
                     exec(code_comp, self._frame.f_globals, self._frame.f_locals)
                 else:
-                    __tensorpc_script_res: List[Optional[Coroutine]] = [None]
+                    __tensorpc_script_res: list[Coroutine | None] = [None]
                     lines = code.splitlines()
                     lines = [" " * 4 + line for line in lines]
                     run_name = f"run_{label}"
@@ -868,7 +868,7 @@ class ScriptManagerV2(mui.FlexBox):
                     exec_path = Path(tempd) / "executable"
                     with open(path, "w") as f:
                         f.write(code)
-                    sources: List[Union[str, Path]] = [
+                    sources: list[str | Path] = [
                         path,
                     ]
                     build_meta = ccimport.BuildMeta()
@@ -907,9 +907,9 @@ class SingleAppScriptDrafted(mui.FlexBox):
                                                             minHeight=0,
                                                             minWidth=0)
         editor_acts: list[mui.MonacoEditorAction] = [
-            mui.MonacoEditorAction(id=EditorActions.SaveAndRun.value, 
+            mui.MonacoEditorAction(id=EditorActions.SaveAndRun.value,
                 label="Save And Run", contextMenuOrder=1.5,
-                contextMenuGroupId="tensorpc-flow-editor-action", 
+                contextMenuGroupId="tensorpc-flow-editor-action",
                 keybindings=[([mui.MonacoKeyMod.Shift], 3)]),
         ]
         self.code_editor.prop(actions=editor_acts)
@@ -958,7 +958,7 @@ async def main(self):
     async def _on_run_script(self, code: str):
         app_obj = appctx.get_app()
         ui_obj = app_obj._get_user_app_object()
-        __tensorpc_script_res: List[Optional[Coroutine]] = [None]
+        __tensorpc_script_res: list[Coroutine | None] = [None]
         fname = f"<app_script>"
         lines = code.splitlines()
         lines.append(f"assert 'main' in locals(), 'script must contain async def main(self)'")
@@ -974,7 +974,7 @@ async def main(self):
         assert res is not None
         await res
 
-    @staticmethod 
+    @staticmethod
     def get_app_script_dialog(draft: Any):
         dialog = mui.Dialog([
             SingleAppScriptDrafted(draft).prop(flex=1),

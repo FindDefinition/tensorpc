@@ -46,9 +46,9 @@ DEFAULT_EXPAND_METHOD = ""
 @dataclasses.dataclass
 class TreeExpandState:
     expand_level: int = 0
-    validator: Optional[Callable[[Any], bool]] = None
+    validator: Callable[[Any], bool] | None = None
     expand_method: str = DEFAULT_EXPAND_METHOD
-    expand_filter: Optional[TreeExpandFilter] = None
+    expand_filter: TreeExpandFilter | None = None
     expand_is_recursive: bool = False
     check_obj: bool = True
     auto_expand_count_limit: int = -1
@@ -69,12 +69,11 @@ class ObjectTreeParser:
 
     def __init__(
             self,
-            cared_types: Optional[Set[Type]] = None,
-            ignored_types: Optional[Set[Type]] = None,
-            custom_type_expanders: Optional[Dict[Type, Callable[[Any],
-                                                                dict]]] = None,
-            custom_tree_item_handler: Optional[CustomTreeItemHandler] = None,
-            expand_filters: Optional[list[TreeExpandFilterDesc]] = None):
+            cared_types: set[type] | None = None,
+            ignored_types: set[type] | None = None,
+            custom_type_expanders: dict[type, Callable[[Any], dict]] | None = None,
+            custom_tree_item_handler: CustomTreeItemHandler | None = None,
+            expand_filters: list[TreeExpandFilterDesc] | None = None):
         if cared_types is None:
             cared_types = set()
         if ignored_types is None:
@@ -113,7 +112,7 @@ class ObjectTreeParser:
     def attr_parseable(self,
                        obj,
                        attr_name: str,
-                       user_defined_prop_keys: Set[str],
+                       user_defined_prop_keys: set[str],
                        check_obj: bool = True):
         res = self.parseable(obj, check_obj)
         if not res:
@@ -150,7 +149,7 @@ class ObjectTreeParser:
     async def expand_object(self, obj, check_obj: bool = True, start_for_list: int = 0):
         if not self.parseable(obj, check_obj):
             return {}
-        res: Dict[Any, Any] = {}
+        res: dict[Any, Any] = {}
         if isinstance(obj, (list, tuple, set)):
             if isinstance(obj, set):
                 # set size is limited since it don't support nested view.
@@ -250,7 +249,7 @@ class ObjectTreeParser:
                                       obj_dict: Mapping[Any, Any],
                                       ns: UniqueTreeIdForTree,
                                       obj_meta_cache=None):
-        res_node: List[mui.JsonLikeNode] = []
+        res_node: list[mui.JsonLikeNode] = []
         for k, v in obj_dict.items():
             new_node_id = ns.append_part(str(k))
             node = await self._parse_obj_to_tree_node_v2(v, k, new_node_id)
@@ -298,7 +297,7 @@ class ObjectTreeParser:
         if not state.expand_is_recursive:
             # if not recursive, remove parent filter.
             expand_method = DEFAULT_EXPAND_METHOD
-            expand_filter = None 
+            expand_filter = None
         if node_id in self._cached_lazy_expand_uids:
             expand_method = self._cached_lazy_expand_uids[node_id]
         if expand_method != DEFAULT_EXPAND_METHOD:
@@ -312,7 +311,7 @@ class ObjectTreeParser:
                                    expand_filter=expand_filter,
                                    expand_is_recursive=expand_is_recursive,
                                    expand_level=state.expand_level - 1)
-    
+
     async def parse_obj_childs_to_tree_v2(self, obj: Any, node: mui.JsonLikeNode, start_for_list: int = 0, expand_method: str = DEFAULT_EXPAND_METHOD, custom_expand_level: int = 1000) -> list[mui.JsonLikeNode]:
         state = TreeExpandState(
                 expand_level=1,
@@ -358,46 +357,46 @@ class ObjectTreeParser:
                 new_node_id = node.id.append_part(str(i + start_for_list))
                 next_state = self._get_next_expand_state(child_obj, new_node_id, state)
                 if not state.should_keep(child_obj):
-                    continue 
+                    continue
                 res.append(await self._get_child_nodes_dict(child_obj, str(i + start_for_list), new_node_id, next_state))
-            return res 
+            return res
         elif isinstance(obj, dict):
             for k, v in obj.items():
                 new_node_id = node.id.append_part(str(k))
                 next_state = self._get_next_expand_state(v, new_node_id, state)
                 if not state.should_keep(v):
-                    continue 
+                    continue
                 res.append(await self._get_child_nodes_dict(v, k, new_node_id, next_state))
-            return res 
+            return res
         elif isinstance(obj, tuple(USER_OBJ_TREE_TYPES)):
             for k, v in obj.get_childs():
                 new_node_id = node.id.append_part(str(k))
                 next_state = self._get_next_expand_state(v, new_node_id, state)
                 if not state.should_keep(v):
-                    continue 
+                    continue
                 res.append(await self._get_child_nodes_dict(v, k, new_node_id, next_state))
-            return res 
+            return res
         elif isinstance(obj, TreeItem):
             # this is very special, we need to lazy access the child of a treeitem.
             for k, v in (await obj.get_child_desps(UniqueTreeIdForTree(""))).items():
                 new_node_id = node.id.append_part(str(k))
                 next_state = self._get_next_expand_state(v, new_node_id, state)
                 if not state.should_keep(v):
-                    continue 
+                    continue
                 res.append(await self._get_child_nodes_dict(v, k, new_node_id, next_state))
-            return res 
+            return res
         if self.custom_tree_item_handler is not None:
             res_tmp = await self.custom_tree_item_handler.get_childs(obj)
             if res_tmp is not None:
                 for k, v in res_tmp:
                     if not state.should_keep(v):
-                        continue 
+                        continue
                     new_node_id = node.id.append_part(str(k))
                     next_state = self._get_next_expand_state(v, new_node_id, state)
                     if not state.should_keep(v):
-                        continue 
+                        continue
                     res.append(await self._get_child_nodes_dict(v, k, new_node_id, next_state))
-                return res 
+                return res
         filter_desc = self._cached_get_tree_expand_filter(obj)
         if filter_desc is not None:
             childs_may_none = filter_desc.filter.expand_dict(obj)
@@ -406,9 +405,9 @@ class ObjectTreeParser:
                     new_node_id = node.id.append_part(str(k))
                     next_state = self._get_next_expand_state(v, new_node_id, state)
                     if not state.should_keep(v):
-                        continue 
+                        continue
                     res.append(await self._get_child_nodes_dict(v, k, new_node_id, next_state))
-                return res 
+                return res
         user_defined_prop_keys = inspecttools.get_obj_userdefined_properties(
             obj)
         for k in dir(obj):
@@ -419,7 +418,7 @@ class ObjectTreeParser:
             new_node_id = node.id.append_part(str(k))
             next_state = self._get_next_expand_state(attr, new_node_id, state)
             if not state.should_keep(attr):
-                continue 
+                continue
             res.append(await self._get_child_nodes_dict(attr, k, new_node_id, next_state))
         return res
 
@@ -428,7 +427,7 @@ class ObjectTreeParser:
                             root_name: str,
                             expand_level: int,
                             ns: UniqueTreeIdForTree = UniqueTreeIdForTree(""),
-                            validator: Optional[Callable[[Any], bool]] = None):
+                            validator: Callable[[Any], bool] | None = None):
         root_id = UniqueTreeIdForTree.from_parts([root_name])
         if not ns.empty():
             # root_node.id = f"{ns}{GLOBAL_SPLIT}{root_node.id}"
@@ -448,7 +447,7 @@ class ObjectTreeParser:
                                 obj,
                                 node: mui.JsonLikeNode,
                                 total_expand_level: int = 0,
-                                validator: Optional[Callable[[Any], bool]] = None):
+                                validator: Callable[[Any], bool] | None = None):
         state = TreeExpandState(
             expand_level=total_expand_level,
             validator=validator)
@@ -485,11 +484,11 @@ class ObjectTreeParser:
             return False
         if state.validator is not None:
             if not state.validator(obj):
-                return False 
+                return False
         if state.expand_filter is not None:
             should_expand = not state.expand_filter.is_leaf(obj, state.expand_method)
             assert state.expand_method != DEFAULT_EXPAND_METHOD
-            # when user use custom expand method, we override 
+            # when user use custom expand method, we override
             # the default expand behavior.
             return should_expand
         should_expand = node.id in self._cached_lazy_expand_uids or state.expand_level > 0
@@ -517,7 +516,7 @@ class ObjectTreeParser:
             self,
             obj,
             key: str,
-            check_obj: bool = True) -> Union[mui.Undefined, Any]:
+            check_obj: bool = True) -> mui.Undefined | Any:
         # if isinstance(obj, (list, tuple, set)):
         #     try:
         #         key_int = int(key)
@@ -561,8 +560,8 @@ class ObjectTreeParser:
         self,
         obj,
         uid: UniqueTreeIdForTree,
-        real_keys: Optional[List[Union[mui.Undefined, Hashable]]] = None
-    ) -> Tuple[list[Any], bool]:
+        real_keys: list[mui.Undefined | Hashable] | None = None
+    ) -> tuple[list[Any], bool]:
         parts = uid.parts
         if real_keys is None:
             real_keys = [mui.undefined for _ in range(len(parts))]
@@ -574,9 +573,8 @@ class ObjectTreeParser:
         return [obj] + trace, found
 
     async def get_obj_by_uid_trace_resursive(
-        self, obj, parts: List[str],
-        real_keys: List[Union[mui.Undefined,
-                              Hashable]]) -> Tuple[List[Any], bool]:
+        self, obj, parts: list[str],
+        real_keys: list[mui.Undefined | Hashable]) -> tuple[list[Any], bool]:
         key = parts[0]
         real_key = real_keys[0]
         if isinstance(obj, (list, tuple, set)):
@@ -630,7 +628,7 @@ class ObjectTreeParser:
                             root_name: str,
                             expand_level: int,
                             ns: UniqueTreeIdForTree = UniqueTreeIdForTree(""),
-                            validator: Optional[Callable[[Any], bool]] = None):
+                            validator: Callable[[Any], bool] | None = None):
         root_node = await self.parse_obj_to_tree_node(obj_root, root_name,
                                                       self._obj_meta_cache)
         if not ns.empty():
@@ -646,22 +644,22 @@ T = TypeVar("T")
 class TreeContext:
 
     def __init__(self, parser: ObjectTreeParser,
-                 tree: Union[mui.JsonLikeTree, mui.TanstackJsonLikeTree],
+                 tree: mui.JsonLikeTree | mui.TanstackJsonLikeTree,
                  tree_instance: Any) -> None:
         self.parser = parser
         self.tree = tree
         self._tree_instance = tree_instance
 
-    def get_tree_instance(self, tree_type: Type[T]) -> T:
+    def get_tree_instance(self, tree_type: type[T]) -> T:
         assert isinstance(self._tree_instance, tree_type)
         return self._tree_instance
 
 
 TREE_CONTEXT_VAR: contextvars.ContextVar[
-    Optional[TreeContext]] = contextvars.ContextVar("treectx", default=None)
+    TreeContext | None] = contextvars.ContextVar("treectx", default=None)
 
 
-def get_tree_context() -> Optional[TreeContext]:
+def get_tree_context() -> TreeContext | None:
     return TREE_CONTEXT_VAR.get()
 
 

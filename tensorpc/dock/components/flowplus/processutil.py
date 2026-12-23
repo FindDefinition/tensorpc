@@ -10,7 +10,7 @@ import inspect
 
 def _node_function_wrapped_process_target(
         *args, __tensorpc_node_code: str, __tensorpc_fn_qname: str,
-        __tensorpc_fn_partial_params: Optional[Tuple[Any, Any]], **kwargs):
+        __tensorpc_fn_partial_params: tuple[Any, Any] | None, **kwargs):
     mod_dict = {}
     if __tensorpc_fn_partial_params is not None:
         pargs = __tensorpc_fn_partial_params[0]
@@ -66,7 +66,7 @@ class ProcessPoolExecutor(_SysProcessPoolExecutor):
                          __tensorpc_node_code=self._node_code,
                          __tensorpc_fn_qname=fn_name,
                          __tensorpc_fn_partial_params=partial_params)
-        return fn 
+        return fn
 
     @take_annotation_from(_SysProcessPoolExecutor.submit)
     def submit(self, fn, *args, **kwargs):

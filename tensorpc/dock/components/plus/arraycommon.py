@@ -18,7 +18,7 @@ def can_cast_to_np_array(obj: Any):
     return False
 
 
-def try_cast_to_np_array(obj: Any) -> Optional[np.ndarray]:
+def try_cast_to_np_array(obj: Any) -> np.ndarray | None:
     if isinstance(obj, np.ndarray):
         return obj
     elif get_qualname_of_type(type(obj)) == CommonQualNames.TorchTensor:

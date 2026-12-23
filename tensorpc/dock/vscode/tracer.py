@@ -6,13 +6,13 @@ from ..core.appcore import get_app, get_app_context
 from tensorpc.core.tracers.core import TraceEventType, FrameEventCall
 from tensorpc.core.tracers.calltracer import CallTracerContext
 
-def parse_frame_result_to_trace_item(frame_results: List[FrameEventCall]):
-    fr_stack: List[Tuple[FrameEventCall, VscodeTraceItem]] = []
-    res: List[VscodeTraceItem] = []
-    ignore_methods: Set[str] = {"__getattr__", "__setattr__"}
+def parse_frame_result_to_trace_item(frame_results: list[FrameEventCall]):
+    fr_stack: list[tuple[FrameEventCall, VscodeTraceItem]] = []
+    res: list[VscodeTraceItem] = []
+    ignore_methods: set[str] = {"__getattr__", "__setattr__"}
     for fr in frame_results:
         if fr.get_name() in ignore_methods:
-            continue 
+            continue
         if fr.type == TraceEventType.Call:
             item = VscodeTraceItem(fr.qualname, [], fr.filename, fr.lineno, fr.timestamp / 1e9)
             if fr.caller_lineno >= 0:
@@ -25,15 +25,15 @@ def parse_frame_result_to_trace_item(frame_results: List[FrameEventCall]):
             if len(fr_stack) == 0:
                 res.append(poped[1])
             else:
-                poped[1].callerPath = fr_stack[-1][1].path 
+                poped[1].callerPath = fr_stack[-1][1].path
                 fr_stack[-1][1].childs.append(poped[1])
     return res
 
 
 def run_trace(func: Callable,
-            args: Tuple,
-            kwargs: Dict[str, Any],
-            traced_folders: Optional[Set[Union[str, Path]]] = None,
+            args: tuple,
+            kwargs: dict[str, Any],
+            traced_folders: set[str | Path] | None = None,
             max_depth: int = 10000):
     with CallTracerContext(trace_call_only=False, max_depth=max_depth, traced_folders=traced_folders) as ctx:
         func_res = func(*args, **kwargs)
@@ -41,9 +41,9 @@ def run_trace(func: Callable,
 
 
 async def run_trace_and_save_to_app(key: str, func: Callable,
-            args: Tuple,
-            kwargs: Dict[str, Any],
-            traced_folders: Optional[Set[Union[str, Path]]] = None,
+            args: tuple,
+            kwargs: dict[str, Any],
+            traced_folders: set[str | Path] | None = None,
             max_depth: int = 10000):
     res, func_res = run_trace(func, args, kwargs, traced_folders, max_depth)
     app = get_app()

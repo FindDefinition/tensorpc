@@ -51,8 +51,8 @@ def thread_locker_wait_sync(*, _frame_cnt: int = 2):
 
 async def save_data_storage(key: str,
                             data: Any,
-                            node_id: Optional[str] = None,
-                            graph_id: Optional[str] = None,
+                            node_id: str | None = None,
+                            graph_id: str | None = None,
                             in_memory_limit: int = 100,
                             raise_if_exist: bool = False):
     app = get_app()
@@ -61,8 +61,8 @@ async def save_data_storage(key: str,
 
 
 async def read_data_storage(key: str,
-                            node_id: Optional[str] = None,
-                            graph_id: Optional[str] = None,
+                            node_id: str | None = None,
+                            graph_id: str | None = None,
                             in_memory_limit: int = 100,
                             raise_if_not_found: bool = True) -> Any:
     app = get_app()
@@ -71,44 +71,44 @@ async def read_data_storage(key: str,
 
 
 async def glob_read_data_storage(glob_prefix: str,
-                                           node_id: Optional[str] = None,
-                                           graph_id: Optional[str] = None):
+                                           node_id: str | None = None,
+                                           graph_id: str | None = None):
     app = get_app()
     return await app.app_storage.glob_read_data_storage(glob_prefix, node_id,
                                                       graph_id)
 
 
-async def remove_data_storage(key: Optional[str],
-                              node_id: Optional[str] = None,
-                              graph_id: Optional[str] = None) -> Any:
+async def remove_data_storage(key: str | None,
+                              node_id: str | None = None,
+                              graph_id: str | None = None) -> Any:
     app = get_app()
     return await app.app_storage.remove_data_storage_item(key, node_id, graph_id)
 
 
 async def rename_data_storage_item(key: str,
                                    newname: str,
-                                   node_id: Optional[str] = None,
-                                   graph_id: Optional[str] = None) -> Any:
+                                   node_id: str | None = None,
+                                   graph_id: str | None = None) -> Any:
     app = get_app()
     return await app.app_storage.rename_data_storage_item(key, newname, node_id, graph_id)
 
 
-async def list_data_storage(node_id: Optional[str] = None,
-                            graph_id: Optional[str] = None,
-                            glob_prefix: Optional[str] = None):
+async def list_data_storage(node_id: str | None = None,
+                            graph_id: str | None = None,
+                            glob_prefix: str | None = None):
     app = get_app()
     return await app.app_storage.list_data_storage(node_id, graph_id, glob_prefix)
 
 
 async def list_all_data_storage_nodes(
-        graph_id: Optional[str] = None) -> List[str]:
+        graph_id: str | None = None) -> list[str]:
     app = get_app()
     return await app.app_storage.list_all_data_storage_nodes(graph_id)
 
 
 async def data_storage_has_item(key: str,
-                                node_id: Optional[str] = None,
-                                graph_id: Optional[str] = None):
+                                node_id: str | None = None,
+                                graph_id: str | None = None):
     app = get_app()
     return await app.app_storage.data_storage_has_item(key, node_id, graph_id)
 
@@ -156,7 +156,7 @@ def _run_func_with_app(app, func: Callable[P, T], *args: P.args,
         return func(*args, **kwargs)
 
 
-def _run_func_with_context_creators(ctx_creators: List[Callable[[], Optional[ContextManager]]], func: Callable[P, T], *args: P.args,
+def _run_func_with_context_creators(ctx_creators: list[Callable[[], ContextManager | None]], func: Callable[P, T], *args: P.args,
                        **kwargs: P.kwargs) -> T:
     ctxes = [
         c() for c in ctx_creators
@@ -190,10 +190,10 @@ async def run_in_executor(func: Callable[P, T],
                             *args: P.args,
                             **kwargs: P.kwargs) -> T:
     """run a sync function in executor with all app context entered.
-    default run_in_executor don't enter contexts such app context 
+    default run_in_executor don't enter contexts such app context
     and compute flow context.
     """
-    creators: List[Callable[[], Optional[ContextManager]]] = []
+    creators: list[Callable[[], ContextManager | None]] = []
     for v in ALL_APP_CONTEXT_GETTERS:
         ctx = v[0]()
         if ctx is not None:
@@ -201,10 +201,10 @@ async def run_in_executor(func: Callable[P, T],
 
     return await asyncio.get_running_loop().run_in_executor(
         None, _run_func_with_context_creators, creators, func, *args, # type: ignore
-        **kwargs)  
+        **kwargs)
 
 async def run_in_executor_with_contexts(func: Callable[P, T],
-                        ctx_creators: List[Callable[[], Optional[ContextManager]]],
+                        ctx_creators: list[Callable[[], ContextManager | None]],
                             *args: P.args,
                             **kwargs: P.kwargs) -> T:
     """run a sync function in executor.

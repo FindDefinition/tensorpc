@@ -19,7 +19,7 @@ from tensorpc.core.moduleid import get_module_id_of_type
 from tensorpc.core.pfl.constants import PFL_BUILTIN_PROXY_INIT_FN
 from tensorpc.utils.uniquename import UniqueNamePool
 
-from .core import (BACKEND_CONFIG_REGISTRY, PFL_LOGGER, PFLErrorFormatContext, PFLInlineRunEnv, PFLParseCache, StaticEvalConfig, PFLMetaInferResult, PFLParseConfig,
+from .core import (BACKEND_CONFIG_REGISTRY, PFLErrorFormatContext, PFLInlineRunEnv, PFLParseCache, StaticEvalConfig, PFLMetaInferResult, PFLParseConfig,
                    PFLParseContext, PFLExprInfo, PFLExprType,
                    enter_parse_context, get_parse_context, get_parse_context_checked)
 from .pfl_ast import (BinOpType, BoolOpType, CompareType, PFLAnnAssign, PFLArg,
@@ -29,8 +29,8 @@ from .pfl_ast import (BinOpType, BoolOpType, CompareType, PFLAnnAssign, PFLArg,
                       PFLExpr, PFLExprStmt, PFLFor, PFLFunc, PFLIf, PFLIfExp, PFLModule,
                       PFLName, PFLReturn, PFLSlice, PFLStaticVar, PFLSubscript, PFLTreeNodeFinder, PFLTuple,
                       PFLUnaryOp, PFLWhile, UnaryOpType, iter_child_nodes, unparse_pfl_ast, unparse_pfl_expr, walk,
-                      PFLAstParseError, PFLEvalError)
-
+                      PFLAstParseError, PFLEvalError, PFLYield, PFLYieldFrom)
+from .loggers import PFL_LOGGER
 from .pfl_reg import  STD_REGISTRY, StdRegistryItem
 from .parser import PFLLibrary, default_pfl_var_proc
 
@@ -65,7 +65,7 @@ def _consteval_expr(expr_node: PFLExpr, scope: dict[str, Any]):
 
 
 def consteval_expr(expr_node: PFLExpr,
-                   scope: Optional[dict[str, Any]] = None,
+                   scope: dict[str, Any] | None = None,
                    backend: str = "js"):
     _clear_consteval_result(expr_node)
     init_scope = scope
@@ -80,22 +80,24 @@ def consteval_expr(expr_node: PFLExpr,
 
 
 class PFLStaticEvaluator:
-    def __init__(self, library: PFLLibrary, cfg: StaticEvalConfig, assign_check: Optional[Callable[[Any, Any],
-                                         Optional[PFLMetaInferResult]]] = None):
+    def __init__(self, library: PFLLibrary, cfg: StaticEvalConfig, assign_check: Callable[[Any, Any], PFLMetaInferResult | None] | None = None):
         self.cfg = cfg
         self._library = library
         self._assign_check = assign_check
 
 
-    @classmethod 
-    def meta_evaulator(cls, library: PFLLibrary, prefer_meta_eval: bool = True, assign_check: Optional[Callable[[Any, Any],
-                                         Optional[PFLMetaInferResult]]] = None):
+    @classmethod
+    def meta_evaulator(cls, library: PFLLibrary, prefer_meta_eval: bool = True, assign_check: Callable[[Any, Any], PFLMetaInferResult | None] | None = None):
         cfg = StaticEvalConfig(prefer_meta_eval=prefer_meta_eval, allow_partial=True)
         return cls(library, cfg, assign_check=assign_check)
 
     def _eval_expr(self, expr_node: PFLExpr, scope: dict[str, PFLExprInfo]):
         # perform const fold and meta inference, result is stored in metadata in each static type.
         # WARNING: inplace operation
+        if isinstance(expr_node, (PFLYield, PFLYieldFrom)):
+            raise NotImplementedError(
+                "yield evaluation is not implemented; generator support is parser/AST-only"
+            )
         if isinstance(expr_node, PFLName):
             if expr_node.id not in scope:
                 if self.cfg.allow_partial:
@@ -104,7 +106,7 @@ class PFLStaticEvaluator:
                     raise PFLEvalError(f"{expr_node.id} not found in current scope.", expr_node)
             value = scope[expr_node.id]
             expr_node.st.metadata = value.metadata
-            return True            
+            return True
         else:
             if isinstance(expr_node, PFLCall) and isinstance(expr_node.func, PFLAttribute):
                 child_nodes = list(iter_child_nodes(expr_node)) + [expr_node.func.value]
@@ -121,9 +123,10 @@ class PFLStaticEvaluator:
             if isinstance(expr_node, (PFLArray, PFLTuple)):
                 # list/tuple have length info, so we allow all fail.
                 node_allow_all_child_fail = True
-            is_compiled_func: bool = False 
+            is_compiled_func: bool = False
             if isinstance(expr_node, (PFLCall)):
-                is_compiled_func = expr_node.func.st.compiled_uid is not None
+                is_compiled_func = (expr_node.func.st.compiled_uid is not None
+                                    or expr_node.st.compiled_uid is not None)
             elif isinstance(expr_node, ( PFLUnaryOp, PFLBinOp, PFLCompare, PFLSubscript)):
                 is_compiled_func = expr_node.st.compiled_uid is not None
             if all_success and not any(all_success) and not node_allow_all_child_fail and not is_compiled_func:
@@ -136,6 +139,28 @@ class PFLStaticEvaluator:
                 if isinstance(expr_node, PFLCall):
                     func_st = expr_node.func.st
                     all_compiled = self._library.all_compiled
+                    if (func_st.type == PFLExprType.DATACLASS_OBJECT
+                            and expr_node.st.compiled_uid is not None):
+                        compiled_node = all_compiled[expr_node.st.compiled_uid]
+                        assert isinstance(compiled_node, PFLFunc)
+                        finfo = compiled_node.st.get_func_info_checked()
+                        matched = expr_node._get_matched_args(
+                            finfo.get_bounded_type(func_st))
+                        assert matched.var_kwarg is None and matched.vararg is None, \
+                            "compiled pfl function don't have vaargs"
+                        func_scope = {
+                            finfo.args[0].name: expr_node.func.st.metadata
+                        }
+                        for arg_info, arg_expr in matched.args:
+                            if not is_undefined(arg_expr):
+                                func_scope[arg_info.name] = arg_expr.st.metadata
+                            else:
+                                assert not is_undefined(arg_info.default)
+                                func_scope[arg_info.name] = arg_info.default
+                        self._eval_total_tree_node(compiled_node, func_scope)
+                        if compiled_node.ret_st is not None:
+                            expr_node.st.metadata = compiled_node.ret_st.metadata
+                        return True
                     if func_st.compiled_uid is not None:
                         if func_st.type == PFLExprType.FUNCTION:
                             assert func_st.compiled_uid in all_compiled
@@ -193,7 +218,7 @@ class PFLStaticEvaluator:
                         elif isinstance(expr_node, (PFLBinOp, PFLCompare)):
                             val_args = [expr_node.left.st.metadata, expr_node.right.st.metadata]
                             if expr_node.get_is_right_val():
-                                val_args = [val_args[1], val_args[0]] 
+                                val_args = [val_args[1], val_args[0]]
                         elif isinstance(expr_node, (PFLSubscript)):
                             val_args = [expr_node.value.st.metadata]
                             if isinstance(expr_node.slice, PFLExpr):
@@ -201,7 +226,7 @@ class PFLStaticEvaluator:
                             else:
                                 val_args.append(tuple(s.st.metadata for s in expr_node.slice))
                         else:
-                            raise NotImplementedError   
+                            raise NotImplementedError
                         for func_arg, val in zip(func_args, val_args):
                             func_scope[func_arg.name] = val
                         self._eval_total_tree_node(compiled_node, func_scope)
@@ -219,7 +244,7 @@ class PFLStaticEvaluator:
             except BaseException as e:
                 traceback.print_exc()
                 raise PFLEvalError(f"eval error {e}", expr_node) from e
-            return res 
+            return res
 
     def _get_init_scope(self, func_node: PFLFunc, scope: dict[str, Any]):
         ctx = get_parse_context_checked()
@@ -253,7 +278,7 @@ class PFLStaticEvaluator:
 
     def _eval_total_tree_node(self, func_node: PFLFunc,
                             scope: dict[str, Any],
-                            parse_cfg: Optional[PFLParseConfig] = None):
+                            parse_cfg: PFLParseConfig | None = None):
         # perform const fold and meta inference, result is stored in metadata in each static type.
         # WARNING: inplace operation
         backend = self._library.backend
@@ -265,7 +290,7 @@ class PFLStaticEvaluator:
         lines = []
         if code_for_error is not None:
             lines = code_for_error.split("\n")
-        outer_ctx = get_parse_context() 
+        outer_ctx = get_parse_context()
         if outer_ctx is not None:
             parse_ctx = PFLParseContext.from_outer_ctx(outer_ctx, lines, {})
         else:
@@ -280,9 +305,9 @@ class PFLStaticEvaluator:
                     print(error_line)
                 raise e
 
-    def eval_total_tree(self, func: Union[str, Callable],
+    def eval_total_tree(self, func: str | Callable,
                             scope: dict[str, Any],
-                            parse_cfg: Optional[PFLParseConfig] = None):
+                            parse_cfg: PFLParseConfig | None = None):
         func_nodes = self._library.get_compiled_unit_specs(func)
         assert len(func_nodes) == 1, "only support evaluate non-template function."
         func_node = func_nodes[0]
@@ -300,7 +325,7 @@ class PFLStaticEvaluator:
         lines = []
         if code_for_error is not None:
             lines = code_for_error.split("\n")
-        outer_ctx = get_parse_context() 
+        outer_ctx = get_parse_context()
         all_compiled = self._library.all_compiled
         if outer_ctx is not None:
             assert all_compiled is None
@@ -440,7 +465,7 @@ class PFLRunnerExprHit:
 @dataclasses.dataclass
 class PFLRunnerResult:
     type: PFLRunnerResultType
-    data: Optional[Any] = None
+    data: Any | None = None
 
 @dataclasses.dataclass
 class PFLRunnerCtrlBase:
@@ -451,9 +476,9 @@ class PFLRunnerCtrlBase:
 @dataclasses.dataclass(kw_only=True, config=dataclasses.PyDanticConfigForAnyObject)
 class PFLRunnerCtrlFor(PFLRunnerCtrlBase):
     # which step should stop
-    step: int 
+    step: int
     range: range
-    stop_in_start: bool 
+    stop_in_start: bool
 
     def __post_init__(self):
         assert isinstance(self.node, PFLFor)
@@ -468,7 +493,7 @@ class PFLRunnerStateType(enum.IntEnum):
 
 @dataclasses.dataclass
 class PFLBreakpointDesc:
-    lineno: int 
+    lineno: int
     enabled: bool = True
     one_shot: bool = False
 
@@ -477,10 +502,10 @@ class PFLRunnerFrame:
     node: PFLFunc
     func_uid_no_spec: str
     path: str
-    call_node: Optional[PFLAstNodeBase]
+    call_node: PFLAstNodeBase | None
     scope: dict[str, Any]
     module_code_lines: list[str]
-    cur_stmt: Optional[PFLAstStmt] = None
+    cur_stmt: PFLAstStmt | None = None
 
 @dataclasses.dataclass
 class PFLRunnerBreakpoint:
@@ -491,30 +516,30 @@ class PFLRunnerBreakpoint:
 
 @dataclasses.dataclass
 class _AsyncThreadRequest:
-    func_uid: str 
+    func_uid: str
     scope: dict[str, Any]
-    call_node: Optional[PFLAstNodeBase] = None
-    name_suffix: Optional[str] = None
+    call_node: PFLAstNodeBase | None = None
+    name_suffix: str | None = None
 
 @dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class PFLRunnerState:
     type: PFLRunnerStateType
-    cur_bkpt: Optional[PFLRunnerBreakpoint] = None
+    cur_bkpt: PFLRunnerBreakpoint | None = None
     cur_ctrl_points: dict[int, PFLRunnerCtrlBase] = dataclasses.field(default_factory=dict)
     pause_next_line: bool = False
     stack: list[PFLRunnerFrame] = dataclasses.field(default_factory=list)
-    cur_expr: Optional[PFLExpr] = None
-    cur_call_std_func: Optional[Callable] = None
+    cur_expr: PFLExpr | None = None
+    cur_call_std_func: Callable | None = None
     temp_bkpt_loc: tuple[str, int] = ("", -1) # (path, lineno)
-    thread_queue: Optional[asyncio.Queue[_AsyncThreadRequest]] = None
+    thread_queue: asyncio.Queue[_AsyncThreadRequest] | None = None
 
 
 @dataclasses_plain.dataclass
 class _AsyncProgramSharedState:
     library: PFLLibrary
-    observed_exprs: dict[tuple[int, int, Optional[int], Optional[int]], str]
+    observed_exprs: dict[tuple[int, int, int | None, int | None], str]
     breakpoints: dict[tuple[str, int], PFLBreakpointDesc]
-    std_scope: dict[str, Any] 
+    std_scope: dict[str, Any]
     event_enter_bkpt: SingleAsyncEventEmitter[str, PFLRunnerBreakpoint] = dataclasses_plain.field(default_factory=SingleAsyncEventEmitter)
     event_leave_bkpt: SingleAsyncEventEmitter[str, PFLRunnerBreakpoint] = dataclasses_plain.field(default_factory=SingleAsyncEventEmitter)
     event_new_ctrl_point: SingleAsyncEventEmitter[str, PFLRunnerCtrlBase] = dataclasses_plain.field(default_factory=SingleAsyncEventEmitter)
@@ -525,10 +550,10 @@ class _AsyncProgramSharedState:
     event_expr_hit: SingleAsyncEventEmitter[str, PFLRunnerExprHit] = dataclasses_plain.field(default_factory=SingleAsyncEventEmitter)
 
 
-_PFL_STATE_CONTEXT: contextvars.ContextVar[Optional[PFLRunnerState]] = contextvars.ContextVar(
+_PFL_STATE_CONTEXT: contextvars.ContextVar[PFLRunnerState | None] = contextvars.ContextVar(
     "PFLRunnerState", default=None)
 
-def get_pfl_runner_state() -> Optional[PFLRunnerState]:
+def get_pfl_runner_state() -> PFLRunnerState | None:
     """Get the current PFL async runner state."""
     return _PFL_STATE_CONTEXT.get(None)
 
@@ -547,7 +572,7 @@ class PFLEvalStop(Exception):
         super().__init__(msg)
         self.node = node
 
-_CORO_NONE: TypeAlias = Union[Coroutine[None, None, None], None]
+_CORO_NONE: TypeAlias = Coroutine[None, None, None] | None
 
 class PFLAsyncThread:
     """A PFL runner that support breakpoints (via asyncio).
@@ -555,8 +580,8 @@ class PFLAsyncThread:
 
     TODO: currently we only support all function defines in same file
     """
-    def __init__(self, thread_id: str, shared_state: _AsyncProgramSharedState, 
-                 thread_queue: asyncio.Queue[_AsyncThreadRequest], 
+    def __init__(self, thread_id: str, shared_state: _AsyncProgramSharedState,
+                 thread_queue: asyncio.Queue[_AsyncThreadRequest],
                  is_main_thread: bool = False):
         self.thread_id = thread_id
         # TODO temp data class support?
@@ -571,39 +596,39 @@ class PFLAsyncThread:
     def close(self):
         self._bkpt_event.clear()
 
-    @property 
+    @property
     def is_main_thread(self):
         return self._is_main_thread
 
-    @property 
+    @property
     def event_enter_bkpt(self):
         return self._shared_state.event_enter_bkpt
 
-    @property 
+    @property
     def event_leave_bkpt(self):
         return self._shared_state.event_leave_bkpt
 
-    @property 
+    @property
     def event_new_ctrl_point(self):
         return self._shared_state.event_new_ctrl_point
 
-    @property 
+    @property
     def event_delete_ctrl_point(self):
         return self._shared_state.event_delete_ctrl_point
 
-    @property 
+    @property
     def event_ctrl_point_change(self):
         return self._shared_state.event_ctrl_point_change
 
-    @property 
+    @property
     def event_run_stop(self):
         return self._shared_state.event_run_stop
 
-    @property 
+    @property
     def event_run_start(self):
         return self._shared_state.event_run_start
 
-    @property 
+    @property
     def event_expr_hit(self):
         return self._shared_state.event_expr_hit
 
@@ -645,7 +670,7 @@ class PFLAsyncThread:
         # call user callback after event set to let user release this bkpt in callback.
         if not self.event_enter_bkpt.is_empty():
             await self.event_enter_bkpt.emit_async(self.thread_id, self._state.cur_bkpt)
-        await self._bkpt_event.wait() 
+        await self._bkpt_event.wait()
         if self._state.type == PFLRunnerStateType.NEED_STOP:
             self._state.type = PFLRunnerStateType.IDLE
             for cp in self._state.cur_ctrl_points.values():
@@ -656,14 +681,14 @@ class PFLAsyncThread:
         self._state.type = PFLRunnerStateType.RUNNING
         if not self.event_leave_bkpt.is_empty():
             await self.event_leave_bkpt.emit_async(self.thread_id, self._state.cur_bkpt)
-        self._state.cur_bkpt = None 
+        self._state.cur_bkpt = None
 
     async def _may_pause_by_ctrl_points(self, node: PFLAstNodeBase, scope: dict[str, Any]):
         if not self._state.cur_ctrl_points:
             return False
         if all(cp.should_pause for cp in self._state.cur_ctrl_points.values()):
             await self._enter_breakpoint(node, scope)
-            return True 
+            return True
         return False
 
     async def _check_enter_breakpoint(self, node: PFLAstNodeBase, scope: dict[str, Any]):
@@ -699,6 +724,10 @@ class PFLAsyncThread:
         prev = self._state.cur_expr
         self._state.cur_expr = expr
         try:
+            if isinstance(expr, (PFLYield, PFLYieldFrom)):
+                raise NotImplementedError(
+                    "yield evaluation is not implemented; generator support is parser/AST-only"
+                )
             if isinstance(expr, PFLName):
                 if expr.st.compiled_uid is not None:
                     res = self._library.all_compiled[expr.st.compiled_uid]
@@ -797,7 +826,29 @@ class PFLAsyncThread:
                     res = expr.run(left)
             elif isinstance(expr, PFLCall):
                 func_st = expr.func.st
-                if func_st.compiled_uid is not None:
+                if (func_st.type == PFLExprType.DATACLASS_OBJECT
+                        and expr.st.compiled_uid is not None):
+                    custom_fn = self._library.get_compiled_func_by_uid(
+                        expr.st.compiled_uid)
+                    finfo = custom_fn.st.get_func_info_checked()
+                    matched = expr._get_matched_args(
+                        finfo.get_bounded_type(func_st))
+                    assert matched.var_kwarg is None and matched.vararg is None, \
+                        "compiled pfl function don't have vaargs"
+                    kwargs = {
+                        finfo.args[0].name:
+                        await self._run_expr(expr.func, scope)
+                    }
+                    for arg_info, arg_expr in matched.args:
+                        if not is_undefined(arg_expr):
+                            kwargs[arg_info.name] = await self._run_expr(
+                                arg_expr, scope)
+                        else:
+                            assert not is_undefined(arg_info.default)
+                            kwargs[arg_info.name] = arg_info.default
+                    res = await self._run_func(
+                        expr.st.compiled_uid, kwargs, call_node=expr)
+                elif func_st.compiled_uid is not None:
                     kwargs = {}
                     finfo = func_st.get_func_info_checked()
                     # compiled pfl function don't have vaargs
@@ -848,7 +899,7 @@ class PFLAsyncThread:
                             kwargs[key_expr] = value_value
                     try:
                         self._state.cur_call_std_func = func_val
-                        res = func_val(*args, **kwargs) 
+                        res = func_val(*args, **kwargs)
                     finally:
                         self._state.cur_call_std_func = None
             elif isinstance(expr, PFLIfExp):
@@ -861,7 +912,7 @@ class PFLAsyncThread:
                 raise NotImplementedError(f"Unrecognized PFLExpr type: {type(expr)}")
             if self._shared_state.observed_exprs:
                 if expr.source_loc in self._shared_state.observed_exprs:
-                    await self.event_expr_hit.emit_async(self.thread_id, 
+                    await self.event_expr_hit.emit_async(self.thread_id,
                         PFLRunnerExprHit(expr, self._get_for_stack(), res))
             return res
         finally:
@@ -875,9 +926,9 @@ class PFLAsyncThread:
                 res.append((cast(PFLFor, cp.node), cp.step, cp.range.start, cp.range.stop))
         return res
 
-    async def run_body(self, block_body: list[PFLAstStmt], scope: dict[str, Any]) -> Union[Any, PFLRunnerResult]:
+    async def run_body(self, block_body: list[PFLAstStmt], scope: dict[str, Any]) -> Any | PFLRunnerResult:
         frame = self._state.stack[-1]
-        prev_scope = frame.scope 
+        prev_scope = frame.scope
 
         try:
             frame.scope = scope
@@ -894,7 +945,7 @@ class PFLAsyncThread:
                             value = await self._run_expr(stmt.value, scope)
                             if self._shared_state.observed_exprs:
                                 if stmt.target.source_loc in self._shared_state.observed_exprs:
-                                    await self.event_expr_hit.emit_async(self.thread_id, 
+                                    await self.event_expr_hit.emit_async(self.thread_id,
                                         PFLRunnerExprHit(stmt.target, self._get_for_stack(), value))
                             # when stmt.target is attr or subscript, we need to evaluate more deeper thing.
                             if isinstance(stmt.target, (PFLAttribute, PFLSubscript)):
@@ -927,7 +978,7 @@ class PFLAsyncThread:
                             if test is not None:
                                 test_val = await self._run_expr(test, scope)
                             else:
-                                test_val = True 
+                                test_val = True
                             if test_val:
                                 private_scope = scope.copy()
                                 await self.run_body(body, private_scope)
@@ -949,7 +1000,7 @@ class PFLAsyncThread:
                             else:
                                 tgt, slice_str = await self._get_subscript_target_slice(stmt.target, scope)
                                 if stmt.target.st.additional_compiled_uid is not None:
-                                    assert stmt.target.st.compiled_uid is not None 
+                                    assert stmt.target.st.compiled_uid is not None
                                     custom_fn = self._library.get_compiled_func_by_uid(stmt.target.st.compiled_uid)
                                     custom_set_fn = self._library.get_compiled_func_by_uid(stmt.target.st.additional_compiled_uid)
                                     new_val = await self._run_func(stmt.target.st.compiled_uid, {
@@ -996,7 +1047,7 @@ class PFLAsyncThread:
                                     result = await self.run_body(stmt.body, private_scope)
                                 if isinstance(result, PFLRunnerResult):
                                     if result.type == PFLRunnerResultType.BREAK:
-                                        break 
+                                        break
                                     elif result.type == PFLRunnerResultType.RETURN:
                                         return result
                                     # dont need to handle continue here.
@@ -1005,7 +1056,7 @@ class PFLAsyncThread:
                             self._state.cur_ctrl_points.pop(stmt_id)
                             if not self.event_delete_ctrl_point.is_empty():
                                 await self.event_delete_ctrl_point.emit_async(self.thread_id, ctrl)
-                            
+
                         elif isinstance(iter_obj, list):
                             private_scope = scope.copy()
                             for obj in iter_obj:
@@ -1013,7 +1064,7 @@ class PFLAsyncThread:
                                 result = await self.run_body(stmt.body, private_scope)
                                 if isinstance(result, PFLRunnerResult):
                                     if result.type == PFLRunnerResultType.BREAK:
-                                        break 
+                                        break
                                     elif result.type == PFLRunnerResultType.RETURN:
                                         return result
                                     # dont need to handle continue here.
@@ -1026,11 +1077,11 @@ class PFLAsyncThread:
                         while True:
                             test_obj = await self._run_expr(stmt.test, private_scope)
                             if not test_obj:
-                                break 
+                                break
                             result = await self.run_body(stmt.body, private_scope)
                             if isinstance(result, PFLRunnerResult):
                                 if result.type == PFLRunnerResultType.BREAK:
-                                    break 
+                                    break
                                 elif result.type == PFLRunnerResultType.RETURN:
                                     return result
                                 # dont need to handle continue here.
@@ -1051,7 +1102,7 @@ class PFLAsyncThread:
                         return PFLRunnerResult(PFLRunnerResultType.CONTINUE)
                     elif isinstance(stmt, PFLFunc):
                         # no-op here because we don't support direct func def here.
-                        return 
+                        return
                     else:
                         raise NotImplementedError(f"Unrecognized PFLAstNodeBase type: {type(stmt)}")
                 except PFLEvalStop:
@@ -1105,7 +1156,7 @@ class PFLAsyncThread:
                 msgs.append(f"  File \"{path}\", line {stack.node.compile_info.first_lineno}, in {prev_stack.node.name}")
         return "\n".join(msgs)
 
-    async def _run_func(self, func_uid: str, scope: dict[str, Any], call_node: Optional[PFLAstNodeBase] = None) -> Any:
+    async def _run_func(self, func_uid: str, scope: dict[str, Any], call_node: PFLAstNodeBase | None = None) -> Any:
         func_node = self._library.get_compiled_func_by_uid(func_uid)
         module = self._library.get_module_by_func_uid(func_node.uid)
         module_lines = module.compile_info.code.split("\n")
@@ -1125,12 +1176,12 @@ class PFLAsyncThread:
             self._state.stack.pop()
 
         if isinstance(res, PFLRunnerResult):
-            return res.data 
-        return res 
+            return res.data
+        return res
 
-    async def entry_point(self, func_uid: str, scope: Optional[dict[str, Any]] = None,
-            external_inline_env: Optional[PFLInlineRunEnv] = None,
-            pause_loc: Optional[tuple[str, int]] = None):
+    async def entry_point(self, func_uid: str, scope: dict[str, Any] | None = None,
+            external_inline_env: PFLInlineRunEnv | None = None,
+            pause_loc: tuple[str, int] | None = None):
         func_node = self._library.get_compiled_func_by_uid(func_uid)
         if pause_loc is not None:
             stmt_should_pause = self._library.find_stmt_by_path_lineno(func_node.get_define_path(), pause_loc[1])
@@ -1145,9 +1196,9 @@ class PFLAsyncThread:
                     return await self._run_func(func_uid, scope)
                 else:
                     if external_inline_env is None:
-                        assert func_node.compile_info.meta is not None 
+                        assert func_node.compile_info.meta is not None
                         fn_meta = func_node.compile_info.meta
-                        assert fn_meta.inline_run_env_fn is not None 
+                        assert fn_meta.inline_run_env_fn is not None
                         inline_run_env = fn_meta.inline_run_env_fn()
                     else:
                         inline_run_env = external_inline_env
@@ -1190,7 +1241,7 @@ class PFLAsyncThread:
 
 
 class PFLAsyncRunner:
-    def __init__(self, library: PFLLibrary, observed_exprs: Optional[dict[str, PFLExpr]] = None):
+    def __init__(self, library: PFLLibrary, observed_exprs: dict[str, PFLExpr] | None = None):
         self._library = library
         # TODO temp data class support?
         std_scope: dict[str, Any] = {}
@@ -1198,7 +1249,7 @@ class PFLAsyncRunner:
             if v.backend is None or v.backend == library.backend:
                 std_scope[v.mapped_name] = v.dcls
         self._std_scope = std_scope
-        self._observed_exprs: dict[tuple[int, int, Optional[int], Optional[int]], str] = {}
+        self._observed_exprs: dict[tuple[int, int, int | None, int | None], str] = {}
         if observed_exprs is not None:
             self.set_observed_exprs(observed_exprs)
 
@@ -1215,35 +1266,35 @@ class PFLAsyncRunner:
         self.event_run_start: SingleAsyncEventEmitter[()] = SingleAsyncEventEmitter()
         self.event_thread_changed: SingleAsyncEventEmitter[dict[str, PFLAsyncThread]] = SingleAsyncEventEmitter()
 
-    @property 
+    @property
     def event_thread_enter_bkpt(self):
         return self._shared_state.event_enter_bkpt
 
-    @property 
+    @property
     def event_thread_leave_bkpt(self):
         return self._shared_state.event_leave_bkpt
 
-    @property 
+    @property
     def event_thread_new_ctrl_point(self):
         return self._shared_state.event_new_ctrl_point
 
-    @property 
+    @property
     def event_thread_delete_ctrl_point(self):
         return self._shared_state.event_delete_ctrl_point
 
-    @property 
+    @property
     def event_thread_ctrl_point_change(self):
         return self._shared_state.event_ctrl_point_change
 
-    @property 
+    @property
     def event_thread_run_stop(self):
         return self._shared_state.event_run_stop
 
-    @property 
+    @property
     def event_thread_run_start(self):
         return self._shared_state.event_run_start
 
-    @property 
+    @property
     def event_thread_expr_hit(self):
         return self._shared_state.event_expr_hit
 
@@ -1256,7 +1307,7 @@ class PFLAsyncRunner:
                 f"Observed expr {v.source_loc} already exists, please use different source_loc."
             self._observed_exprs[v.source_loc] = k
 
-    def set_observed_source_locs(self, observed_slocs: dict[str, tuple[int, int, Optional[int], Optional[int]]]):
+    def set_observed_source_locs(self, observed_slocs: dict[str, tuple[int, int, int | None, int | None]]):
         """Set the observed expressions for the runner."""
         self._observed_exprs.clear()
         for k, v in observed_slocs.items():
@@ -1264,11 +1315,11 @@ class PFLAsyncRunner:
                 f"Observed expr {v} already exists, please use different source_loc."
             self._observed_exprs[v] = k
 
-    async def run_func(self, func_uid: str, 
-            scope: Optional[dict[str, Any]] = None,
-            external_inline_env: Optional[PFLInlineRunEnv] = None,
-            exit_event: Optional[asyncio.Event] = None,
-            pause_loc_map: Optional[dict[str, tuple[str, int]]] = None):
+    async def run_func(self, func_uid: str,
+            scope: dict[str, Any] | None = None,
+            external_inline_env: PFLInlineRunEnv | None = None,
+            exit_event: asyncio.Event | None = None,
+            pause_loc_map: dict[str, tuple[str, int]] | None = None):
         assert not self._running_threads
         self._shutdown_event.clear()
         self._internal_exit_event.clear()
@@ -1304,7 +1355,7 @@ class PFLAsyncRunner:
                         new_thread_id_uniq = uniq_pool(new_thread_id)
                         thread = PFLAsyncThread(new_thread_id_uniq, self._shared_state, new_thread_q)
                         func_uid_nospec = self._library.extract_fn_uid_nospec(call_req.func_uid)
-                        # currently pause loc is only enabled for main thread. 
+                        # currently pause loc is only enabled for main thread.
                         # TODO if user can create unique and stable thread name_suffix, we can support pause loc for other threads.
                         # pause_loc = pause_loc_map.get(func_uid_nospec, None)
                         new_program_run_task = asyncio.create_task(thread.entry_point(call_req.func_uid, call_req.scope), name=new_thread_id)
@@ -1341,13 +1392,13 @@ class PFLAsyncRunner:
             self._shutdown_event.clear()
             self._internal_exit_event.set()
 
-    async def run_until(self, lineno: int, func_uid: str, scope: Optional[dict[str, Any]] = None, exit_event: Optional[asyncio.Event] = None,
-            external_inline_env: Optional[PFLInlineRunEnv] = None):
+    async def run_until(self, lineno: int, func_uid: str, scope: dict[str, Any] | None = None, exit_event: asyncio.Event | None = None,
+            external_inline_env: PFLInlineRunEnv | None = None):
         fn_uid_no_spec = self._library.extract_fn_uid_nospec(func_uid)
         func_node = self._library.get_compiled_func_by_uid(func_uid)
         return await self.run_func(func_uid, scope, external_inline_env, exit_event,
             pause_loc_map={fn_uid_no_spec: (func_node.compile_info.path, lineno)})
-    
+
     def get_current_pause_loc_map(self) -> dict[str, tuple[str, int]]:
         res: dict[str, tuple[str, int]] = {} # fn_uid_no_spec -> (path, lineno)
         for thread in self._running_threads.values():
@@ -1390,7 +1441,7 @@ class PFLAsyncRunner:
 
     def is_paused(self):
         return any(t._state.type == PFLRunnerStateType.PAUSE for t in self._running_threads.values())
-        
+
     def is_thread_paused(self, thread_id: str):
         thread = self._running_threads.get(thread_id)
         assert thread is not None, f"Thread {thread_id} not found."
@@ -1402,7 +1453,7 @@ class PFLAsyncRunner:
     def has_paused_thread(self):
         for t in self._running_threads.values():
             if t._state.type == PFLRunnerStateType.PAUSE:
-                return True 
+                return True
         return False
 
     def release_breakpoint(self, thread_id: str, stop: bool = False):
@@ -1423,14 +1474,13 @@ class PFLAsyncRunner:
     def get_thread(self, thread_id: str) -> PFLAsyncThread:
         thread = self._running_threads.get(thread_id)
         assert thread is not None, f"Thread {thread_id} not found."
-        return thread 
+        return thread
 
     def get_all_threads(self) -> dict[str, PFLAsyncThread]:
         return self._running_threads.copy()
 
-    def get_main_thread(self) -> Optional[PFLAsyncThread]:
+    def get_main_thread(self) -> PFLAsyncThread | None:
         for t in self._running_threads.values():
             if t.is_main_thread:
-                return t 
+                return t
         return None
-

@@ -1,7 +1,7 @@
 from queue import Queue
 from types import FrameType
 from typing import Annotated, Any, Awaitable, Callable, Optional
-from tensorpc.core import dataclass_dispatch as dataclasses 
+from tensorpc.core import dataclass_dispatch as dataclasses
 from tensorpc.core import inspecttools
 from tensorpc.apps.dbg.constants import BreakpointType, FrameLocMeta, TracerType, TraceResult, TracerConfig, TraceMetrics, RecordMode
 from tensorpc.core.datamodel.draft import DraftFieldMeta
@@ -12,7 +12,7 @@ from tensorpc.utils.uniquename import UniqueNamePool
 class FrameInfo:
     name: str
     qualname: str
-    path: str 
+    path: str
     lineno: int
 
 
@@ -46,7 +46,7 @@ class TracerRuntimeState:
 
 @dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class TracerState:
-    runtime: Optional[TracerRuntimeState]
+    runtime: TracerRuntimeState | None
     results: Annotated[dict[str, tuple[int, TraceResult]], DraftFieldMeta(is_external=True)] = dataclasses.field(default_factory=dict)
 
     @staticmethod
@@ -67,17 +67,17 @@ class Breakpoint:
     info: FrameInfo
     frame_loc: FrameLocMeta
     frame_select_items: list[dict[str, Any]]
-    selected_frame_item: Optional[dict[str, Any]] = None
-    frame: Annotated[Optional[FrameType], DraftFieldMeta(is_external=True)] = None
-    release_fn: Annotated[Optional[Callable[[], Awaitable[None]]], DraftFieldMeta(is_external=True)] = None
-    launch_trace_fn: Annotated[Optional[Callable[[TracerConfig], Awaitable[None]]], DraftFieldMeta(is_external=True)] = None
+    selected_frame_item: dict[str, Any] | None = None
+    frame: Annotated[FrameType | None, DraftFieldMeta(is_external=True)] = None
+    release_fn: Annotated[Callable[[], Awaitable[None]] | None, DraftFieldMeta(is_external=True)] = None
+    launch_trace_fn: Annotated[Callable[[TracerConfig], Awaitable[None]] | None, DraftFieldMeta(is_external=True)] = None
     is_external: bool = False
-    queue: Annotated[Optional[Queue], DraftFieldMeta(is_external=True)] = None
+    queue: Annotated[Queue | None, DraftFieldMeta(is_external=True)] = None
 
-    @staticmethod 
+    @staticmethod
     def generate_frame_select_items(frame: FrameType):
         # here we don't save all frames, only save the offset.
-        cur_frame: Optional[FrameType] = frame
+        cur_frame: FrameType | None = frame
         frame_select_opts: list[dict[str, Any]] = []
         offset = 0
         uid_pool = UniqueNamePool()
@@ -109,8 +109,8 @@ class Breakpoint:
 @dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class PyDbgModel:
     tracer_state: TracerState
-    # frontend props 
+    # frontend props
     # when vscode select some expr, backend may eval that expr and set this field.
-    vscode_selected_obj: Optional[VscodeSelectedObject] = None
-    bkpt: Optional[Breakpoint] = None
+    vscode_selected_obj: VscodeSelectedObject | None = None
+    bkpt: Breakpoint | None = None
 

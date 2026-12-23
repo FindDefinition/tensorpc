@@ -24,8 +24,8 @@ from tensorpc.core.datamodel.asdict import (
 from tensorpc.core.moduleid import get_qualname_of_type
 from tensorpc.core.tree_id import UniqueTreeId, UniqueTreeIdForTree
 from .core.uitypes import MenuItem
-ValueType: TypeAlias = Union[int, float, str]
-NumberType: TypeAlias = Union[int, float]
+ValueType: TypeAlias = int | float | str
+NumberType: TypeAlias = int | float
 
 STRING_LENGTH_LIMIT = 500
 T = TypeVar("T")
@@ -34,7 +34,7 @@ Tsrc = TypeVar("Tsrc")
 def flatten_dict(d: MutableMapping,
                  parent_key: str = '',
                  sep: str = '.') -> MutableMapping:
-    items: List[Any] = []
+    items: list[Any] = []
     for k, v in d.items():
         new_key = parent_key + sep + k if parent_key else k
         if isinstance(v, MutableMapping):
@@ -59,7 +59,7 @@ def snake_to_camel(name: str):
     return res
 
 
-def split_props_to_undefined(props: Dict[str, Any]):
+def split_props_to_undefined(props: dict[str, Any]):
     res = {}
     res_und = []
     for res_camel, val in props.items():
@@ -129,7 +129,7 @@ _FOLDER_TYPES = {JsonLikeType.ListFolder.value, JsonLikeType.DictFolder.value}
 class IconButtonData:
     id: ValueType
     icon: int
-    tooltip: Union[Undefined, str] = undefined
+    tooltip: Undefined | str = undefined
 
 
 @dataclasses.dataclass(eq=True)
@@ -138,25 +138,25 @@ class JsonLikeNode:
     # must be id.split(SPLIT)[-1] for child of list/dict
     name: str
     type: int
-    typeStr: Union[Undefined, str] = undefined
-    value: Union[Undefined, str] = undefined
+    typeStr: Undefined | str = undefined
+    value: Undefined | str = undefined
     cnt: int = 0
-    children: "List[JsonLikeNode]" = dataclasses.field(default_factory=list)
-    drag: Union[Undefined, bool] = undefined
-    iconBtns: Union[Undefined, List[IconButtonData]] = undefined
-    realId: Union[Undefined, UniqueTreeIdForTree] = undefined
-    start: Union[Undefined, int] = undefined
+    children: "list[JsonLikeNode]" = dataclasses.field(default_factory=list)
+    drag: Undefined | bool = undefined
+    iconBtns: Undefined | list[IconButtonData] = undefined
+    realId: Undefined | UniqueTreeIdForTree = undefined
+    start: Undefined | int = undefined
     # name color
-    color: Union[Undefined, str] = undefined
-    menus: Union[Undefined, List[MenuItem]] = undefined
-    edit: Union[Undefined, bool] = undefined
-    userdata: Union[Undefined, Any] = undefined
-    alias: Union[Undefined, str] = undefined
-    fixedIconBtns: Union[Undefined, List[IconButtonData]] = undefined
+    color: Undefined | str = undefined
+    menus: Undefined | list[MenuItem] = undefined
+    edit: Undefined | bool = undefined
+    userdata: Undefined | Any = undefined
+    alias: Undefined | str = undefined
+    fixedIconBtns: Undefined | list[IconButtonData] = undefined
 
     # backend only props, not used in frontend
-    dictKey: Union[Undefined, BackendOnlyProp[Hashable]] = undefined
-    keys: Union[Undefined, BackendOnlyProp[List[str]]] = undefined
+    dictKey: Undefined | BackendOnlyProp[Hashable] = undefined
+    keys: Undefined | BackendOnlyProp[list[str]] = undefined
 
     def last_part(self):
         return self.id.parts[-1]
@@ -180,9 +180,9 @@ class JsonLikeNode:
         # uid contains root, remove it at first.
         return self._get_node_by_uid_resursive(parts[1:])
 
-    def _get_node_by_uid_resursive(self, parts: List[str]) -> "JsonLikeNode":
+    def _get_node_by_uid_resursive(self, parts: list[str]) -> "JsonLikeNode":
         key = parts[0]
-        node: Optional[JsonLikeNode] = None
+        node: JsonLikeNode | None = None
         for c in self.children:
             if c.last_part() == key:
                 node = c
@@ -193,7 +193,7 @@ class JsonLikeNode:
         else:
             return node._get_node_by_uid_resursive(parts[1:])
 
-    def _get_node_by_uid_trace(self, uid_parts: List[str]):
+    def _get_node_by_uid_trace(self, uid_parts: list[str]):
         parts = uid_parts
         if len(parts) == 1:
             return [self]
@@ -203,7 +203,7 @@ class JsonLikeNode:
         assert found
         return [self] + nodes
 
-    def _get_node_by_uid_trace_found(self, uid_parts: List[str], check_missing: bool = False):
+    def _get_node_by_uid_trace_found(self, uid_parts: list[str], check_missing: bool = False):
         parts = uid_parts
         if len(parts) == 1:
             return [self], True
@@ -213,10 +213,10 @@ class JsonLikeNode:
 
     def _get_node_by_uid_resursive_trace(
             self,
-            parts: List[str],
-            check_missing: bool = False) -> Tuple[List["JsonLikeNode"], bool]:
+            parts: list[str],
+            check_missing: bool = False) -> tuple[list["JsonLikeNode"], bool]:
         key = parts[0]
-        node: Optional[JsonLikeNode] = None
+        node: JsonLikeNode | None = None
         for c in self.children:
             if c.last_part() == key:
                 node = c
@@ -243,7 +243,7 @@ class JsonLikeNode:
             divisor = tmp
         count = 0
         total = self.cnt
-        res: List[JsonLikeNode] = []
+        res: list[JsonLikeNode] = []
         if self.type in _FOLDER_TYPES:
             real_id = self.realId
         else:
@@ -275,13 +275,13 @@ class JsonLikeNode:
                 res.append(node)
                 count += this_cnt
         return res
-    
-    @classmethod 
+
+    @classmethod
     def create_dummy(cls):
         return cls(UniqueTreeIdForTree.from_parts(["root"]), "root",
                     JsonLikeType.Object.value, "Object", undefined, 0, [])
 
-    @staticmethod 
+    @staticmethod
     def create_dummy_dict():
         return {
             "id": UniqueTreeIdForTree.from_parts(["root"]).uid_encoded,
@@ -290,15 +290,15 @@ class JsonLikeNode:
             "children": [],
         }
 
-    @staticmethod 
+    @staticmethod
     def create_dummy_dict_binary():
         return json.dumps(JsonLikeNode.create_dummy_dict()).encode()
-        
-    def get_userdata_typed(self, type: Type[T]) -> T:
+
+    def get_userdata_typed(self, type: type[T]) -> T:
         assert isinstance(self.userdata, type)
         return self.userdata
 
-    def get_all_tree_ids(self) -> List[UniqueTreeIdForTree]:
+    def get_all_tree_ids(self) -> list[UniqueTreeIdForTree]:
         """get all tree ids in this node, including self.
         """
         res = [self.id]
@@ -306,7 +306,7 @@ class JsonLikeNode:
             res.extend(c.get_all_tree_ids())
         return res
 
-    def get_all_tree_container_ids(self) -> List[UniqueTreeIdForTree]:
+    def get_all_tree_container_ids(self) -> list[UniqueTreeIdForTree]:
         """get all tree ids in this node, including self.
         """
         if self.children:
@@ -316,6 +316,12 @@ class JsonLikeNode:
             return res
         else:
             return []
+
+    def get_uid_to_node(self) -> dict[str, "JsonLikeNode"]:
+        res: dict[str, "JsonLikeNode"] = {self.id.uid_encoded: self}
+        for c in self.children:
+            res.update(c.get_uid_to_node())
+        return res
 
 def parse_obj_to_jsonlike(obj, name: str, id: UniqueTreeIdForTree):
     obj_type = type(obj)
@@ -418,7 +424,7 @@ def parse_obj_to_jsonlike(obj, name: str, id: UniqueTreeIdForTree):
                                 value=f"[{shape_short}]{obj.dtype}",
                                 drag=True)
         elif qname.startswith("torch"):
-            import torch 
+            import torch
             if isinstance(obj, torch.Tensor):
                 t = JsonLikeType.Tensor
                 shape_short = ",".join(map(str, obj.shape))
@@ -449,39 +455,39 @@ class TreeItem(abc.ABC):
 
     @abc.abstractmethod
     async def get_child_desps(
-            self, parent_ns: UniqueTreeIdForTree) -> Dict[str, JsonLikeNode]:
+            self, parent_ns: UniqueTreeIdForTree) -> dict[str, JsonLikeNode]:
         raise NotImplementedError
 
     @abc.abstractmethod
     async def get_child(self, key: str) -> Any:
         raise NotImplementedError
 
-    def get_json_like_node(self, id: UniqueTreeIdForTree) -> Optional[JsonLikeNode]:
+    def get_json_like_node(self, id: UniqueTreeIdForTree) -> JsonLikeNode | None:
         """name and id is determined by parent, only root node use name provided
         by this method.
         """
         return None
 
-    async def handle_button(self, button_key: str) -> Optional[bool]:
+    async def handle_button(self, button_key: str) -> bool | None:
         return None
 
     async def handle_lazy_expand(self) -> Any:
         return None
 
     async def handle_child_button(self, button_key: str,
-                                  child_key: str) -> Optional[bool]:
+                                  child_key: str) -> bool | None:
         return None
 
-    async def handle_context_menu(self, userdata: Dict[str,
-                                                       Any]) -> Optional[bool]:
+    async def handle_context_menu(self, userdata: dict[str,
+                                                       Any]) -> bool | None:
         return None
 
     async def handle_child_context_menu(
-            self, child_key: str, userdata: Dict[str, Any]) -> Optional[bool]:
+            self, child_key: str, userdata: dict[str, Any]) -> bool | None:
         return None
 
     async def handle_child_rename(self, child_key: str,
-                                  newname: str) -> Optional[bool]:
+                                  newname: str) -> bool | None:
         return None
 
     def default_expand(self) -> bool:

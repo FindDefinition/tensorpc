@@ -21,16 +21,20 @@ import os
 from pathlib import Path
 import pickle
 from runpy import run_path
-from typing import Any, Dict, List, Optional
+from typing import Any, AsyncGenerator, Dict, List, Optional
 
 import grpc
 from tensorpc.constants import TENSORPC_FILE_NAME_PREFIX
 from tensorpc.core.asyncclient import simple_chunk_call_async
 from tensorpc.core.defs import FileDesc, FileResource, FileResourceRequest
-from tensorpc.dock.constants import TENSORPC_APP_ROOT_COMP, TENSORPC_LSP_EXTRA_PATH
+from tensorpc.dock.constants import (TENSORPC_APP_ROOT_COMP, TENSORPC_LSP_EXTRA_PATH,
+                                     TENSORPC_SINGLE_APP_GRAPH_ID,
+                                     TENSORPC_SINGLE_APP_NODE_ID)
 from tensorpc.dock.core.uitypes import RTCTrackInfo
 from tensorpc.dock.coretypes import ScheduleEvent, get_unique_node_id
 from tensorpc.core.tree_id import UniqueTreeId, UniqueTreeIdForComp
+from tensorpc.dock.loggers import APP_SERV_LOGGER
+from tensorpc.dock.serv.appevent_sink import AppEventSink, LocalWsQueueSink, MasterRelaySink
 from tensorpc.dock.serv.common import handle_file_resource
 from tensorpc.dock.vscode.coretypes import VscodeTensorpcMessage, VscodeTensorpcQuery
 from tensorpc.dock import appctx
@@ -39,6 +43,7 @@ from tensorpc.dock.components.mui import FlexBox, flex_wrapper
 from tensorpc.dock.core.component import Component, AppEditorEvent, AppEditorFrontendEvent, AppEvent, AppEventType, InitLSPClientEvent, LayoutEvent, NotifyEvent, NotifyType, RemoteComponentBase, ScheduleNextForApp, UIEvent, UIExceptionEvent, UISaveStateEvent, UserMessage
 from tensorpc.dock.flowapp.app import App, EditableApp
 import asyncio
+from tensorpc.core.asynctools import cancel_task
 from tensorpc.core import marker
 from tensorpc.core.httpclient import http_remote_call
 from tensorpc.core.serviceunit import AppFuncType, ReloadableDynamicClass, ServiceUnit
@@ -61,7 +66,12 @@ _grpc_status_master_disconnect = set([
 ])
 
 class FlowApp:
-    """this service must run inside devflow.
+    """App runtime service.
+
+    Dock: must run inside DevFlow (master GRAPH_ID/NODE_ID env). Outbound
+    events go to MasterRelaySink (gRPC Flow.put_app_event).
+
+    Standalone / SingleApp: no master. Outbound events go to LocalWsQueueSink.
     if headless is enabled, all event sent to frontend will be ignored.
     if external_argv is enabled, it will be used as sys.argv and launched
         as a python script after app init
@@ -69,10 +79,11 @@ class FlowApp:
 
     def __init__(self,
                  module_name: str,
-                 config: Dict[str, Any],
+                 config: dict[str, Any],
                  headless: bool = False,
-                 external_argv: Optional[List[str]] = None,
-                 init_code: str = "") -> None:
+                 external_argv: list[str] | None = None,
+                 init_code: str = "",
+                 standalone: bool = False) -> None:
         # print(module_name, config)
         module_name = module_name.strip()
         if external_argv is not None:
@@ -92,23 +103,33 @@ class FlowApp:
         self.master_meta = MasterMeta()
         self.app_meta = AppLocalMeta()
         assert not prim.get_server_is_sync(), "only support async server"
+        assert not (headless and standalone), "headless and standalone cannot both be enabled"
+        self.headless = headless
+        self.standalone = standalone
         try:
             import setproctitle  # type: ignore
-            self.master_meta.set_process_title(cls_name)
+            if not standalone:
+                self.master_meta.set_process_title(cls_name)
+            else:
+                grpc_port = prim.get_server_meta().port
+                http_port = prim.get_server_meta().http_port
+                self.master_meta.set_process_title(cls_name, grpc_port, http_port, cls_name)
         except ImportError:
             pass
-        if not headless:
+        if not headless and not standalone:
             assert self.master_meta.is_inside_devflow, "this service must run inside devflow"
             # assert self.master_meta.is_http_valid
-        self._send_loop_task: Optional[asyncio.Task] = None
-        self._need_to_send_env: Optional[AppEvent] = None
+        self._send_loop_task: asyncio.Task | None = None
+        self._need_to_send_env: AppEvent | None = None
         self.shutdown_ev.clear()
-        if not headless:
+        if standalone:
+            self._uid = get_unique_node_id(TENSORPC_SINGLE_APP_GRAPH_ID,
+                                           TENSORPC_SINGLE_APP_NODE_ID)
+        elif not headless:
             self._uid = get_unique_node_id(self.master_meta.graph_id,
                                 self.master_meta.node_id)
         else:
             self._uid = ""
-        self.headless = headless
         reload_mgr = AppReloadManager(ALL_OBSERVED_FUNCTIONS)
         use_app_editor = True
         if self.is_dynamic_code:
@@ -144,12 +165,26 @@ class FlowApp:
         self.app._app_dynamic_cls = self.dynamic_app_cls
         self.app._app_service_unit = self.app_su
         self.app._flow_app_is_headless = headless
+        if standalone:
+            self.app._flow_app_is_single = True
+            self.app.app_storage.disable(
+                "App storage is disabled in standalone/single-app mode.")
         self._send_loop_queue: "asyncio.Queue[AppEvent]" = self.app._queue
-        # self.app._send_callback = self._send_http_event
-        self._send_loop_task = asyncio.create_task(self._send_loop_v2())
-        self.fwd_http_port = self.master_meta.fwd_http_port
+        if standalone:
+            self._app_q: asyncio.Queue[AppEvent] | None = asyncio.Queue(10)
+            self._event_sink: AppEventSink = LocalWsQueueSink(self)
+        else:
+            self._app_q = None
+            self._event_sink = MasterRelaySink(self)
+        self._send_loop_task = asyncio.create_task(self._event_sink.run())
+        if standalone:
+            http_port = prim.get_server_http_port()
+            self.fwd_http_port: str | int | None = (
+                http_port if http_port >= 0 else None)
+        else:
+            self.fwd_http_port = self.master_meta.fwd_http_port
         self.external_argv = external_argv
-        self._external_argv_task: Optional[asyncio.Future] = None
+        self._external_argv_task: asyncio.Future | None = None
 
 
     @marker.mark_server_event(event_type=marker.ServiceEventType.Init)
@@ -169,35 +204,10 @@ class FlowApp:
                                   self.app._flow_app_comp_core)
         # print(lay["layout"])
         # await self.app.app_initialize_async()
-        enable_lsp = self.fwd_http_port is not None and self.app._flowapp_enable_lsp
-        lay = await self.app._get_app_layout()
-        if enable_lsp and self.fwd_http_port is not None:
-            lay["httpPort"] = self.master_meta.fwd_http_port
         self.app._flowapp_is_inited = True
-        first_event = AppEvent("", [(AppEventType.UpdateLayout, LayoutEvent(lay))])
-        # first_event._after_send_callback = self.app.app_initialize_async
+        await self.queue_app_state_update()
         await self._send_loop_queue.put(
-            first_event)
-        # TODO should we just use grpc client to query init state here?
-        init_event: list[tuple[AppEventType, Any]] = [
-            (AppEventType.Notify, NotifyEvent(NotifyType.AppStart))
-        ]
-        if self.fwd_http_port is not None and enable_lsp:
-            cfg = copy.deepcopy(self.app._flowapp_internal_lsp_config)
-            extra_path = os.getenv(TENSORPC_LSP_EXTRA_PATH, None)
-            if extra_path is not None:
-                extra_paths = extra_path.split(":")
-                if not isinstance(cfg.python.analysis.extraPaths, Undefined):
-                    cfg.python.analysis.extraPaths.extend(extra_paths)
-                else:
-                    cfg.python.analysis.extraPaths = extra_paths
-            init_event.append((AppEventType.InitLSPClient, InitLSPClientEvent(
-                self.fwd_http_port,
-                cfg.get_dict())))
-            # init_event[AppEventType.InitLSPClient] = InitLSPClientEvent(
-            #     self.fwd_http_port,
-            #     cfg.get_dict())
-        await self._send_loop_queue.put(AppEvent("", init_event))
+            AppEvent("", [(AppEventType.Notify, NotifyEvent(NotifyType.AppStart))]))
         if self.external_argv is not None:
             with enter_app_context(self.app):
                 self._external_argv_task = asyncio.create_task(
@@ -211,7 +221,7 @@ class FlowApp:
         self.app.app_initialize()
         await self.app.app_initialize_async()
 
-    def _run_app_script(self, argv: List[str]):
+    def _run_app_script(self, argv: list[str]):
         argv_bkp = sys.argv
         sys.argv = argv
         print("???", argv)
@@ -299,7 +309,7 @@ class FlowApp:
             }
         return None
 
-    async def handle_vscode_queries(self, datas: List[dict]):
+    async def handle_vscode_queries(self, datas: list[dict]):
         """run event come from vscode, you need to install vscode-tensorpc-bridge extension first,
         then enable it in machine which run this app.
         """
@@ -315,10 +325,10 @@ class FlowApp:
     def get_vscode_breakpoints(self):
         state = self.app.get_vscode_state()
         if not state.is_init:
-            return None 
+            return None
         return state.get_all_breakpoints()
 
-    async def relay_app_event_from_remote_component(self, app_event_dict: Dict[str, Any]):
+    async def relay_app_event_from_remote_component(self, app_event_dict: dict[str, Any]):
         assert "remotePrefixes" in app_event_dict
         prefixes = app_event_dict["remotePrefixes"]
         uid = UniqueTreeIdForComp.from_parts(prefixes)
@@ -338,21 +348,58 @@ class FlowApp:
         return await simple_chunk_call_async(self.master_meta.grpc_url,
                                              serv_name, *args, **kwargs)
 
-    async def remote_comp_shutdown(self, prefixes: List[str]):
+    async def remote_comp_shutdown(self, prefixes: list[str]):
         uid = UniqueTreeIdForComp.from_parts(prefixes)
         remote_comp = self.app.root._get_comp_by_uid(uid.uid_encoded)
         assert isinstance(remote_comp, RemoteComponentBase)
         print("DISCONNECT")
         await remote_comp.disconnect()
 
+    def _lsp_is_enabled(self) -> bool:
+        return self.fwd_http_port is not None and self.app._flowapp_enable_lsp
+
+    def _make_init_lsp_client_event(self) -> InitLSPClientEvent:
+        assert self.fwd_http_port is not None
+        cfg = copy.deepcopy(self.app._flowapp_internal_lsp_config)
+        extra_path = os.getenv(TENSORPC_LSP_EXTRA_PATH, None)
+        if extra_path is not None:
+            extra_paths = extra_path.split(":")
+            if not isinstance(cfg.python.analysis.extraPaths, Undefined):
+                cfg.python.analysis.extraPaths.extend(extra_paths)
+            else:
+                cfg.python.analysis.extraPaths = extra_paths
+        return InitLSPClientEvent(self.fwd_http_port, cfg.get_dict())
+
     async def get_layout(self, editor_only: bool = False):
         if editor_only:
             res = self.app._get_app_editor_state()
         else:
             res = await self.app._get_app_layout()
-        if self.app._flowapp_enable_lsp and self.fwd_http_port is not None:
-            res["httpPort"] = self.master_meta.fwd_http_port
+        if self._lsp_is_enabled():
+            res["httpPort"] = self.fwd_http_port
         return res
+
+    async def queue_app_state_update(self,
+                                     graph_id: str = "",
+                                     node_id: str = "") -> None:
+        """Push current layout (and LSP init) onto the outbound app-event queue.
+
+        Used for late-join: the frontend pokes this instead of hydrating from
+        an RPC payload. Does nothing if the app is not initialized yet.
+        Layout/RPC errors propagate to the caller; the frontend shows fallback.
+        graph_id / node_id are ignored (AppNode / SingleApp call shape).
+        """
+        if not self.app._flowapp_is_inited:
+            return
+        lay = await self.app._get_app_layout()
+        if self._lsp_is_enabled():
+            lay["httpPort"] = self.fwd_http_port
+        await self._send_loop_queue.put(
+            AppEvent("", [(AppEventType.UpdateLayout, LayoutEvent(lay))]))
+        if self._lsp_is_enabled():
+            await self._send_loop_queue.put(
+                AppEvent("", [(AppEventType.InitLSPClient,
+                               self._make_init_lsp_client_event())]))
 
     def get_rtc_tracks_and_codecs(self, comp_uid: str):
         return self.app._flowapp_registered_rtc_tracks.get(comp_uid, [])
@@ -367,7 +414,7 @@ class FlowApp:
         """
         return Path(path).stat()
 
-    async def get_file_metadata(self, file_key: str, comp_uid: Optional[str] = None):
+    async def get_file_metadata(self, file_key: str, comp_uid: str | None = None):
         url = parse.urlparse(file_key)
         base = url.path
         file_key_qparams = parse.parse_qs(url.query)
@@ -408,14 +455,14 @@ class FlowApp:
                                 res.modify_timestamp_ns = time.time_ns()
                     msg = "file metadata must return stat or length if not path"
                     assert res.stat is not None or res.length is not None, msg
-                return res  
+                return res
             except:
                 traceback.print_exc()
                 raise
         else:
             raise KeyError(f"File key {file_key} not found.")
 
-    async def get_file(self, file_key: str, offset: int, count: Optional[int] = None, chunk_size=2**16, comp_uid: Optional[str] = None):
+    async def get_file(self, file_key: str, offset: int, count: int | None = None, chunk_size=2**16, comp_uid: str | None = None):
         url = parse.urlparse(file_key)
         base = url.path
         file_key_qparams = parse.parse_qs(url.query)
@@ -424,7 +471,7 @@ class FlowApp:
             if isinstance(comp, RemoteComponentBase):
                 async for x in comp.get_file(file_key, offset, count, chunk_size):
                     yield x
-                return 
+                return
         if self.app._flowapp_file_resource_handlers.has_event_handler(base):
             # we only use first value
             if len(file_key_qparams) > 0:
@@ -476,52 +523,67 @@ class FlowApp:
         user_exc = UserMessage.create_error("UNKNOWN", f"AppServiceError: {repr(e)}", ss.getvalue())
         return AppEvent("", [(AppEventType.UIException, UIExceptionEvent([user_exc]))])
 
-    async def _send_loop_stream_main(self, robj: tensorpc.AsyncRemoteManager):
-        # TODO unlike flowworker, the app shouldn't disconnect to master/flowworker.
-        # so we should just use retry here.
-        shut_task = asyncio.create_task(self.shutdown_ev.wait(), name="app-shutdown-wait")
-        send_task = asyncio.create_task(self._send_loop_queue.get(), name="app-send_loop_queue-get")
-        wait_tasks: List[asyncio.Task] = [shut_task, send_task]
-        previous_event = AppEvent(self._uid, [])
+    async def _handle_loopback_event(self, ev: AppEvent):
+        for k, v in ev.type_event_tuple:
+            if k == AppEventType.UIEvent:
+                assert isinstance(v, UIEvent)
+                await self.app._handle_event_with_ctx(v)
+
+    async def _run_after_send_callback(self, ev: AppEvent):
+        if ev._after_send_callback is None:
+            return
+        try:
+            res = ev._after_send_callback()
+            if inspect.iscoroutine(res):
+                await res
+        except:
+            traceback.print_exc()
+
+    async def _finish_outbound_event(self, ev: AppEvent):
+        if ev.sent_event is not None:
+            ev.sent_event.set()
+        await self._run_after_send_callback(ev)
+
+    async def _drain_outbound_events(self) -> AsyncGenerator[AppEvent, None]:
+        """Yield non-loopback queue events with uid assigned until shutdown."""
+        shut_task = asyncio.create_task(self.shutdown_ev.wait(),
+                                        name="app-shutdown-wait")
+        send_task = asyncio.create_task(self._send_loop_queue.get(),
+                                        name="app-send_loop_queue-get")
         try:
             while True:
-                # if send fail, MERGE incoming app events, and send again after some time.
-                # all app event is "replace" in frontend.
-                (done, pending) = await asyncio.wait(
-                    wait_tasks, return_when=asyncio.FIRST_COMPLETED)
+                done, _pending = await asyncio.wait(
+                    [shut_task, send_task],
+                    return_when=asyncio.FIRST_COMPLETED)
                 if shut_task in done:
                     break
                 ev: AppEvent = send_task.result()
+                send_task = asyncio.create_task(
+                    self._send_loop_queue.get(),
+                    name="app-send_loop_queue-get")
                 if ev.is_loopback:
-                    for k, v in ev.type_event_tuple:
-                        if k == AppEventType.UIEvent:
-                            assert isinstance(v, UIEvent)
-                            await self.app._handle_event_with_ctx(v)
-                    send_task = asyncio.create_task(
-                        self._send_loop_queue.get(), name="app-send_loop_queue-get")
-                    wait_tasks: List[asyncio.Task] = [shut_task, send_task]
+                    await self._handle_loopback_event(ev)
                     continue
-                # assign uid here.
                 ev.uid = self._uid
-                send_task = asyncio.create_task(self._send_loop_queue.get(), name="app-send_loop_queue-get")
-                wait_tasks: List[asyncio.Task] = [shut_task, send_task]
-                # this is stream remote call, will use stream data to call a remote function, 
-                # so we must yield (args, kwargs) instead of data.
-                yield [ev.to_dict()], {}
-                # trigger sent event here.
-                if ev.sent_event is not None:
-                    ev.sent_event.set()
-                if ev._after_send_callback is not None:
-                    try:
-                        res = ev._after_send_callback()
-                        if inspect.iscoroutine(res):
-                            await res
-                    except:
-                        traceback.print_exc()
+                yield ev
+        finally:
+            await cancel_task(shut_task)
+            await cancel_task(send_task)
+
+    async def _send_loop_stream_main(self, robj: tensorpc.AsyncRemoteManager):
+        # TODO unlike flowworker, the app shouldn't disconnect to master/flowworker.
+        # so we should just use retry here.
+        try:
+            async for ev in self._drain_outbound_events():
+                try:
+                    yield [ev.to_dict()], {}
+                finally:
+                    if ev.sent_event is not None:
+                        ev.sent_event.set()
+                await self._run_after_send_callback(ev)
         except:
             traceback.print_exc()
             raise
-        self._send_loop_task = None
 
     async def _send_loop_v2(self):
         # TODO unlike flowworker, the app shouldn't disconnect to master/flowworker.
@@ -533,7 +595,7 @@ class FlowApp:
                     pass
         finally:
             traceback.print_exc()
-            self._send_loop_task = None 
+            self._send_loop_task = None
 
     @marker.mark_server_event(event_type=ServiceEventType.Exit)
     async def on_exit(self):
@@ -543,6 +605,10 @@ class FlowApp:
             await self.app.app_terminate_async()
         except:
             traceback.print_exc()
+        if self.standalone or self.headless:
+            # TODO: store app state when user provide store folder in single app mode.
+            self.shutdown_ev.set()
+            return
         # we can't close language server here
         # because we must wait for frontend shutdown client.
         # close_tmux_lang_server(self.master_meta.node_id)
@@ -564,3 +630,44 @@ class FlowApp:
 
         except:
             traceback.print_exc()
+
+    def fs_write_file(self, fspath: str, content: bytes):
+        with open(fspath, "wb") as f:
+            f.write(content)
+
+    def fs_read_file(self, fspath: str) -> bytes | None:
+        try:
+            with open(fspath, "rb") as f:
+                return f.read()
+        except Exception as e:
+            APP_SERV_LOGGER.error(f"Failed to read file {fspath}: {e}")
+            return None
+
+    def fs_get_file_stats(self, fspath: str):
+        try:
+            stats = os.stat(fspath)
+            is_dir = os.path.isdir(fspath)
+            return {
+                "type": "dir" if is_dir else "file",
+                "size": stats.st_size,
+                "mtime": stats.st_mtime,
+                "ctime": stats.st_ctime,
+            }
+        except Exception as e:
+            APP_SERV_LOGGER.error(f"Failed to read file stat {fspath}: {e}")
+            return None
+
+
+    def fs_list_files(self, fspath: str) -> list[tuple[str, bool]]:
+        if os.path.isdir(fspath):
+            items = os.listdir(fspath)
+            res = []
+            for item in items:
+                full_path = os.path.join(fspath, item)
+                is_dir = os.path.isdir(full_path)
+                res.append((item, is_dir))
+            return res
+        else:
+            return []
+
+

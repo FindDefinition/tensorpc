@@ -16,12 +16,12 @@ from tensorpc.constants import TENSORPC_SPLIT
 @dataclass
 class Service(DataClassYAMLMixin):
     module_name: str
-    config: Dict[str, Any]
+    config: dict[str, Any]
 
 
 @dataclass
 class ServiceDef(DataClassYAMLMixin):
-    services: List[Service]
+    services: list[Service]
 
 
 class DynamicEvent:
@@ -33,7 +33,7 @@ class DynamicEvent:
 
 class DynamicEvents:
 
-    def __init__(self, name_and_datas: List[Tuple[str, Any]]) -> None:
+    def __init__(self, name_and_datas: list[tuple[str, Any]]) -> None:
         self.name_and_datas = name_and_datas
 
 @dataclass
@@ -46,15 +46,15 @@ class File:
 @dataclass
 class FileResource:
     name: str
-    path: Optional[str] = None
-    content: Optional[Union[str, bytes]] = None
-    chunk_size: Optional[int] = None
-    content_type: Optional[str] = None
-    length: Optional[int] = None
-    stat: Optional[stat_result] = None
-    modify_timestamp_ns: Optional[int] = None
+    path: str | None = None
+    content: str | bytes | None = None
+    chunk_size: int | None = None
+    content_type: str | None = None
+    length: int | None = None
+    stat: stat_result | None = None
+    modify_timestamp_ns: int | None = None
 
-    _empty: bool = False 
+    _empty: bool = False
 
     @classmethod
     def empty(cls):
@@ -64,20 +64,20 @@ class FileResource:
 @dataclass
 class FileDesc:
     name: str
-    content_type: Optional[str] = None
-    length: Optional[int] = None
-    stat: Optional[stat_result] = None
+    content_type: str | None = None
+    length: int | None = None
+    stat: stat_result | None = None
 
 
 @dataclass
 class FileResourceRequest:
     key: str
     is_metadata_req: bool
-    offset: Optional[int] = None
-    params: Dict[str, Any] = dataclasses.field(default_factory=dict)
+    offset: int | None = None
+    params: dict[str, Any] = dataclasses.field(default_factory=dict)
 
 
-def from_yaml_path(path: Union[Path, str]) -> ServiceDef:
+def from_yaml_path(path: Path | str) -> ServiceDef:
     """read yaml config with strong-type check
     """
     p = Path(path)
@@ -85,8 +85,8 @@ def from_yaml_path(path: Union[Path, str]) -> ServiceDef:
         data = f.read()
     return ServiceDef.from_yaml(data)
 
-def update_service_def_config(serv_config: Any, servs: List[Service]):
-    key_to_serv: Dict[str, Service] = {}
+def update_service_def_config(serv_config: Any, servs: list[Service]):
+    key_to_serv: dict[str, Service] = {}
     for serv in servs:
         key = serv.module_name
         key = TENSORPC_SPLIT.join(key.split(TENSORPC_SPLIT)[:2])
@@ -95,7 +95,7 @@ def update_service_def_config(serv_config: Any, servs: List[Service]):
         assert k in key_to_serv, f"{k} not exist in services"
         key_to_serv[k].config = v
 
-def decode_config_b64_and_update(cfg_b64: str, servs: List[Service], is_gzip: bool = False):
+def decode_config_b64_and_update(cfg_b64: str, servs: list[Service], is_gzip: bool = False):
     if is_gzip:
         serv_config_str = gzip.decompress(base64.b64decode(cfg_b64)).decode("utf-8")
     else:

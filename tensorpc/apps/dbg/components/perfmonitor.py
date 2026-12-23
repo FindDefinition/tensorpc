@@ -9,26 +9,26 @@ from tensorpc.core.datamodel.draft import DraftFieldMeta
 from tensorpc.core.datamodel.events import DraftChangeEvent
 from tensorpc.dock import mui, three, plus, appctx, mark_create_layout
 import dataclasses
-from typing import Any, Optional, cast 
+from typing import Any, Optional, cast
 from typing_extensions import Annotated
 import numpy as np
 import tensorpc.core.datamodel as D
 from tensorpc.core.pfl.backends.js import Math, MathUtil
 
 from tensorpc.dock.components.three.event import HudLayoutChangeEvent, KeyboardHoldEvent, PointerEvent, ViewportChangeEvent
-from tensorpc.utils.perfetto_colors import perfetto_slice_to_color 
+from tensorpc.utils.perfetto_colors import perfetto_slice_to_color
 from tensorpc.apps.dbg.components.perfutils import build_depth_from_trace_events
 
 @dataclasses.dataclass
 class PerfFieldInfo:
-    name: str 
-    min_ts: float 
+    name: str
+    min_ts: float
     max_ts: float
     duration: float
     # all_real_duration / (max_ts - min_ts)
     rate: float
-    left_line: list[list[float]] 
-    right_line: list[list[float]] 
+    left_line: list[list[float]]
+    right_line: list[list[float]]
     cnt: int = 0
     cluster_name: str = ""
 
@@ -41,8 +41,8 @@ class VisInfo:
     info_idxes: np.ndarray
     rank_ids: np.ndarray
     durations: np.ndarray
-    width: float 
-    height: float 
+    width: float
+    height: float
     minWidth: float
 
 @dataclasses.dataclass
@@ -60,11 +60,11 @@ class VisModel(VisInfo):
     hoverData: Any = None
     clickInfo: Any = None
 
-    hoverInfoId: Optional[int] = None
-    clickInstanceId: Optional[int] = None
-    clickClusterPoints: Optional[Any] = None
-    clickClusterAABBSizes: Optional[Any] = None
-    viewport: Optional[ViewportChangeEvent] = None
+    hoverInfoId: int | None = None
+    clickInstanceId: int | None = None
+    clickClusterPoints: Any | None = None
+    clickClusterAABBSizes: Any | None = None
+    viewport: ViewportChangeEvent | None = None
     scaleYGlobal: float = 1.0
     step: int = -1
     scaleX: float = 1.0
@@ -73,7 +73,7 @@ class VisModel(VisInfo):
     scrollValueX: float = 0.0
     scrollValueY: float = 0.0
     debug: Any = None
-    perfHover: Optional[PointerEvent] = None
+    perfHover: PointerEvent | None = None
 
     meta_datas: Annotated[list[Any], DraftFieldMeta(is_external=True)] = dataclasses.field(default_factory=list)
     all_events: Annotated[list[dict], DraftFieldMeta(is_external=True)] = dataclasses.field(default_factory=list)
@@ -115,7 +115,7 @@ class VisModel(VisInfo):
                 # new_offset_view_inner = offset / width * (scaleX + dX) - newScrollValueX * (scaleX + dX - 1)
 
 
-                # offset_view_inner = offset / width 
+                # offset_view_inner = offset / width
                 # new_offset_view_inner = offset / width * (1 + dX) - newScrollValueX * dX
 
                 # offset_view_inner = 0
@@ -136,7 +136,7 @@ class VisModel(VisInfo):
                 self.scrollValueX = MathUtil.clamp((self.perfHover.pointLocal[0] + 0.5 - prev_scroll_value) * real_dx / Math.max(new_scale - 1.0, 1e-6) + prev_scroll_value, 0.0, 1.0)
             else:
                 self.scrollValueX = MathUtil.clamp(prev_scroll_value + dx, 0.0, 1.0)
-    
+
     @staticmethod
     def _create_empty_vis_model():
         trs_empty = np.zeros((0, 3), dtype=np.float32)
@@ -144,7 +144,7 @@ class VisModel(VisInfo):
         scales_empty = np.zeros((0, 3), dtype=np.float32)
         indexes_empty = np.zeros((0,), dtype=np.int32)
         durs_empty = np.zeros((0,), dtype=np.float32)
-        return VisModel(trs_empty, colors_empty, scales_empty, indexes_empty, 
+        return VisModel(trs_empty, colors_empty, scales_empty, indexes_empty,
             indexes_empty, durs_empty, 0, 0, 0, 0, [])
 
     @pfl.mark_pfl_compilable
@@ -173,7 +173,7 @@ class VisModel(VisInfo):
         self.scrollValueX = MathUtil.clamp(data.positionLocal[0] / (Math.max(1 - self.scrollValueX, 0.0001)) + 0.5, 0.0, 1.0)
 
 
-def _get_vis_data_from_duration_events(duration_events: list[dict], dur_scale: float, 
+def _get_vis_data_from_duration_events(duration_events: list[dict], dur_scale: float,
         min_ts: int, depth_padding: float, height: float) -> tuple[VisInfo, Any]:
     """
     Get the vis data from the duration events.
@@ -193,7 +193,7 @@ def _get_vis_data_from_duration_events(duration_events: list[dict], dur_scale: f
     y_arr = depth_padding + (event_depth - 0.5) * (height + depth_padding) - 1.5 * depth_padding
     trs_arr = np.stack([x_arr, -y_arr, np.zeros_like(x_arr)], axis=1)
     scales_arr = np.stack([event_dur * dur_scale, height * np.ones_like(event_dur), np.ones_like(event_dur)], axis=1)
-    
+
     width = float((x_arr + scales_arr[:, 0] / 2).max())
     height = float((y_arr + scales_arr[:, 1] / 2).max())
     block_min_width = scales_arr[:, 0].min()
@@ -308,14 +308,14 @@ class PerfMonitor(mui.FlexBox):
         ]).prop(top=0, left=0, width="100%", height="100%", childWidth=1, childHeight=1, position=(0, 0, -2), alignContent="stretch")
 
         cam = three.PerspectiveCamera(fov=75, near=0.1, far=1000, children=[
-            viewport_group,  
+            viewport_group,
             # boxmeshX,
             scrollbar_group,
             scrollbar_bottom_group,
         ]).prop(position=(0, 0, 10))
 
         cam = three.OrthographicCamera(near=0.1, far=1000, children=[
-            viewport_group,  
+            viewport_group,
             # boxmeshX,
             scrollbar_group,
             scrollbar_plane_group,
@@ -379,7 +379,7 @@ class PerfMonitor(mui.FlexBox):
         label_box.bind_fields(top="not_null(hoverData.offset[1], 0) + 5", left="not_null(hoverData.offset[0], 0) + 5")
         label = mui.MatchCase.binary_selection(True, label_box)
         label.bind_fields(condition="hoverData is not None")
-        line.bind_fields(points="[ndarrayGetItem(trs, not_null(hoverData.instanceId, 0))]", 
+        line.bind_fields(points="[ndarrayGetItem(trs, not_null(hoverData.instanceId, 0))]",
                          aabbSizes="ndarrayGetItem(scales, not_null(hoverData.instanceId, 0))")
         viewport_group.bind_fields(childWidthScale="scaleX", childHeight=f"height * scaleY", scrollValueY="scrollValueY", scrollValueX="scrollValueX")
         # scrollbar_group.bind_fields(childHeight=f"not_null(layout.scrollFactorY, `1`)")
@@ -403,7 +403,7 @@ class PerfMonitor(mui.FlexBox):
         line_select_samename_cond.bind_fields(condition="clickClusterPoints is not None")
 
 
-        line_select.bind_fields(points="[ndarrayGetItem(trs, not_null(clickInstanceId, 0))]", 
+        line_select.bind_fields(points="[ndarrayGetItem(trs, not_null(clickInstanceId, 0))]",
                          aabbSizes="ndarrayGetItem(scales, not_null(clickInstanceId, 0))")
         line_select_cond.bind_fields(condition="clickInstanceId is not None")
 
@@ -470,38 +470,38 @@ class PerfMonitor(mui.FlexBox):
         vis_model = VisModel._create_empty_vis_model()
         await self._sync_history_select()
         async with self.dm.draft_update() as draft:
-            draft.trs = vis_model.trs 
-            draft.colors = vis_model.colors 
-            draft.scales = vis_model.scales 
-            draft.infos = vis_model.infos 
-            draft.info_idxes = vis_model.info_idxes 
-            draft.rank_ids = vis_model.rank_ids 
+            draft.trs = vis_model.trs
+            draft.colors = vis_model.colors
+            draft.scales = vis_model.scales
+            draft.infos = vis_model.infos
+            draft.info_idxes = vis_model.info_idxes
+            draft.rank_ids = vis_model.rank_ids
             draft.durations = vis_model.durations
             draft.total_duration = vis_model.total_duration
             draft.meta_datas = vis_model.meta_datas
             draft.name_cnt_to_polygons = vis_model.name_cnt_to_polygons
-            draft.clickClusterPoints = None 
+            draft.clickClusterPoints = None
             draft.clickClusterAABBSizes = None
         await self._header.write("")
         await self._detail_viewer.write(None)
 
     async def _on_click(self, ev: mui.Event):
-        instance_id = ev.data.instanceId 
-        info_idx = int(self.dm.model.info_idxes[instance_id]) 
+        instance_id = ev.data.instanceId
+        info_idx = int(self.dm.model.info_idxes[instance_id])
         info = self.dm.model.infos[info_idx]
-        self.dm.get_draft().clickInstanceId = instance_id 
+        self.dm.get_draft().clickInstanceId = instance_id
         self.dm.get_draft().clickClusterPoints = self.dm.model.name_cnt_to_polygons[info.cluster_name][0]
         self.dm.get_draft().clickClusterAABBSizes = self.dm.model.name_cnt_to_polygons[info.cluster_name][1]
 
 
-    async def _update_detail(self, instance_id: Optional[int]):
+    async def _update_detail(self, instance_id: int | None):
         if instance_id is not None and instance_id < self.dm.model.info_idxes.shape[0]:
-            info_idx = int(self.dm.model.info_idxes[instance_id]) 
+            info_idx = int(self.dm.model.info_idxes[instance_id])
             rank = int(self.dm.model.rank_ids[instance_id])
             info = self.dm.model.infos[info_idx]
             raw_event = self.dm.model.all_events[instance_id]
             res = {
-                "name": info.name, 
+                "name": info.name,
                 "rank": rank,
                 "duration": round(float(self.dm.model.durations[instance_id]), 4),
                 "all_duration": round(info.duration, 4),
@@ -527,7 +527,7 @@ class PerfMonitor(mui.FlexBox):
         else:
             await self._detail_viewer.write(None)
 
-    async def append_perf_data(self, step: int, data_list_all_rank: list[list[dict]], meta_datas: list[Any], scale: Optional[float] = None, max_depth: int = 3):
+    async def append_perf_data(self, step: int, data_list_all_rank: list[list[dict]], meta_datas: list[Any], scale: float | None = None, max_depth: int = 3):
         async with self._update_lock:
             t = time.time()
             vis_model = await asyncio.get_running_loop().run_in_executor(None, partial(self.perf_data_to_vis_model, user_scale=scale, max_depth=max_depth), data_list_all_rank)
@@ -536,7 +536,7 @@ class PerfMonitor(mui.FlexBox):
             if duration > 0.5:
                 print("perf_data_to_vis_model time", time.time() - t, vis_model.trs.shape)
             # insert step sorted
-            # calc insert loc by bisect 
+            # calc insert loc by bisect
             vis_model.meta_datas = meta_datas
             vis_model.step = step
             # remove all data with step >= provided step
@@ -562,7 +562,6 @@ class PerfMonitor(mui.FlexBox):
 
     async def _sync_history_select(self):
         hist_len = max(0, len(self.history) - 1)
-        print("self.history", len(self.history))
         if not self.history:
             await self.history_slider.update_ranges(0, 0, 1, value=0)
         else:
@@ -576,14 +575,14 @@ class PerfMonitor(mui.FlexBox):
         await self._header.write(f"Step-{vis_model.step} ({dur:.2f}s)")
 
         async with self.dm.draft_update() as draft:
-            draft.trs = vis_model.trs 
-            draft.colors = vis_model.colors 
-            draft.scales = vis_model.scales 
-            # draft.infos = JsonSpecialData.from_option(vis_model.infos, is_json_only=True, need_freeze=True) 
+            draft.trs = vis_model.trs
+            draft.colors = vis_model.colors
+            draft.scales = vis_model.scales
+            # draft.infos = JsonSpecialData.from_option(vis_model.infos, is_json_only=True, need_freeze=True)
             # draft.infos = vis_model.infos
 
-            draft.info_idxes = vis_model.info_idxes 
-            draft.rank_ids = vis_model.rank_ids 
+            draft.info_idxes = vis_model.info_idxes
+            draft.rank_ids = vis_model.rank_ids
             draft.durations = vis_model.durations
             draft.total_duration = vis_model.total_duration
             draft.meta_datas = vis_model.meta_datas
@@ -604,7 +603,7 @@ class PerfMonitor(mui.FlexBox):
             prev_click_instance_id = self.dm.model.clickInstanceId
             if prev_click_instance_id is not None and prev_click_instance_id < vis_model.info_idxes.shape[0]:
                 await self._update_detail(prev_click_instance_id)
-                info_idx = int(self.dm.model.info_idxes[prev_click_instance_id]) 
+                info_idx = int(self.dm.model.info_idxes[prev_click_instance_id])
                 info = self.dm.model.infos[info_idx]
                 draft.clickClusterPoints = vis_model.name_cnt_to_polygons[info.cluster_name][0]
                 draft.clickClusterAABBSizes = vis_model.name_cnt_to_polygons[info.cluster_name][1]
@@ -613,8 +612,8 @@ class PerfMonitor(mui.FlexBox):
                 draft.clickClusterPoints = None
                 draft.clickClusterAABBSizes = None
 
-    def perf_data_to_vis_model(self, data_list_all_rank: list[list[dict]], max_length: float = 35, depth_padding: float = 0.02, 
-            height: float = 0.5, user_scale: Optional[float] = None, max_depth: int = 3):
+    def perf_data_to_vis_model(self, data_list_all_rank: list[list[dict]], max_length: float = 35, depth_padding: float = 0.02,
+            height: float = 0.5, user_scale: float | None = None, max_depth: int = 3):
         t = time.time()
         # data list: chrome trace duration events
         # use name as field
@@ -642,7 +641,7 @@ class PerfMonitor(mui.FlexBox):
                 if use_sync_event_count_name:
                     cnt = name_count_local[name]
                 else:
-                    cnt = -1 
+                    cnt = -1
                 if (name, cnt) not in name_to_events:
                     name_to_events[(name, cnt)] = []
                 ev["rank"] = rank
@@ -704,12 +703,12 @@ class PerfMonitor(mui.FlexBox):
             height=vis_info.height,
             minWidth=vis_info.minWidth,
         )
-        return vis_model 
+        return vis_model
 
 
 def _main():
     dm = mui.DataModel(VisModel._create_empty_vis_model(), [])
-    assert dm._pfl_library is not None 
+    assert dm._pfl_library is not None
     print(dm._pfl_library.all_compiled.keys())
 
 if __name__ == "__main__":

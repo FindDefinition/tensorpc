@@ -59,8 +59,8 @@ class NodeContextMenuItemNames:
 class ComputeFlow(mui.FlexBox):
     executors: Sequence[NodeExecutorBase]
     scheduler: SchedulerBase
-    def __init__(self, scheduler: Optional[SchedulerBase] = None, executors: Optional[Sequence[NodeExecutorBase]] = None,
-            nodes: Optional[Sequence[ComputeNodeModel]] = None, edges: Optional[Sequence[BaseEdgeModel]] = None,
+    def __init__(self, scheduler: SchedulerBase | None = None, executors: Sequence[NodeExecutorBase] | None = None,
+            nodes: Sequence[ComputeNodeModel] | None = None, edges: Sequence[BaseEdgeModel] | None = None,
             enable_three: bool = True):
         nodes_dict = {}
         if nodes is not None:
@@ -70,7 +70,7 @@ class ComputeFlow(mui.FlexBox):
         if edges is not None:
             for edge in edges:
                 edges_dict[edge.id] = edge
-        
+
         items = [
             mui.MenuItem(id=f"{_SYS_NODE_PREFIX}markdown", label="Add Markdown"),
             mui.MenuItem(id=f"{_SYS_NODE_PREFIX}compute", label="Add Compute"),
@@ -241,8 +241,8 @@ class ComputeFlow(mui.FlexBox):
         path_breadcrumb.event_change.on(self.handle_breadcrumb_click)
         show_bottom_panel_btn.bind_draft_change(draft.settings.isBottomPanelVisible)
         show_right_panel_btn.bind_draft_change(draft.settings.isRightPanelVisible)
-        self.code_editor.bind_draft_change_uncontrolled(flow_draft.selected_node_code, 
-            path_draft=flow_draft.selected_node_code_path, 
+        self.code_editor.bind_draft_change_uncontrolled(flow_draft.selected_node_code,
+            path_draft=flow_draft.selected_node_code_path,
             lang_draft=flow_draft.selected_node_code_language,
             save_event_prep=partial(self._process_save_ev_before_save, drafts=flow_draft))
         binder = ComputeFlowBinder(self.graph, self.graph_preview, flow_draft, panel_comps)
@@ -318,8 +318,8 @@ class ComputeFlow(mui.FlexBox):
             new_inp_handles = [a.name for a in rt.inp_handles]
             new_out_handles = [a.name for a in rt.out_handles]
             # when node impl code changed, we need to remove invalid edges.
-            assert cur_flow is not None 
-            assert sel_node_value is not None 
+            assert cur_flow is not None
+            assert sel_node_value is not None
             removed_edge_ids = cur_flow.runtime.change_node_handles(sel_node_value, new_inp_handles, new_out_handles)
             for edge_id in removed_edge_ids:
                 cur_flow_draft.edges.pop(edge_id)
@@ -338,7 +338,7 @@ class ComputeFlow(mui.FlexBox):
         draft = self.dm.get_draft()
         draft.cur_path = res_path
 
-    def _debug_add_sys_node(self, key: str,  pos: tuple[int, int], target_flow_draft: Optional[Any] = None) -> ComputeNodeModel:
+    def _debug_add_sys_node(self, key: str,  pos: tuple[int, int], target_flow_draft: Any | None = None) -> ComputeNodeModel:
         """For debugging purpose, add a node to the flow by programming.
         """
         if target_flow_draft is None:
@@ -355,7 +355,7 @@ class ComputeFlow(mui.FlexBox):
         target_flow_draft.nodes[node_id] = new_node
         return new_node
 
-    def _debug_add_edge(self, edge: BaseEdgeModel, target_flow_draft: Optional[Any] = None):
+    def _debug_add_edge(self, edge: BaseEdgeModel, target_flow_draft: Any | None = None):
         """For debugging purpose, add a node to the flow by programming.
         """
         if target_flow_draft is None:
@@ -368,7 +368,7 @@ class ComputeFlow(mui.FlexBox):
         pos = data.flowPosition
         # print(f"Add Node: {node_type} at {pos}")
         if pos is None:
-            return 
+            return
         target_flow = D.evaluate_draft(target_flow_draft, self.dm.model)
         assert target_flow is not None
         node_id = target_flow.make_unique_node_name(node_type)

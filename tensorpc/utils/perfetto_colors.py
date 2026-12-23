@@ -6,7 +6,7 @@ import re
 from typing import Union, Optional, Tuple
 from typing_extensions import TypeAlias, Self
 import hsluv
-import numpy as np 
+import numpy as np
 
 LIGHTNESS_MIN = 0
 LIGHTNESS_MAX = 100
@@ -26,7 +26,7 @@ def _hash(s: str, max: int) -> int:
     return int(abs(hash) % max)
 
 
-NumberType: TypeAlias = Union[int, float]
+NumberType: TypeAlias = int | float
 
 @dataclasses.dataclass
 class HSL:
@@ -34,7 +34,7 @@ class HSL:
     s: NumberType
     l: NumberType
 
-def hsl_to_rgb(h: NumberType, s: NumberType, l: NumberType) -> Tuple[NumberType, NumberType, NumberType]:
+def hsl_to_rgb(h: NumberType, s: NumberType, l: NumberType) -> tuple[NumberType, NumberType, NumberType]:
     s = s / SATURATION_MAX
     l = l / LIGHTNESS_MAX
     c = (1 - abs(2 * l - 1)) * s
@@ -57,13 +57,13 @@ def hsl_to_rgb(h: NumberType, s: NumberType, l: NumberType) -> Tuple[NumberType,
     g = round((g + m) * 255)
     b = round((b + m) * 255)
     return r, g, b
-    
-def hex_to_rgb(hex: str) -> Tuple[int, int, int]:
+
+def hex_to_rgb(hex: str) -> tuple[int, int, int]:
     if len(hex) == 4:
         return int(hex[1] * 2, 16), int(hex[2] * 2, 16), int(hex[3] * 2, 16)
     return int(hex[1:3], 16), int(hex[3:5], 16), int(hex[5:7], 16)
 
-def rgb_to_hsl(r: NumberType, g: NumberType, b: NumberType) -> Tuple[NumberType, NumberType, NumberType]:
+def rgb_to_hsl(r: NumberType, g: NumberType, b: NumberType) -> tuple[NumberType, NumberType, NumberType]:
     r = r / 255
     g = g / 255
     b = b / 255
@@ -102,7 +102,7 @@ class Color(abc.ABC):
 
     @abc.abstractmethod
     def darken(self, amount: NumberType, min_val: NumberType = LIGHTNESS_MIN) -> Self:
-        ... 
+        ...
 
     @abc.abstractmethod
     def saturate(self, amount: NumberType, max_val: NumberType = LIGHTNESS_MAX) -> Self:
@@ -110,7 +110,7 @@ class Color(abc.ABC):
 
     @abc.abstractmethod
     def desaturate(self, amount: NumberType, min_val: NumberType = LIGHTNESS_MIN) -> Self:
-        ... 
+        ...
 
 
 def clamp(val: NumberType, min_val: NumberType, max_val: NumberType) -> NumberType:
@@ -118,9 +118,9 @@ def clamp(val: NumberType, min_val: NumberType, max_val: NumberType) -> NumberTy
 
 class HSLColorBase(Color):
 
-    def __init__(self, init: Union[tuple[NumberType, ...], HSL, str], alpha: Optional[NumberType]):
+    def __init__(self, init: tuple[NumberType, ...] | HSL | str, alpha: NumberType | None):
         if isinstance(init, (list, tuple)):
-            self.hsl = init 
+            self.hsl = init
         elif isinstance(init, str):
             rgb = hex_to_rgb(init)
             self.hsl = rgb_to_hsl(*rgb)
@@ -150,7 +150,7 @@ def perceivedBrightness(r: NumberType, g: NumberType, b: NumberType) -> NumberTy
 
 
 class HSLuvColor(HSLColorBase):
-    def __init__(self, hsl: Union[tuple[NumberType, ...], HSL], alpha: Optional[NumberType] = None):
+    def __init__(self, hsl: tuple[NumberType, ...] | HSL, alpha: NumberType | None = None):
         super().__init__(hsl, alpha)
         rgb = hsluv.hsluv_to_rgb(self.hsl)
         r = math.floor(rgb[0] * 255)
@@ -164,7 +164,7 @@ class HSLuvColor(HSLColorBase):
         self.rgb = (r, g, b)
 
 class HSLColor(HSLColorBase):
-    def __init__(self, hsl: Union[tuple[NumberType, ...], HSL], alpha: Optional[NumberType] = None):
+    def __init__(self, hsl: tuple[NumberType, ...] | HSL, alpha: NumberType | None = None):
         super().__init__(hsl, alpha)
         rgb = hsl_to_rgb(*self.hsl)
         r = math.floor(rgb[0] * 255)
@@ -193,7 +193,7 @@ class ColorScheme:
 PROCEDURAL_COLOR_CACHE: dict[str, ColorScheme] = {}
 PERCEIVED_BRIGHTNESS_LIMIT = 180
 
-def make_color_scheme(base: Color, variant: Optional[Color] = None):
+def make_color_scheme(base: Color, variant: Color | None = None):
     if variant is None:
         variant = base.darken(15).saturate(15)
     return ColorScheme(

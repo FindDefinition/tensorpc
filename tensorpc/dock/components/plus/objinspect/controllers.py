@@ -78,7 +78,7 @@ class ThreadLocker(mui.FlexBox):
                   paddingLeft="5px",
                   paddingRight="5px")
 
-        self._prev_frame: Optional[FrameType] = None
+        self._prev_frame: FrameType | None = None
 
         self._need_raise: bool = False
 
@@ -104,7 +104,7 @@ class ThreadLocker(mui.FlexBox):
             "locals" + f"-{frame_name}")
 
     def wait_sync(self,
-                  loop: Optional[asyncio.AbstractEventLoop] = None,
+                  loop: asyncio.AbstractEventLoop | None = None,
                   msg: str = "",
                   *,
                   _frame_cnt: int = 1):
@@ -148,7 +148,7 @@ class ThreadLocker(mui.FlexBox):
 
 class MarkdownViewer(mui.FlexBox):
     """this class is existed for standard InspectPanel-based usage.
-    When you add it to your layout, you can access it by 
+    When you add it to your layout, you can access it by
     appctx.find_component(plus.MarkdownViewer).
     this class has been added to Inspector builtins.
     """

@@ -15,6 +15,8 @@
 import contextlib
 import contextvars
 import enum
+import time
+import traceback
 from typing import (TYPE_CHECKING, Any, Callable, Coroutine, Generic,
                     Iterable, Optional, Sequence, Type,
                     TypeVar, Union, cast)
@@ -24,7 +26,7 @@ from typing_extensions import Literal, TypeAlias, override
 import dataclasses as dataclasses_plain
 import tensorpc.core.dataclass_dispatch as dataclasses
 from tensorpc.core.asynctools import cancel_task
-from tensorpc.core.datamodel.draft import DraftObject, get_draft_anno_type
+from tensorpc.core.datamodel.draft import DraftClass, get_draft_anno_type
 from tensorpc.core.datamodel.events import DraftChangeEvent
 from tensorpc.core.tree_id import UniqueTreeIdForTree
 from tensorpc.dock.core.appcore import Event
@@ -39,14 +41,15 @@ from .mui import (ContainerBaseProps, LayoutType, MUIBasicProps,
                   MUIComponentBase, MUIComponentBaseProps, MUIComponentType,
                   MUIContainerBase, FlexBoxProps, MenuItem, Theme,
                   ValueType)
+import builtins
 
 _T = TypeVar("_T", bound=Component)
 
 
 @dataclasses.dataclass
 class FlowFitViewOptions:
-    minZoom: Union[Undefined, int] = undefined
-    maxZoom: Union[Undefined, int] = undefined
+    minZoom: Undefined | int = undefined
+    maxZoom: Undefined | int = undefined
 
 
 NodeTypeLiteral: TypeAlias = Literal["app", "appTemplate", "input", "default", "output",
@@ -54,86 +57,74 @@ NodeTypeLiteral: TypeAlias = Literal["app", "appTemplate", "input", "default", "
 
 @dataclasses.dataclass
 class FlowProps(ContainerBaseProps):
-    className: Union[Undefined, str] = undefined
-    nodeDragThreshold: Union[Undefined, int] = undefined
-    nodesDraggable: Union[Undefined, bool] = undefined
-    nodesConnectable: Union[Undefined, bool] = undefined
-    nodesFocusable: Union[Undefined, bool] = undefined
-    edgesFocusable: Union[Undefined, bool] = undefined
-    elementsSelectable: Union[Undefined, bool] = undefined
-    autoPanOnConnect: Union[Undefined, bool] = undefined
-    autoPanOnNodeDrag: Union[Undefined, bool] = undefined
-    selectionOnDrag: Union[Undefined, bool] = undefined
-    selectionMode: Union[Undefined, Literal["partial", "full"]] = undefined
-    selectNodesOnDrag: Union[Undefined, bool] = undefined
-    connectOnClick: Union[Undefined, bool] = undefined
-    connectionMode: Union[Undefined, Literal["loose", "strict"]] = undefined
-    controlledConnection: Union[Undefined, bool] = undefined
-    panOnDrag: Union[Undefined, bool] = undefined
-    panOnScroll: Union[Undefined, bool] = undefined
-    panOnScrollSpeed: Union[Undefined, int] = undefined
-    panOnScrollMode: Union[Undefined, Literal["horizontal", "vertical",
-                                              "free"]] = undefined
-    snapToGrid: Union[Undefined, bool] = undefined
-    snapGrid: Union[Undefined, tuple[int, int]] = undefined
-    fitView: Union[Undefined, bool] = undefined
-    fitViewOptions: Union[Undefined, FlowFitViewOptions] = undefined
-    zoomOnScroll: Union[Undefined, bool] = undefined
-    zoomOnPinch: Union[Undefined, bool] = undefined
-    zoomOnDoubleClick: Union[Undefined, bool] = undefined
-    attributionPosition: Union[Undefined,
-                               Literal["top-left", "top-right", "bottom-left",
-                                       "bottom-right"]] = undefined
-    connectionRadius: Union[Undefined, int] = undefined
-    connectionLineStyle: Union[Undefined, Any] = undefined
-    style: Union[Undefined, Any] = undefined
-    onlyRenderVisibleElements: Union[Undefined, bool] = undefined
-    preventScrolling: Union[Undefined, bool] = undefined
-    elevateEdgesOnSelect: Union[Undefined, bool] = undefined
-    defaultMarkerColor: Union[Undefined, str] = undefined
-    edgeUpdaterRadius: Union[Undefined, int] = undefined
-    edgesUpdatable: Union[Undefined, bool] = undefined
+    className: Undefined | str = undefined
+    nodeDragThreshold: Undefined | int = undefined
+    nodesDraggable: Undefined | bool = undefined
+    nodesConnectable: Undefined | bool = undefined
+    nodesFocusable: Undefined | bool = undefined
+    edgesFocusable: Undefined | bool = undefined
+    elementsSelectable: Undefined | bool = undefined
+    autoPanOnConnect: Undefined | bool = undefined
+    autoPanOnNodeDrag: Undefined | bool = undefined
+    selectionOnDrag: Undefined | bool = undefined
+    selectionMode: Undefined | Literal["partial", "full"] = undefined
+    selectNodesOnDrag: Undefined | bool = undefined
+    connectOnClick: Undefined | bool = undefined
+    connectionMode: Undefined | Literal["loose", "strict"] = undefined
+    controlledConnection: Undefined | bool = undefined
+    panOnDrag: Undefined | bool = undefined
+    panOnScroll: Undefined | bool = undefined
+    panOnScrollSpeed: Undefined | int = undefined
+    panOnScrollMode: Undefined | Literal["horizontal", "vertical", "free"] = undefined
+    snapToGrid: Undefined | bool = undefined
+    snapGrid: Undefined | tuple[int, int] = undefined
+    fitView: Undefined | bool = undefined
+    fitViewOptions: Undefined | FlowFitViewOptions = undefined
+    zoomOnScroll: Undefined | bool = undefined
+    zoomOnPinch: Undefined | bool = undefined
+    zoomOnDoubleClick: Undefined | bool = undefined
+    attributionPosition: Undefined | Literal["top-left", "top-right", "bottom-left", "bottom-right"] = undefined
+    connectionRadius: Undefined | int = undefined
+    connectionLineStyle: Undefined | Any = undefined
+    style: Undefined | Any = undefined
+    onlyRenderVisibleElements: Undefined | bool = undefined
+    preventScrolling: Undefined | bool = undefined
+    elevateEdgesOnSelect: Undefined | bool = undefined
+    defaultMarkerColor: Undefined | str = undefined
+    edgeUpdaterRadius: Undefined | int = undefined
+    edgesUpdatable: Undefined | bool = undefined
 
-    defaultEdgeOptions: Union[Undefined, Any] = undefined
-    deleteKeyCode: Union[Undefined, Union[str, list[str], None]] = undefined
-    selectionKeyCode: Union[Undefined, Union[str, list[str], None]] = undefined
-    multiSelectionKeyCode: Union[Undefined, Union[str, list[str],
-                                                  None]] = undefined
-    zoomActivationKeyCode: Union[Undefined, Union[str, list[str],
-                                                  None]] = undefined
-    panActivationKeyCode: Union[Undefined, Union[str, list[str],
-                                                 None]] = undefined
-    disableKeyboardA11y: Union[Undefined, bool] = undefined
-    connectionLineType: Union[Undefined, Literal["default", "straight", "step",
-                                                 "smoothstep",
-                                                 "simplebezier"]] = undefined
-    selectedBoxSxProps: Union[Undefined, dict[str, Any]] = undefined
-    debounce: Union[Undefined, NumberType] = undefined
+    defaultEdgeOptions: Undefined | Any = undefined
+    deleteKeyCode: Undefined | str | list[str] | None = undefined
+    selectionKeyCode: Undefined | str | list[str] | None = undefined
+    multiSelectionKeyCode: Undefined | str | list[str] | None = undefined
+    zoomActivationKeyCode: Undefined | str | list[str] | None = undefined
+    panActivationKeyCode: Undefined | str | list[str] | None = undefined
+    disableKeyboardA11y: Undefined | bool = undefined
+    connectionLineType: Undefined | Literal["default", "straight", "step", "smoothstep", "simplebezier"] = undefined
+    selectedBoxSxProps: Undefined | dict[str, Any] = undefined
+    debounce: Undefined | NumberType = undefined
 
-    droppable: Union[bool, Undefined] = undefined
-    allowedDndTypes: Union[list[str], Undefined] = undefined
-    allowFile: Union[bool, Undefined] = undefined
-    sourceValidConnectMap: Union[dict[str, dict[str, Any]],
-                                 Undefined] = undefined
-    targetValidConnectMap: Union[dict[str, dict[str, Any]],
-                                 Undefined] = undefined
-    paneContextMenuItems: Union[Undefined, list[MenuItem]] = undefined
-    nodeContextMenuItems: Union[Undefined, list[MenuItem]] = undefined
+    droppable: bool | Undefined = undefined
+    allowedDndTypes: list[str] | Undefined = undefined
+    allowFile: bool | Undefined = undefined
+    sourceValidConnectMap: dict[str, dict[str, Any]] | Undefined = undefined
+    targetValidConnectMap: dict[str, dict[str, Any]] | Undefined = undefined
+    paneContextMenuItems: Undefined | list[MenuItem] = undefined
+    nodeContextMenuItems: Undefined | list[MenuItem] = undefined
     # map a type to node implementation (input, app, etc), usually used when you
     # want to override default node stype, you can use `.react-flow__node-YOUR_TYPE`
     # to override style for node with this type.
-    nodeTypeMap: Union[Undefined,
-                       dict[str, NodeTypeLiteral]] = undefined
-    preventCycle: Union[Undefined, bool] = undefined
+    nodeTypeMap: Undefined | dict[str, NodeTypeLiteral] = undefined
+    preventCycle: Undefined | bool = undefined
 
-    invisiblizeAllResizer: Union[Undefined, bool] = undefined
-    invisiblizeAllToolbar: Union[Undefined, bool] = undefined
+    invisiblizeAllResizer: Undefined | bool = undefined
+    invisiblizeAllToolbar: Undefined | bool = undefined
 
-    defaultLayoutSize: Union[Undefined, tuple[NumberType,
-                                              NumberType]] = undefined
+    defaultLayoutSize: Undefined | tuple[NumberType, NumberType] = undefined
     # used for multiple-flow-data one UI, all events except drop
     # will contains this uid.
-    flowUserUid: Union[Undefined, str] = undefined
+    flowUserUid: Undefined | str = undefined
 
 @dataclasses.dataclass
 class XYPosition:
@@ -143,17 +134,17 @@ class XYPosition:
 
 @dataclasses.dataclass
 class NodeData:
-    component: Union[Undefined, Component] = undefined
-    selectedTheme: Union[Undefined, Theme] = undefined
-    selectedBoxSxProps: Union[Undefined, dict[str, Any]] = undefined
-    userdata: Union[Undefined, Any] = undefined
-    label: Union[Undefined, str] = undefined
-    sourceEdgeOverrides: Union[Undefined, dict[str, Any]] = undefined
-    contextMenuItems: Union[Undefined, list[MenuItem]] = undefined
+    component: Undefined | Component = undefined
+    selectedTheme: Undefined | Theme = undefined
+    selectedBoxSxProps: Undefined | dict[str, Any] = undefined
+    userdata: Undefined | Any = undefined
+    label: Undefined | str = undefined
+    sourceEdgeOverrides: Undefined | dict[str, Any] = undefined
+    contextMenuItems: Undefined | list[MenuItem] = undefined
     # FIXME used by default nodes with multiple handles
-    targetHandleIds: Union[Undefined, list[Optional[str]]] = undefined
-    sourceHandleIds: Union[Undefined, list[Optional[str]]] = undefined
-    partition: Union[Undefined, int] = undefined
+    targetHandleIds: Undefined | list[str | None] = undefined
+    sourceHandleIds: Undefined | list[str | None] = undefined
+    partition: Undefined | int = undefined
 
 
 @dataclasses.dataclass
@@ -170,40 +161,39 @@ class EdgeBase:
     id: str
     source: str
     target: str
-    sourceHandle: Optional[str] = None
-    targetHandle: Optional[str] = None
+    sourceHandle: str | None = None
+    targetHandle: str | None = None
+
+    def get_connection_key(self):
+        return (self.source, self.sourceHandle, self.target, self.targetHandle)
 
 T_node = TypeVar("T_node", bound=NodeBase)
 T_edge = TypeVar("T_edge", bound=EdgeBase)
 
 @dataclasses.dataclass
 class Node(NodeWithDataBase):
-    type: Union[Undefined, str] = undefined
+    type: Undefined | str = undefined
 
     position: XYPosition = dataclasses.field(
         default_factory=lambda: XYPosition(0, 0))
-    style: Union[Undefined, Any] = undefined
-    className: Union[Undefined, str] = undefined
-    dragHandle: Union[Undefined, str] = undefined
-    hidden: Union[Undefined, bool] = undefined
-    draggable: Union[Undefined, bool] = undefined
-    selectable: Union[Undefined, bool] = undefined
-    connectable: Union[Undefined, bool] = undefined
-    deletable: Union[Undefined, bool] = undefined
-    width: Union[Undefined, NumberType] = undefined
-    height: Union[Undefined, NumberType] = undefined
-    initialWidth: Union[Undefined, NumberType] = undefined
-    initialHeight: Union[Undefined, NumberType] = undefined
+    style: Undefined | Any = undefined
+    className: Undefined | str = undefined
+    dragHandle: Undefined | str = undefined
+    hidden: Undefined | bool = undefined
+    draggable: Undefined | bool = undefined
+    selectable: Undefined | bool = undefined
+    connectable: Undefined | bool = undefined
+    deletable: Undefined | bool = undefined
+    width: Undefined | NumberType = undefined
+    height: Undefined | NumberType = undefined
+    initialWidth: Undefined | NumberType = undefined
+    initialHeight: Undefined | NumberType = undefined
 
-    parentId: Union[Undefined, str] = undefined
-    focusable: Union[Undefined, bool] = undefined
-    extent: Union[Undefined, Literal["parent"],
-                  tuple[tuple[NumberType, NumberType],
-                        tuple[NumberType, NumberType]]] = undefined
-    sourcePosition: Union[Undefined, Literal["left", "top", "right",
-                                             "bottom"]] = undefined
-    targetPosition: Union[Undefined, Literal["left", "top", "right",
-                                             "bottom"]] = undefined
+    parentId: Undefined | str = undefined
+    focusable: Undefined | bool = undefined
+    extent: Undefined | Literal["parent"] | tuple[tuple[NumberType, NumberType], tuple[NumberType, NumberType]] = undefined
+    sourcePosition: Undefined | Literal["left", "top", "right", "bottom"] = undefined
+    targetPosition: Undefined | Literal["left", "top", "right", "bottom"] = undefined
 
     def set_component(self, comp: Component):
         if isinstance(self.data, Undefined):
@@ -217,20 +207,20 @@ class Node(NodeWithDataBase):
             node_data = dataclasses.replace(self.data, component=comp)
         return dataclasses.replace(self, data=node_data)
 
-    def get_component(self) -> Optional[Component]:
+    def get_component(self) -> Component | None:
         if not isinstance(self.data, Undefined):
             if not isinstance(self.data.component, Undefined):
                 return self.data.component
         return None
 
-    def get_component_checked(self, type: Type[_T]) -> _T:
+    def get_component_checked(self, type: builtins.type[_T]) -> _T:
         if not isinstance(self.data, Undefined):
             if not isinstance(self.data.component, Undefined):
                 if isinstance(self.data.component, type):
                     return self.data.component
         raise ValueError(f"node don't contain component with type {type}")
 
-    def get_user_data(self) -> Optional[Any]:
+    def get_user_data(self) -> Any | None:
         if not isinstance(self.data, Undefined):
             if not isinstance(self.data.userdata, Undefined):
                 return self.data.userdata
@@ -245,28 +235,30 @@ class Node(NodeWithDataBase):
 @dataclasses.dataclass
 class EdgeMarker:
     type: Literal["arrow", "arrowclosed"]
-    color: Union[Undefined, str] = undefined
-    width: Union[Undefined, NumberType] = undefined
-    height: Union[Undefined, NumberType] = undefined
-    markerUnits: Union[Undefined, str] = undefined
-    orient: Union[Undefined, str] = undefined
-    strokeWidth: Union[Undefined, NumberType] = undefined
+    color: Undefined | str = undefined
+    width: Undefined | NumberType = undefined
+    height: Undefined | NumberType = undefined
+    markerUnits: Undefined | str = undefined
+    orient: Undefined | str = undefined
+    strokeWidth: Undefined | NumberType = undefined
 
 
 @dataclasses.dataclass
 class Edge(EdgeBase):
-    type: Union[Undefined, Literal["default", "straight", "step",
-                                   "smoothstep", "multistep", "multismoothstep"]] = undefined
-    style: Union[Undefined, Any] = undefined
-    animated: Union[Undefined, bool] = undefined
-    hidden: Union[Undefined, bool] = undefined
-    focusable: Union[Undefined, bool] = undefined
-    label: Union[Undefined, str] = undefined
-    markerStart: Union[Undefined, EdgeMarker, str] = undefined
-    markerEnd: Union[Undefined, EdgeMarker, str] = undefined
+    type: Undefined | Literal["default", "straight", "step", "smoothstep", "multistep", "multismoothstep"] = undefined
+    style: Undefined | Any = undefined
+    animated: Undefined | bool = undefined
+    hidden: Undefined | bool = undefined
+    focusable: Undefined | bool = undefined
+    label: Undefined | str = undefined
+    markerStart: Undefined | EdgeMarker | str = undefined
+    markerEnd: Undefined | EdgeMarker | str = undefined
     # only available when type is svgstep
     # if undefined, it becomes a smoothstep edge
-    data: Union[Undefined, Any] = undefined
+    data: Undefined | Any = undefined
+    deletable: Undefined | bool = undefined
+    selectable: Undefined | bool = undefined
+    reconnectable: Undefined | bool = undefined
 
 
 @dataclasses.dataclass
@@ -303,104 +295,103 @@ class FlowControlType(enum.IntEnum):
 
 @dataclasses.dataclass
 class DagreLayoutOptions:
-    rankdir: Union[Undefined, Literal["TB", "BT", "LR", "RL"]] = undefined
-    align: Union[Undefined, Literal["UL", "UR", "DL", "DR"]] = undefined
-    nodesep: Union[Undefined, NumberType] = undefined
-    ranksep: Union[Undefined, NumberType] = undefined
-    marginx: Union[Undefined, NumberType] = undefined
-    marginy: Union[Undefined, NumberType] = undefined
-    edgesep: Union[Undefined, NumberType] = undefined
-    acyclicer: Union[Undefined, Literal["greedy"]] = undefined
-    ranker: Union[Undefined, Literal["network-simplex", "tight-tree",
-                                     "longest-path"]] = undefined
+    rankdir: Undefined | Literal["TB", "BT", "LR", "RL"] = undefined
+    align: Undefined | Literal["UL", "UR", "DL", "DR"] = undefined
+    nodesep: Undefined | NumberType = undefined
+    ranksep: Undefined | NumberType = undefined
+    marginx: Undefined | NumberType = undefined
+    marginy: Undefined | NumberType = undefined
+    edgesep: Undefined | NumberType = undefined
+    acyclicer: Undefined | Literal["greedy"] = undefined
+    ranker: Undefined | Literal["network-simplex", "tight-tree", "longest-path"] = undefined
 
 @dataclasses.dataclass
 class ElkGlobalOptions:
-    direction: Union[Undefined, Literal["DOWN", "UP", "RIGHT", "LEFT"]] = "DOWN"
-    padding: Union[Undefined, str] = undefined
+    direction: Undefined | Literal["DOWN", "UP", "RIGHT", "LEFT"] = "DOWN"
+    padding: Undefined | str = undefined
 
 _PortAlignmentLiteral: TypeAlias = Literal["BEGIN", "END", "CENTER", "JUSTIFIED", "DISTRIBUTED"]
 
 @dataclasses.dataclass
 class ElkPortAlignment:
-    default: Union[_PortAlignmentLiteral, Undefined] = undefined 
-    west: Union[_PortAlignmentLiteral, Undefined] = undefined
-    east: Union[_PortAlignmentLiteral, Undefined] = undefined
-    north: Union[_PortAlignmentLiteral, Undefined] = undefined
-    south: Union[_PortAlignmentLiteral, Undefined] = undefined
+    default: _PortAlignmentLiteral | Undefined = undefined
+    west: _PortAlignmentLiteral | Undefined = undefined
+    east: _PortAlignmentLiteral | Undefined = undefined
+    north: _PortAlignmentLiteral | Undefined = undefined
+    south: _PortAlignmentLiteral | Undefined = undefined
 
 @dataclasses.dataclass
 class ElkDefaultNodeProps:
-    portAlignment: Union[Undefined, ElkPortAlignment] = undefined
-    portConstraints: Union[Undefined, str] = undefined
+    portAlignment: Undefined | ElkPortAlignment = undefined
+    portConstraints: Undefined | str = undefined
 
 @dataclasses.dataclass
 class ElkSpacing:
-    commentComment: Union[Undefined, NumberType] = undefined
-    commentNode: Union[Undefined, NumberType] = undefined
-    nodeNodeBetweenLayers: Union[Undefined, NumberType] = undefined
-    nodeNode: Union[Undefined, NumberType] = undefined
-    edgeNode: Union[Undefined, NumberType] = undefined
-    edgeNodeBetweenLayers: Union[Undefined, NumberType] = undefined
-    edgeEdge: Union[Undefined, NumberType] = undefined
-    edgeEdgeBetweenLayers: Union[Undefined, NumberType] = undefined
-    componentComponent: Union[Undefined, NumberType] = undefined
-    portPort: Union[Undefined, NumberType] = undefined
-    portsSurrounding: Union[Undefined, str] = undefined
+    commentComment: Undefined | NumberType = undefined
+    commentNode: Undefined | NumberType = undefined
+    nodeNodeBetweenLayers: Undefined | NumberType = undefined
+    nodeNode: Undefined | NumberType = undefined
+    edgeNode: Undefined | NumberType = undefined
+    edgeNodeBetweenLayers: Undefined | NumberType = undefined
+    edgeEdge: Undefined | NumberType = undefined
+    edgeEdgeBetweenLayers: Undefined | NumberType = undefined
+    componentComponent: Undefined | NumberType = undefined
+    portPort: Undefined | NumberType = undefined
+    portsSurrounding: Undefined | str = undefined
 
 @dataclasses.dataclass
 class ElkConsiderModelOrder:
-    components: Union[Undefined, Literal["NONE", "INSIDE_PORT_SIDE_GROUPS", "GROUP_MODEL_ORDER", "MODEL_ORDER"]] = undefined
-    strategy: Union[Undefined, Literal["NONE", "NODES_AND_EDGES", "PREFER_EDGES", "PREFER_NODES"]] = undefined
-    portModelOrder: Union[Undefined, bool] = undefined
-    noModelOrder: Union[Undefined, bool] = undefined
-    longEdgeStrategy: Union[Undefined, Literal["DUMMY_NODE_OVER", "DUMMY_NODE_UNDER", "EQUAL"]] = undefined
-    crossingCounterNodeInfluence: Union[Undefined, NumberType] = undefined
-    crossingCounterPortInfluence: Union[Undefined, NumberType] = undefined
+    components: Undefined | Literal["NONE", "INSIDE_PORT_SIDE_GROUPS", "GROUP_MODEL_ORDER", "MODEL_ORDER"] = undefined
+    strategy: Undefined | Literal["NONE", "NODES_AND_EDGES", "PREFER_EDGES", "PREFER_NODES"] = undefined
+    portModelOrder: Undefined | bool = undefined
+    noModelOrder: Undefined | bool = undefined
+    longEdgeStrategy: Undefined | Literal["DUMMY_NODE_OVER", "DUMMY_NODE_UNDER", "EQUAL"] = undefined
+    crossingCounterNodeInfluence: Undefined | NumberType = undefined
+    crossingCounterPortInfluence: Undefined | NumberType = undefined
 
 @dataclasses.dataclass
 class ElkPartitioning:
-    activate: Union[Undefined, bool] = undefined
+    activate: Undefined | bool = undefined
 
 @dataclasses.dataclass
 class ElkNodePlacement:
-    strategy: Union[Undefined, Literal["LINEAR_SEGMENTS", "SIMPLE", "BRANDES_KOEPF", "NETWORK_SIMPLEX"]] = undefined
-    favorStraightEdges: Union[Undefined, bool] = undefined
+    strategy: Undefined | Literal["LINEAR_SEGMENTS", "SIMPLE", "BRANDES_KOEPF", "NETWORK_SIMPLEX"] = undefined
+    favorStraightEdges: Undefined | bool = undefined
 
 @dataclasses.dataclass
 class ElkLayoutOptions:
     algorithm: Literal["layered", "mrtree"] = "layered"
-    elk: Union[Undefined, ElkGlobalOptions] = dataclasses.field(default_factory=ElkGlobalOptions)
-    considerModelOrder: Union[Undefined, ElkConsiderModelOrder] = undefined
-    nodePlacement: Union[Undefined, ElkNodePlacement] = undefined
-    partitioning: Union[Undefined, ElkPartitioning] = undefined
-    spacing: Union[Undefined, ElkSpacing] = undefined
-    defaultNodeProps: Union[Undefined, ElkDefaultNodeProps] = undefined
+    elk: Undefined | ElkGlobalOptions = dataclasses.field(default_factory=ElkGlobalOptions)
+    considerModelOrder: Undefined | ElkConsiderModelOrder = undefined
+    nodePlacement: Undefined | ElkNodePlacement = undefined
+    partitioning: Undefined | ElkPartitioning = undefined
+    spacing: Undefined | ElkSpacing = undefined
+    defaultNodeProps: Undefined | ElkDefaultNodeProps = undefined
 
 @dataclasses.dataclass
 class EventSelection:
     nodes: list[str]
     edges: list[str]
-    flowUserUid: Optional[str] = None
+    flowUserUid: str | None = None
 
-_T_node_data_dict = TypeVar("_T_node_data_dict", bound=Optional[dict[str, Any]])
-_T_edge_data_dict = TypeVar("_T_edge_data_dict", bound=Optional[dict[str, Any]])
+_T_node_data_dict = TypeVar("_T_node_data_dict", bound=dict[str, Any] | None)
+_T_edge_data_dict = TypeVar("_T_edge_data_dict", bound=dict[str, Any] | None)
 
 @dataclasses_plain.dataclass
 class FlowInternals(Generic[T_node, T_edge]):
     id_to_node: dict[str, T_node] = dataclasses_plain.field(default_factory=dict)
     id_to_edge: dict[str, T_edge] = dataclasses_plain.field(default_factory=dict)
     node_id_to_sources: dict[str, list[tuple[
-        str, Optional[str],
-        Optional[str]]]] = dataclasses_plain.field(default_factory=dict)
+        str, str | None,
+        str | None]]] = dataclasses_plain.field(default_factory=dict)
     node_id_to_targets: dict[str, list[tuple[
-        str, Optional[str],
-        Optional[str]]]] = dataclasses_plain.field(default_factory=dict)
+        str, str | None,
+        str | None]]] = dataclasses_plain.field(default_factory=dict)
     node_id_to_inp_handle_to_edges: dict[
-        str, dict[Optional[str],
+        str, dict[str | None,
                   list[T_edge]]] = dataclasses_plain.field(default_factory=dict)
     node_id_to_out_handle_to_edges: dict[
-        str, dict[Optional[str],
+        str, dict[str | None,
                   list[T_edge]]] = dataclasses_plain.field(default_factory=dict)
     unique_name_pool_node: UniqueNamePool = dataclasses_plain.field(
         default_factory=UniqueNamePool)
@@ -549,9 +540,6 @@ class FlowInternals(Generic[T_node, T_edge]):
                 self.node_id_to_inp_handle_to_edges[edge.target][
                     edge.targetHandle].append(edge)
         except:
-            rich.print("nodes", nodes)
-
-            rich.print("edges", edges)
             raise
         all_node_ids = set(self.id_to_node.keys())
         self.unique_name_pool_node = UniqueNamePool(init_set=all_node_ids)
@@ -569,17 +557,16 @@ class FlowInternals(Generic[T_node, T_edge]):
     def _calculate_node_group_meta(
         self,
         node_ids: list[str],
-        group_id: Optional[str] = None,
-        merged_out_to_merged_id: Optional[dict[tuple[str, Optional[str]],
-                                               str]] = None):
-        inside_node_id_out_handle_to_edges: dict[tuple[str, Optional[str]],
+        group_id: str | None = None,
+        merged_out_to_merged_id: dict[tuple[str, str | None], str] | None = None):
+        inside_node_id_out_handle_to_edges: dict[tuple[str, str | None],
                                                   list[T_edge]] = {}
-        outside_node_id_out_handle_to_edges: dict[tuple[str, Optional[str]],
+        outside_node_id_out_handle_to_edges: dict[tuple[str, str | None],
                                                   list[T_edge]] = {}
         # used for input edges order correction
-        inside_node_id_inp_handle_to_edges: dict[tuple[str, Optional[str]],
+        inside_node_id_inp_handle_to_edges: dict[tuple[str, str | None],
                                                   list[T_edge]] = {}
-        outside_node_id_inp_handle_to_edges: dict[tuple[str, Optional[str]],
+        outside_node_id_inp_handle_to_edges: dict[tuple[str, str | None],
                                                   list[T_edge]] = {}
 
         node_id_to_inp_handle_to_edges = self.node_id_to_inp_handle_to_edges.copy(
@@ -624,11 +611,11 @@ class FlowInternals(Generic[T_node, T_edge]):
         return (inside_node_id_out_handle_to_edges, outside_node_id_out_handle_to_edges,
             inside_node_id_inp_handle_to_edges, outside_node_id_inp_handle_to_edges)
 
-    def _get_order_corrected_outside_out(self, outside_out: dict[tuple[str, Optional[str]],
-                                                  list[T_edge]], inside_in: dict[tuple[str, Optional[str]],
-                                                  list[T_edge]]) -> dict[tuple[str, Optional[str]], list[T_edge]]:
-        outside_out_visited: set[tuple[str, Optional[str]]] = set()
-        new_outside_out: dict[tuple[str, Optional[str]], list[Any]] = {}
+    def _get_order_corrected_outside_out(self, outside_out: dict[tuple[str, str | None],
+                                                  list[T_edge]], inside_in: dict[tuple[str, str | None],
+                                                  list[T_edge]]) -> dict[tuple[str, str | None], list[T_edge]]:
+        outside_out_visited: set[tuple[str, str | None]] = set()
+        new_outside_out: dict[tuple[str, str | None], list[Any]] = {}
         for _, edges in inside_in.items():
             for edge in edges:
                 key = (edge.source, edge.sourceHandle)
@@ -636,13 +623,13 @@ class FlowInternals(Generic[T_node, T_edge]):
                     continue
                 outside_out_visited.add(key)
                 new_outside_out[key] = outside_out[key]
-        return new_outside_out 
+        return new_outside_out
 
-    def _get_order_corrected_inside_out(self, inside_out: dict[tuple[str, Optional[str]],
-                                                  list[T_edge]], outside_in: dict[tuple[str, Optional[str]],
+    def _get_order_corrected_inside_out(self, inside_out: dict[tuple[str, str | None],
+                                                  list[T_edge]], outside_in: dict[tuple[str, str | None],
                                                   list[T_edge]]):
-        inside_out_visited: set[tuple[str, Optional[str]]] = set()
-        new_inside_out: dict[tuple[str, Optional[str]], list[T_edge]] = {}
+        inside_out_visited: set[tuple[str, str | None]] = set()
+        new_inside_out: dict[tuple[str, str | None], list[T_edge]] = {}
         for _, edges in outside_in.items():
             for edge in edges:
                 key = (edge.source, edge.sourceHandle)
@@ -650,12 +637,12 @@ class FlowInternals(Generic[T_node, T_edge]):
                     continue
                 inside_out_visited.add(key)
                 new_inside_out[key] = inside_out[key]
-        return new_inside_out 
+        return new_inside_out
 
     def merge_nodes_with_data(
         self,
         merge_list: list[tuple[T_node, list[str]]],
-        merged_data: Optional[list[Any]] = None,
+        merged_data: list[Any] | None = None,
         node_id_to_data: _T_node_data_dict = None,
         edge_id_to_data: _T_edge_data_dict = None,
         correct_inp_edge_order: bool = True,
@@ -696,25 +683,25 @@ class FlowInternals(Generic[T_node, T_edge]):
         edge_name_pool = UniqueNamePool(
             init_set=set([edge.id for edge in new_edges]))
         merged_id_to_outside_out_to_edges: dict[str, dict[tuple[str,
-                                                                Optional[str]],
+                                                                str | None],
                                                           list[T_edge]]] = {}
         merged_id_to_inside_out_to_edges: dict[str, dict[tuple[str,
-                                                                Optional[str]],
+                                                                str | None],
                                                           list[T_edge]]] = {}
         merged_id_to_outside_inp_to_edges: dict[str, dict[tuple[str,
-                                                                Optional[str]],
+                                                                str | None],
                                                           list[T_edge]]] = {}
         merged_id_to_inside_inp_to_edges: dict[str, dict[tuple[str,
-                                                                Optional[str]],
+                                                                str | None],
                                                           list[T_edge]]] = {}
 
-        
-        merged_out_to_merged_id: dict[tuple[str, Optional[str]], str] = {}
 
-        outside_out_to_merged_handle: dict[tuple[str, Optional[str], str],
-                                           Optional[str]] = {}
-        inside_out_to_merged_handle: dict[tuple[str, Optional[str]],
-                                           Optional[str]] = {}
+        merged_out_to_merged_id: dict[tuple[str, str | None], str] = {}
+
+        outside_out_to_merged_handle: dict[tuple[str, str | None, str],
+                                           str | None] = {}
+        inside_out_to_merged_handle: dict[tuple[str, str | None],
+                                           str | None] = {}
         for merged_node, merged_node_ids in merge_list:
             inside_out_handle_to_edges, outside_out_handle_to_edges, in_i, out_i = self._calculate_node_group_meta(
                 merged_node_ids, merged_node.id,
@@ -746,10 +733,10 @@ class FlowInternals(Generic[T_node, T_edge]):
         # we get all merged handles, now we need to construct new edges
 
         new_edge_id_to_edges: dict[str, list[T_edge]] = {}
-        node_id_handle_pair_set: set[tuple[str, str, Optional[str], Optional[str]]] = set()
+        node_id_handle_pair_set: set[tuple[str, str, str | None, str | None]] = set()
 
         if correct_inp_edge_order:
-            # iterate all non-merged nodes, add edges first to make sure the edge order 
+            # iterate all non-merged nodes, add edges first to make sure the edge order
             # of these nodes are correct
             node_id_to_inp = self.node_id_to_inp_handle_to_edges
             node_id_to_out = self.node_id_to_out_handle_to_edges
@@ -805,10 +792,10 @@ class FlowInternals(Generic[T_node, T_edge]):
                 inside_node_id_out_handle_to_edges = self._get_order_corrected_inside_out(
                     inside_node_id_out_handle_to_edges, outside_node_id_inp_handle_to_edges)
             for (node_id,
-                 handle), edges in outside_node_id_out_handle_to_edges.items():                
+                 handle), edges in outside_node_id_out_handle_to_edges.items():
                 key = (node_id, handle)
                 cur_merge_handle = outside_out_to_merged_handle[(key[0], key[1], merged_node.id)]
-                new_edge: Optional[T_edge] = None
+                new_edge: T_edge | None = None
                 if key in merged_out_to_merged_id:
                     # connect to another merged node
                     new_node_id = merged_out_to_merged_id[key]
@@ -844,8 +831,8 @@ class FlowInternals(Generic[T_node, T_edge]):
                 cur_merge_handle = inside_out_to_merged_handle[(node_id, handle)]
 
                 for prev_edge in edges:
-                    prev_edge_target = prev_edge.target 
-                    new_edge: Optional[T_edge] = None
+                    prev_edge_target = prev_edge.target
+                    new_edge: T_edge | None = None
                     if prev_edge_target in node_id_to_merged_id:
                         new_node_id = node_id_to_merged_id[prev_edge_target]
                         new_handle = outside_out_to_merged_handle[(node_id, handle, new_node_id)]
@@ -882,7 +869,7 @@ class FlowInternals(Generic[T_node, T_edge]):
             assert merged_data is not None
             assert len(merged_data) == len(merge_list)
             prev_node_id_to_data = cast(_T_node_data_dict, node_id_to_data.copy())
-            assert prev_node_id_to_data is not None 
+            assert prev_node_id_to_data is not None
             # remove merged node datas
             for node_id, meta in node_id_to_data.items():
                 if node_id not in res_internals.id_to_node:
@@ -892,7 +879,7 @@ class FlowInternals(Generic[T_node, T_edge]):
         prev_edge_id_to_data: _T_edge_data_dict = edge_id_to_data
         if edge_id_to_data is not None:
             prev_edge_id_to_data = cast(_T_edge_data_dict, edge_id_to_data.copy())
-            assert prev_edge_id_to_data is not None 
+            assert prev_edge_id_to_data is not None
             for edge_id, meta in edge_id_to_data.items():
                 if edge_id not in res_internals.id_to_edge:
                     del prev_edge_id_to_data[edge_id]
@@ -939,7 +926,7 @@ class FlowInternals(Generic[T_node, T_edge]):
             original_node = self.id_to_node[node_id]
             new_node_id = node_uniq_pool(node_id)
             inp_node = dataclasses.replace(original_node, id=new_node_id, type=input_type, )
-            
+
             if isinstance(inp_node, NodeWithDataBase) and not isinstance(inp_node.data, Undefined):
                 inp_node.data = dataclasses.replace(inp_node.data)
                 # we copy outside node as input node, so we need to correct handle ids
@@ -992,8 +979,8 @@ class PaneContextMenuEvent:
     mouseX: NumberType
     mouseY: NumberType
     clientOffset: XYPosition
-    flowPosition: Optional[XYPosition] = None
-    flowUserUid: Optional[str] = None
+    flowPosition: XYPosition | None = None
+    flowUserUid: str | None = None
 
 @dataclasses.dataclass(kw_only=True)
 class NodeContextMenuEvent(PaneContextMenuEvent):
@@ -1009,16 +996,15 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
     class ChildDef:
         nodes: list[Node]
         edges: list[Edge]
-        extraChilds: Union[Undefined, list[Component]] = undefined
-        componentTemplate: Union[Undefined, Component] = undefined
+        extraChilds: Undefined | list[Component] = undefined
+        componentTemplate: Undefined | Component = undefined
 
     def __init__(
             self,
             nodes: list[Node],
             edges: list[Edge],
-            extra_childs: Union[Undefined, list[Component]] = undefined,
-            component_template: Union[Undefined,
-                                      Component] = undefined) -> None:
+            extra_childs: Undefined | list[Component] = undefined,
+            component_template: Undefined | Component = undefined) -> None:
         super().__init__(UIType.Flow,
                          FlowProps,
                          Flow.ChildDef(nodes, edges, extra_childs,
@@ -1157,7 +1143,7 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
                 for idh in self._internals.node_id_to_targets[node_id]]
 
     def get_edges_by_node_and_handle_id(self, node_id: str,
-                                        handle_id: Optional[str]):
+                                        handle_id: str | None):
         inp_content = self._internals.node_id_to_inp_handle_to_edges[node_id]
         out_content = self._internals.node_id_to_out_handle_to_edges[node_id]
         if handle_id in inp_content:
@@ -1191,7 +1177,7 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
                 # when we repeatly switch different flow, the debounced change event
                 # may come from other flow, so user can set a unique `flowUserUid`
                 # for each flow to identify the flow.
-                return 
+                return
         nodes: list[Any] = data["nodes"]
         cur_id_to_comp: dict[str, Component] = {}
         for n in self.nodes:
@@ -1217,7 +1203,7 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
                 # when we repeatly switch different flow, the debounced change event
                 # may come from other flow, so user can set a unique `flowUserUid`
                 # for each flow to identify the flow.
-                return 
+                return
         if "nodes" in value:
             # print(value)
             cur_id_to_comp: dict[str, Component] = {}
@@ -1227,17 +1213,25 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
                     assert n.data.component._flow_uid is not None
                     cur_id_to_comp[n.data.component._flow_uid.
                                    uid_encoded] = n.data.component
-            for node_raw in value["nodes"]:
+
+            new_nodes = value["nodes"].copy()
+            # copy nodes
+            for i, node_raw in enumerate(new_nodes):
+                new_nodes[i] = node_raw.copy()
+                if "data" in node_raw:
+                    new_nodes[i]["data"] = node_raw["data"].copy()
+
+            for node_raw in new_nodes:
                 if "data" in node_raw:
                     data = node_raw["data"]
                     if "component" in data:
                         msg = (f"flow {self._flow_uid_encoded} component "
                             f"{data['component']} not exists. ev: {value} "
-                            f"nodeIds: {[n.id for n in self.nodes]}|{[n['id'] for n in value['nodes']]} "
+                            f"nodeIds: {[n.id for n in self.nodes]}|{[n['id'] for n in new_nodes]} "
                             f"{value.get('flowUserUid')} {flow_user_id}")
                         assert data["component"] in cur_id_to_comp, msg
                         data["component"] = cur_id_to_comp[data["component"]]
-            self.childs_complex.nodes = _NodesHelper(value["nodes"]).nodes
+            self.childs_complex.nodes = _NodesHelper(new_nodes).nodes
         if "edges" in value:
             self.childs_complex.edges = _EdgesHelper(value["edges"]).edges
         self._update_graph_data()
@@ -1250,7 +1244,7 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
             [n["id"] for n in nodes], _internal_dont_send_comp_event=True)
 
     async def _handle_new_edge(self, data: dict[str, Any]):
-        if data["controlled"] is True:
+        if "controlled" in data and data["controlled"] is True:
             LOGGER.error("[flowui] when you use controlled connection, you must "
                 "clear this default handler (`event_edge_connection.clear()`) "
                 "and define yours based on this handler. return True if this connection "
@@ -1267,12 +1261,15 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
             assert node_id in self._internals.id_to_node, f"node id {node_id} not exists"
 
     async def update_node_internals(self, node_ids: list[str]):
+        return await self.send_and_wait(self.get_update_node_internals_event(node_ids))
+
+    def get_update_node_internals_event(self, node_ids: list[str]):
         self._validate_node_ids(node_ids)
         res = {
             "type": FlowControlType.UpdateNodeInternals.value,
             "nodeIds": node_ids,
         }
-        return await self.send_and_wait(self.create_comp_event(res))
+        return self.create_comp_event(res)
 
     async def update_node_props(self, node_id: str, props: dict[str, Any]):
         self._validate_node_ids([node_id])
@@ -1349,7 +1346,7 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
             self._internals.remove_edge(edge["id"])
 
     async def do_dagre_layout(self,
-                              options: Optional[DagreLayoutOptions] = None,
+                              options: DagreLayoutOptions | None = None,
                               fit_view: bool = False):
         if options is None:
             options = DagreLayoutOptions()
@@ -1361,7 +1358,7 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
         return await self.send_and_wait(self.create_comp_event(res))
 
     async def do_elk_layout(self,
-                              options: Optional[ElkLayoutOptions] = None,
+                              options: ElkLayoutOptions | None = None,
                               fit_view: bool = False):
         if options is None:
             options = ElkLayoutOptions()
@@ -1378,9 +1375,9 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
             nodes: list[Node],
             edges: list[Edge],
             algo_type: LayoutAlgoType,
-            options: Optional[Any] = None,
+            options: Any | None = None,
             fit_view: bool = False,
-            duration: Optional[NumberType] = None):
+            duration: NumberType | None = None):
         """Inorder to handle init static flow layout, you should use this function to set flow and do dagre layout.
         """
         new_layout: dict[str, Component] = {}
@@ -1422,9 +1419,9 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
             self,
             nodes: list[Node],
             edges: list[Edge],
-            options: Optional[DagreLayoutOptions] = None,
+            options: DagreLayoutOptions | None = None,
             fit_view: bool = False,
-            duration: Optional[NumberType] = None):
+            duration: NumberType | None = None):
         """Inorder to handle init static flow layout, you should use this function to set flow and do dagre layout.
         """
         return await self._set_flow_and_do_layout(
@@ -1434,9 +1431,9 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
             self,
             nodes: list[Node],
             edges: list[Edge],
-            options: Optional[ElkLayoutOptions] = None,
+            options: ElkLayoutOptions | None = None,
             fit_view: bool = False,
-            duration: Optional[NumberType] = None):
+            duration: NumberType | None = None):
         """Inorder to handle init static flow layout, you should use this function to set flow and do dagre layout.
         """
         return await self._set_flow_and_do_layout(
@@ -1444,14 +1441,14 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
 
     async def locate_node(self,
                           node_id: str,
-                          keep_zoom: Optional[bool] = False,
-                          duration: Optional[NumberType] = None):
+                          keep_zoom: bool | None = False,
+                          duration: NumberType | None = None):
         return await self.locate_nodes([node_id], keep_zoom, duration)
 
     async def locate_nodes(self,
                            node_ids: list[str],
-                           keep_zoom: Optional[bool] = False,
-                           duration: Optional[NumberType] = None):
+                           keep_zoom: bool | None = False,
+                           duration: NumberType | None = None):
         res = {
             "type": FlowControlType.LocateNode.value,
             "nodeId": node_ids,
@@ -1518,7 +1515,7 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
 
     async def add_nodes(self,
                         nodes: list[Node],
-                        screen_to_flow: Optional[bool] = None):
+                        screen_to_flow: bool | None = None):
         """Add new nodes to the flow.
 
         Args:
@@ -1548,12 +1545,48 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
                 post_ev_creator=lambda: self.create_comp_event(ev_new_node))
         else:
             return await self.send_and_wait(self.create_comp_event(ev_new_node))
-    
+
+    async def set_nodes(self,
+                        nodes: list[Node],
+                        screen_to_flow: bool | None = None):
+        """Add new nodes to the flow.
+
+        Args:
+            nodes (Node): nodes to add.
+            screen_to_flow (Optional[bool], optional): Whether the node position is in screen coordinates. Defaults to None.
+                you should use this when you use position from pane context menu or drag-drop to add a node.
+        """
+
+        new_layout: dict[str, Component] = {}
+        new_nodes = []
+        for node in nodes:
+            comp = node.get_component()
+            if comp is not None:
+                new_layout[node.id] = comp
+            new_nodes.append(node)
+        self.childs_complex.nodes = new_nodes
+        self._update_graph_data()
+        ev_new_node = {
+            "type": FlowControlType.AddNewNodes.value,
+            "nodes": nodes,
+            "isOverride": True,
+        }
+        if screen_to_flow is not None:
+            ev_new_node["screenToFlowPosition"] = screen_to_flow
+        if new_layout:
+            return await self.update_childs(
+                new_layout,
+                update_child_complex=False,
+                post_ev_creator=lambda: self.create_comp_event(ev_new_node))
+        else:
+            return await self.send_and_wait(self.create_comp_event(ev_new_node))
+
+
     async def switch_flow(self,
                         nodes: list[Node],
                         edges: list[Edge],
-                        screen_to_flow: Optional[bool] = None,
-                        flow_user_uid: Optional[str] = None):
+                        screen_to_flow: bool | None = None,
+                        flow_user_uid: str | None = None):
         """Add new nodes to the flow.
 
         Args:
@@ -1576,7 +1609,7 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
             for k, v in self._child_comps.items():
                 if id(v) in extra_childs:
                     new_layout[k] = v
-        
+
         self.childs_complex.edges = edges
         self._update_graph_data()
         ev_new_node = {
@@ -1612,7 +1645,7 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
 
     async def add_node(self,
                        node: Node,
-                       screen_to_flow: Optional[bool] = None):
+                       screen_to_flow: bool | None = None):
         """Add a new node to the flow.
 
         Args:
@@ -1680,7 +1713,8 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
         return await self.send_and_wait(self.create_comp_event(ev_del_edge))
 
     async def add_edges(self,
-                        edges: list[Edge]):
+                        edges: list[Edge],
+                        update_in_raf: bool | None = None):
         """Add new edges to the flow.
 
         Args:
@@ -1695,6 +1729,28 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
             "type": FlowControlType.AddNewEdges.value,
             "edges": new_edges,
         }
+        if update_in_raf:
+            ev_new_edge["updateInRAF"] = update_in_raf
+        return await self.send_and_wait(self.create_comp_event(ev_new_edge))
+
+    async def set_edges(self,
+                        edges: list[Edge],
+                        update_in_raf: bool | None = None):
+        """Add new edges to the flow.
+
+        Args:
+            edges (Edge): edges to add.
+        """
+        self.childs_complex.edges = edges
+        # TODO add validation for unique-ids
+        self._update_graph_data()
+        ev_new_edge = {
+            "type": FlowControlType.AddNewEdges.value,
+            "edges": edges,
+            "isOverride": True,
+        }
+        if update_in_raf:
+            ev_new_edge["updateInRAF"] = update_in_raf
         return await self.send_and_wait(self.create_comp_event(ev_new_edge))
 
     async def clear(self):
@@ -1702,7 +1758,7 @@ class Flow(MUIContainerBase[FlowProps, MUIComponentType]):
         await self.delete_edges_by_ids([e.id for e in self.edges])
         self._internals = FlowInternals()
 
-    async def _clear_node_childs(self, post_ev_creator: Optional[Callable[[], AppEvent]] = None):
+    async def _clear_node_childs(self, post_ev_creator: Callable[[], AppEvent] | None = None):
         del_node_id_with_comp: list[str] = []
         for node in self.nodes:
             if not isinstance(node.data, Undefined):
@@ -1722,11 +1778,11 @@ class FlowUIContext:
 
 
 FLOW_CONTEXT_VAR: contextvars.ContextVar[
-    Optional[FlowUIContext]] = contextvars.ContextVar("simpleflowui_context",
+    FlowUIContext | None] = contextvars.ContextVar("simpleflowui_context",
                                                       default=None)
 
 
-def get_flow_ui_context() -> Optional[FlowUIContext]:
+def get_flow_ui_context() -> FlowUIContext | None:
     return FLOW_CONTEXT_VAR.get()
 
 
@@ -1742,16 +1798,15 @@ def enter_flow_ui_context(flow: "Flow"):
 
 @dataclasses.dataclass
 class HandleProps(FlexBoxProps):
-    type: Union[Literal["source", "target"], Undefined] = undefined
-    handledPosition: Union[Literal["left", "top", "right", "bottom"],
-                           Undefined] = undefined
-    isConnectable: Union[bool, Undefined] = undefined
-    isConnectableStart: Union[bool, Undefined] = undefined
-    isConnectableEnd: Union[bool, Undefined] = undefined
-    style: Union[Undefined, Any] = undefined
-    id: Union[Undefined, str] = undefined
-    className: Union[Undefined, str] = undefined
-    connectionLimit: Union[Undefined, int] = undefined
+    type: Literal["source", "target"] | Undefined = undefined
+    handledPosition: Literal["left", "top", "right", "bottom"] | Undefined = undefined
+    isConnectable: bool | Undefined = undefined
+    isConnectableStart: bool | Undefined = undefined
+    isConnectableEnd: bool | Undefined = undefined
+    style: Undefined | Any = undefined
+    id: Undefined | str = undefined
+    className: Undefined | str = undefined
+    connectionLimit: Undefined | int = undefined
 
 
 class Handle(MUIComponentBase[HandleProps]):
@@ -1759,7 +1814,7 @@ class Handle(MUIComponentBase[HandleProps]):
     def __init__(self,
                  type: Literal["source", "target"],
                  position: Literal["left", "top", "right", "bottom"],
-                 id: Union[Undefined, str] = undefined) -> None:
+                 id: Undefined | str = undefined) -> None:
         super().__init__(UIType.FlowHandle, HandleProps, [])
         self.prop(type=type, handledPosition=position, id=id)
 
@@ -1776,31 +1831,29 @@ class Handle(MUIComponentBase[HandleProps]):
 
 @dataclasses.dataclass
 class NodeColorMap:
-    app: Union[Undefined, str] = undefined
-    input: Union[Undefined, str] = undefined
-    default: Union[Undefined, str] = undefined
-    output: Union[Undefined, str] = undefined
-    group: Union[Undefined, str] = undefined
-    annotation: Union[Undefined, str] = undefined
+    app: Undefined | str = undefined
+    input: Undefined | str = undefined
+    default: Undefined | str = undefined
+    output: Undefined | str = undefined
+    group: Undefined | str = undefined
+    annotation: Undefined | str = undefined
 
 
 @dataclasses.dataclass
 class MiniMapProps(MUIBasicProps):
-    nodeColorMap: Union[Undefined, NodeColorMap] = undefined
-    nodeStrokeColorMap: Union[Undefined, NodeColorMap] = undefined
-    nodeBorderRadius: Union[Undefined, int] = undefined
-    nodeStrokeWidth: Union[Undefined, int] = undefined
-    maskColor: Union[Undefined, str] = undefined
-    maskStrokeColor: Union[Undefined, str] = undefined
-    maskStrokeWidth: Union[Undefined, int] = undefined
-    position: Union[Undefined, Literal["top-left", "top-right", "bottom-left",
-                                       "bottom-right", "top-center",
-                                       "bottom-center"]] = undefined
-    pannable: Union[Undefined, bool] = undefined
-    zoomable: Union[Undefined, bool] = undefined
-    inversePan: Union[Undefined, bool] = undefined
-    zoomStep: Union[Undefined, int] = undefined
-    offsetScale: Union[Undefined, int] = undefined
+    nodeColorMap: Undefined | NodeColorMap = undefined
+    nodeStrokeColorMap: Undefined | NodeColorMap = undefined
+    nodeBorderRadius: Undefined | int = undefined
+    nodeStrokeWidth: Undefined | int = undefined
+    maskColor: Undefined | str = undefined
+    maskStrokeColor: Undefined | str = undefined
+    maskStrokeWidth: Undefined | int = undefined
+    position: Undefined | Literal["top-left", "top-right", "bottom-left", "bottom-right", "top-center", "bottom-center"] = undefined
+    pannable: Undefined | bool = undefined
+    zoomable: Undefined | bool = undefined
+    inversePan: Undefined | bool = undefined
+    zoomStep: Undefined | int = undefined
+    offsetScale: Undefined | int = undefined
 
 
 class MiniMap(MUIComponentBase[MiniMapProps]):
@@ -1821,13 +1874,11 @@ class MiniMap(MUIComponentBase[MiniMapProps]):
 
 @dataclasses.dataclass
 class ControlsProps(MUIBasicProps):
-    position: Union[Undefined, Literal["top-left", "top-right", "bottom-left",
-                                       "bottom-right", "top-center",
-                                       "bottom-center"]] = undefined
-    showZoom: Union[Undefined, bool] = undefined
-    showFitView: Union[Undefined, bool] = undefined
-    showInteractive: Union[Undefined, bool] = undefined
-    fitViewOptions: Union[Undefined, FlowFitViewOptions] = undefined
+    position: Undefined | Literal["top-left", "top-right", "bottom-left", "bottom-right", "top-center", "bottom-center"] = undefined
+    showZoom: Undefined | bool = undefined
+    showFitView: Undefined | bool = undefined
+    showInteractive: Undefined | bool = undefined
+    fitViewOptions: Undefined | FlowFitViewOptions = undefined
 
 
 class Controls(MUIComponentBase[ControlsProps]):
@@ -1848,13 +1899,13 @@ class Controls(MUIComponentBase[ControlsProps]):
 
 @dataclasses.dataclass
 class BackgroundProps(MUIBasicProps):
-    id: Union[Undefined, str] = undefined
-    variant: Union[Undefined, Literal["lines", "dots", "cross"]] = undefined
-    color: Union[Undefined, str] = undefined
-    gap: Union[Undefined, NumberType] = undefined
-    size: Union[Undefined, NumberType] = undefined
-    offset: Union[Undefined, NumberType] = undefined
-    lineWidth: Union[Undefined, NumberType] = undefined
+    id: Undefined | str = undefined
+    variant: Undefined | Literal["lines", "dots", "cross"] = undefined
+    color: Undefined | str = undefined
+    gap: Undefined | NumberType = undefined
+    size: Undefined | NumberType = undefined
+    offset: Undefined | NumberType = undefined
+    lineWidth: Undefined | NumberType = undefined
 
 
 class Background(MUIComponentBase[BackgroundProps]):
@@ -1875,17 +1926,17 @@ class Background(MUIComponentBase[BackgroundProps]):
 
 @dataclasses.dataclass
 class NodeResizerProps(MUIBasicProps):
-    minWidth: Union[Undefined, NumberType] = undefined
-    minHeight: Union[Undefined, NumberType] = undefined
-    keepAspectRatio: Union[Undefined, bool] = undefined
-    maxWidth: Union[Undefined, NumberType] = undefined
-    maxHeight: Union[Undefined, NumberType] = undefined
-    isVisible: Union[Undefined, bool] = undefined
-    color: Union[Undefined, str] = undefined
-    handleClassName: Union[Undefined, str] = undefined
-    lineClassName: Union[Undefined, str] = undefined
-    handleStyle: Union[Undefined, Any] = undefined
-    lineStyle: Union[Undefined, Any] = undefined
+    minWidth: Undefined | NumberType = undefined
+    minHeight: Undefined | NumberType = undefined
+    keepAspectRatio: Undefined | bool = undefined
+    maxWidth: Undefined | NumberType = undefined
+    maxHeight: Undefined | NumberType = undefined
+    isVisible: Undefined | bool = undefined
+    color: Undefined | str = undefined
+    handleClassName: Undefined | str = undefined
+    lineClassName: Undefined | str = undefined
+    handleStyle: Undefined | Any = undefined
+    lineStyle: Undefined | Any = undefined
 
 
 class NodeResizer(MUIComponentBase[NodeResizerProps]):
@@ -1906,11 +1957,10 @@ class NodeResizer(MUIComponentBase[NodeResizerProps]):
 
 @dataclasses.dataclass
 class NodeToolbarProps(ContainerBaseProps):
-    position: Union[Undefined, Literal["top", "bottom", "left",
-                                       "right"]] = undefined
-    isVisible: Union[Undefined, bool] = undefined
-    offset: Union[Undefined, NumberType] = undefined
-    align: Union[Undefined, Literal["center", "start", "end"]] = undefined
+    position: Undefined | Literal["top", "bottom", "left", "right"] = undefined
+    isVisible: Undefined | bool = undefined
+    offset: Undefined | NumberType = undefined
+    align: Undefined | Literal["center", "start", "end"] = undefined
 
 
 class NodeToolbar(MUIContainerBase[NodeToolbarProps, MUIComponentType]):
@@ -1942,9 +1992,9 @@ T_edge_data = TypeVar("T_edge_data", bound=Any)
 class SymbolicImmediate:
     id: str
     source_id: str
-    source_handle: Optional[str] = None
-    name: Optional[str] = None  # for ui only
-    userdata: Optional[Any] = None
+    source_handle: str | None = None
+    name: str | None = None  # for ui only
+    userdata: Any | None = None
     is_input: bool = False
 
 
@@ -1952,8 +2002,7 @@ class SymbolicImmediate:
 class SymbolicGraphOutput(Generic[T, T_edge_data]):
     nodes: list[Node]
     edges: list[Edge]
-    node_type_map: Union[Undefined,
-                         dict[str, NodeTypeLiteral]] = undefined
+    node_type_map: Undefined | dict[str, NodeTypeLiteral] = undefined
     node_id_to_data: dict[str, T] = dataclasses.field(default_factory=dict)
     edge_id_to_data: dict[str,
                           T_edge_data] = dataclasses.field(default_factory=dict)
@@ -1984,10 +2033,10 @@ class SymbolicFlowBuilder(Generic[T, T_edge_data]):
         self._output_node_type = "output"
 
     def create_input(self,
-                     name: Optional[str] = None,
-                     id: Optional[str] = None,
-                     node_data: Optional[T] = None,
-                     default_input_handle: Optional[str] = None):
+                     name: str | None = None,
+                     id: str | None = None,
+                     node_data: T | None = None,
+                     default_input_handle: str | None = None):
         if id is not None:
             assert id not in self._id_to_immedinate, f"immedinate id {id} already exists"
         imme_id = self._unique_name_pool_imme(
@@ -2013,11 +2062,11 @@ class SymbolicFlowBuilder(Generic[T, T_edge_data]):
 
     def create_op_node(self,
                        name: str,
-                       inp_handles: Optional[list[Optional[str]]],
-                       out_handles: list[Optional[str]],
-                       type: Optional[str] = None,
-                       node_id: Optional[str] = None,
-                       node_data: Optional[T] = None):
+                       inp_handles: list[str | None] | None,
+                       out_handles: list[str | None],
+                       type: str | None = None,
+                       node_id: str | None = None,
+                       node_data: T | None = None):
         if node_id is None:
             node_id = self._unique_name_pool(name)
         else:
@@ -2056,9 +2105,8 @@ class SymbolicFlowBuilder(Generic[T, T_edge_data]):
 
     def call_op_node(
         self, op_node: Node,
-        op_inp_handle_to_imme: dict[Optional[str],
-                                    Union[SymbolicImmediate,
-                                          list[SymbolicImmediate]]]):
+        op_inp_handle_to_imme: dict[str | None,
+                                    SymbolicImmediate | list[SymbolicImmediate]]):
         assert op_node.id in self._internals.id_to_node
         inp_handle_to_edges = self._internals.node_id_to_inp_handle_to_edges[
             op_node.id]
@@ -2124,13 +2172,13 @@ class SymbolicFlowBuilder(Generic[T, T_edge_data]):
     def build_detached_flow(self,
                             out_immedinates: Sequence[SymbolicImmediate],
                             disable_handle: bool = True,
-                            out_node_datas: Optional[list[T]] = None,
-                            default_out_handle: Optional[str] = "out"):
-        """Build flow with different config without modifying 
+                            out_node_datas: list[T] | None = None,
+                            default_out_handle: str | None = "out"):
+        """Build flow with different config without modifying
         the current symbolic flow states.
         Args:
             out_immedinates (Sequence[SymbolicImmediate]): output immedinates of flow graph.
-            disable_handle (bool, optional): disable all handle logic and set all handle to None. used if you don't provide 
+            disable_handle (bool, optional): disable all handle logic and set all handle to None. used if you don't provide
                 custom node ui. Defaults to True.
         Returns:
             node_and_edges: nodes and edges of the flow graph.

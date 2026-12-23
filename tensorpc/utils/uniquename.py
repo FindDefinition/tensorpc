@@ -21,8 +21,8 @@ def _make_unique_name(unique_set, name, max_count=10000) -> str:
     if name not in unique_set:
         unique_set.add(name)
         return name
-    name_without_tail = name 
-    tail = 0 
+    name_without_tail = name
+    tail = 0
     if "_" in name and name[0] != "_":
         parts = name.split("_")
         try:
@@ -30,7 +30,7 @@ def _make_unique_name(unique_set, name, max_count=10000) -> str:
             name_without_tail = "_".join(parts[:-1])
         except ValueError:
             pass
-        
+
     for i in range(tail + 1, tail + max_count):
         new_name = name_without_tail + "_{}".format(i)
         if new_name not in unique_set:
@@ -41,9 +41,9 @@ def _make_unique_name(unique_set, name, max_count=10000) -> str:
 
 class UniqueNamePool:
 
-    def __init__(self, max_count=10000, init_set: Optional[Set[str]] = None):
+    def __init__(self, max_count=10000, init_set: set[str] | None = None):
         self.max_count = max_count
-        self.unique_set: Set[str] = set()
+        self.unique_set: set[str] = set()
         if init_set is not None:
             self.unique_set.update(init_set)
 

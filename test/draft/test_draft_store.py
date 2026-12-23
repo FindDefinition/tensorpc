@@ -9,7 +9,7 @@ from deepdiff.diff import DeepDiff
 
 from tensorpc.core import dataclass_dispatch as dataclasses
 from tensorpc.core.datamodel.draft import (
-    DraftFieldMeta, DraftObject, apply_draft_path_ops, apply_draft_update_ops,
+    DraftFieldMeta, DraftClass, apply_draft_path_ops, apply_draft_update_ops,
     apply_draft_update_ops_with_changed_obj_ids, capture_draft_update, cast_any_draft_to_dataclass,
     create_draft, create_draft_type_only, create_literal_draft, get_draft_anno_path_metas,
     get_draft_anno_type, get_draft_ast_node, insert_assign_draft_op, materialize_any_draft_to_dataclass, rebuild_and_stabilize_draft_expr)
@@ -25,23 +25,23 @@ from tensorpc.core.datamodel.events import DraftChangeEventHandler, DraftEventTy
 from tensorpc.core.datamodel import jmes as jmespath
 import pytest_asyncio
 import pytest
-import rich 
+import rich
 from rich.pretty import pprint
 
 
 @dataclasses.dataclass
 class SplittedSubModel:
     d: int
-    e_split: Annotated[dict[str, Any], DraftStoreMapMeta(store_id="another_store")] 
+    e_split: Annotated[dict[str, Any], DraftStoreMapMeta(store_id="another_store")]
     f: list[int]
 
 
 @dataclasses.dataclass
 class SplittedModel:
-    a: int 
-    b: float 
-    c_split: Annotated[dict[str, int], DraftStoreMapMeta(attr_key="modified_name")] 
-    d_split: Annotated[dict[str, SplittedSubModel], DraftStoreMapMeta()] 
+    a: int
+    b: float
+    c_split: Annotated[dict[str, int], DraftStoreMapMeta(attr_key="modified_name")]
+    d_split: Annotated[dict[str, SplittedSubModel], DraftStoreMapMeta()]
     e: Annotated[dict[str, int], DraftFieldMeta(is_external=True)] = dataclasses.field(default_factory=dict)
 
 def modify_func_splitted(mod: SplittedModel):
@@ -114,7 +114,7 @@ async def test_splitted_draft_store(type_only_draft: bool = True):
     # pprint(another_store_backend._data, expand_all=True)
 
     # raise NotImplementedError
-    # import rich 
+    # import rich
     # rich.print(store_backend._data)
     # rich.print(model_loaded)
     ddiff = DeepDiff(dataclasses.asdict(model_loaded), dataclasses.asdict(model_ref), ignore_order=True)
@@ -199,7 +199,7 @@ async def test_nested_model():
 @dataclasses.dataclass
 class NestedNode2:
     id: str
-    nodes: Annotated[Optional[dict[str, "NestedNode2"]], DraftStoreMapMeta(base64_key=False)] = None
+    nodes: Annotated[dict[str, "NestedNode2"] | None, DraftStoreMapMeta(base64_key=False)] = None
 
 def _assert_may_dataclass_equal(a: Any, b: Any):
     if dataclasses.is_dataclass(a) and not inspect.isclass(a):
@@ -233,7 +233,7 @@ async def test_nested_model_store():
     assert len(splitted_update_ops) == 2
     first_op = splitted_update_ops[0]
     assert isinstance(first_op, SplitNewDeleteOp)
-    assert first_op.is_new == False 
+    assert first_op.is_new == False
     assert first_op.key == "test/nodes"
     assert first_op.is_remove_all_childs
 
@@ -298,8 +298,8 @@ class NonNested:
 @dataclasses.dataclass
 class NestedNode3:
     id: str
-    attr: Optional[NestedNode2] = None
-    attr2: Optional[NonNested] = None
+    attr: NestedNode2 | None = None
+    attr2: NonNested | None = None
 
 @pytest.mark.asyncio
 async def test_nested_model_store_set_attr():
@@ -313,7 +313,7 @@ async def test_nested_model_store_set_attr():
     pprint(store_backend._data, expand_all=True)
 
     with capture_draft_update() as ctx:
-        draft.attr = None 
+        draft.attr = None
         draft.attr2 = None
         model_ref.attr = None
         model_ref.attr2 = None
@@ -322,7 +322,7 @@ async def test_nested_model_store_set_attr():
     assert len(splitted_update_ops) == 2
     first_op = splitted_update_ops[0]
     assert isinstance(first_op, SplitNewDeleteOp)
-    assert first_op.is_new == False 
+    assert first_op.is_new == False
     assert first_op.key == "test/attr"
     assert first_op.is_remove_all_childs
 

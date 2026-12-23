@@ -57,10 +57,10 @@ class AsyncRemoteObject(object):
     output_shared_mem: np.ndarray
     num_blocks: int
     """
-    _stub: Optional[remote_object_pb2_grpc.RemoteObjectStub]
+    _stub: remote_object_pb2_grpc.RemoteObjectStub | None
 
     def __init__(self,
-                 channel: Optional[grpc.aio.Channel],
+                 channel: grpc.aio.Channel | None,
                  name="",
                  print_stdout=True):
 
@@ -117,7 +117,7 @@ class AsyncRemoteObject(object):
     async def remote_call(self,
                           key: str,
                           *args,
-                          rpc_timeout: Optional[int] = None,
+                          rpc_timeout: int | float | None = None,
                           rpc_callback="",
                           rpc_flags: int = rpc_message_pb2.PickleArray,
                           rpc_wait_for_ready: bool = False,
@@ -133,7 +133,7 @@ class AsyncRemoteObject(object):
     async def remote_json_call(self,
                                key: str,
                                *args,
-                               rpc_timeout: Optional[int] = None,
+                               rpc_timeout: int | float | None = None,
                                rpc_callback="",
                                rpc_flags: int = rpc_message_pb2.JsonArray,
                                 rpc_wait_for_ready: bool = False,
@@ -171,7 +171,7 @@ class AsyncRemoteObject(object):
     async def remote_generator(self,
                                key: str,
                                *args,
-                               rpc_timeout: Optional[int] = None,
+                               rpc_timeout: int | float | None = None,
                                rpc_callback="",
                                rpc_flags: int = rpc_message_pb2.PickleArray,
                                **kwargs) -> AsyncGenerator[Any, None]:
@@ -188,7 +188,7 @@ class AsyncRemoteObject(object):
                             key: str,
                             stream_iter,
                             *args,
-                            timeout: Optional[int] = None,
+                            timeout: int | None = None,
                             rpc_flags: int = rpc_message_pb2.PickleArray,
                             **kwargs) -> Any:
         flags = rpc_flags
@@ -228,7 +228,7 @@ class AsyncRemoteObject(object):
                         key: str,
                         stream_iter,
                         *args,
-                        rpc_timeout: Optional[int] = None,
+                        rpc_timeout: int | float | None = None,
                         rpc_flags: int = rpc_message_pb2.PickleArray,
                         **kwargs) -> AsyncGenerator[Any, None]:
         flags = rpc_flags
@@ -297,7 +297,7 @@ class AsyncRemoteObject(object):
 
     async def health_check(self,
                            wait_for_ready=False,
-                           timeout=None) -> Dict[str, float]:
+                           timeout=None) -> dict[str, float]:
         t = time.time()
         response = await self.stub.HealthCheck(
             rpc_message_pb2.HealthCheckRequest(),
@@ -314,10 +314,10 @@ class AsyncRemoteObject(object):
         key: str,
         stream_iter,
         rpc_flags: int = rpc_message_pb2.PickleArray,
-        rpc_timeout: Optional[int] = None,
+        rpc_timeout: int | float | None = None,
         rpc_chunk_size: int = 256 * 1024,
         rpc_wait_for_ready: bool = False,
-        rpc_relay_urls: Optional[list[str]] = None,
+        rpc_relay_urls: list[str] | None = None,
     ) -> AsyncIterator[Any]:
         """Call a remote function (not generator) with stream data:
         ```Python
@@ -403,9 +403,9 @@ class AsyncRemoteObject(object):
                                   key,
                                   *args,
                                   rpc_flags: int = rpc_message_pb2.PickleArray,
-                                  rpc_timeout: Optional[int] = None,
+                                  rpc_timeout: int | float | None = None,
                                   rpc_chunk_size: int = 256 * 1024,
-                                  rpc_relay_urls: Optional[list[str]] = None,
+                                  rpc_relay_urls: list[str] | None = None,
                                   rpc_wait_for_ready: bool = False,
                                   **kwargs) -> Any:
 
@@ -413,7 +413,7 @@ class AsyncRemoteObject(object):
             yield (args, kwargs)
 
         count = 0
-        res: Optional[_PlaceHolder] = _PlaceHolder()
+        res: _PlaceHolder | None = _PlaceHolder()
         async for res in self.chunked_stream_remote_call(
                 key,
                 stream_generator(),
@@ -449,10 +449,10 @@ class AsyncRemoteObject(object):
                                 key: str,
                                 stream_iter,
                                 *args,
-                                rpc_timeout: Optional[int] = None,
+                                rpc_timeout: int | float | None = None,
                                 rpc_flags: int = rpc_message_pb2.PickleArray,
                                 rpc_chunk_size: int = 256 * 1024,
-                                rpc_relay_urls: Optional[list[str]] = None,
+                                rpc_relay_urls: list[str] | None = None,
                                 **kwargs) -> AsyncGenerator[Any, None]:
         if inspect.isasyncgen(stream_iter):
 
@@ -506,10 +506,10 @@ class AsyncRemoteObject(object):
             key: str,
             stream_iter,
             *args,
-            rpc_timeout: Optional[int] = None,
+            rpc_timeout: int | float | None = None,
             rpc_flags: int = rpc_message_pb2.PickleArray,
             rpc_chunk_size: int = 256 * 1024,
-            rpc_relay_urls: Optional[list[str]] = None,
+            rpc_relay_urls: list[str] | None = None,
             **kwargs) -> Any:
         if inspect.isasyncgen(stream_iter):
 
@@ -563,9 +563,9 @@ class AsyncRemoteObject(object):
             key: str,
             *args,
             rpc_flags: int = rpc_message_pb2.PickleArray,
-            rpc_timeout: Optional[int] = None,
+            rpc_timeout: int | float | None = None,
             rpc_chunk_size: int = 256 * 1024,
-            rpc_relay_urls: Optional[list[str]] = None,
+            rpc_relay_urls: list[str] | None = None,
             **kwargs) -> AsyncGenerator[Any, None]:
 
         def wrapped_generator():
@@ -591,7 +591,7 @@ class AsyncRemoteObject(object):
     def _prepare_relay_reqs(self,
                             urls: list[str],
                             type: RelayCallType,
-                            rpc_timeout: Optional[int] = None,
+                            rpc_timeout: int | float | None = None,
                             rpc_flags: int = rpc_message_pb2.PickleArray):
         relay_data = {
             "urls": urls,
@@ -600,7 +600,7 @@ class AsyncRemoteObject(object):
         }
         relay_bin = core_io.dumps_method(relay_data, rpc_flags)
         res = core_io.to_protobuf_stream([relay_bin], "", rpc_flags)
-        return res 
+        return res
 
     async def _wait_func(self):
         try:
@@ -663,8 +663,7 @@ class AsyncRemoteManager(AsyncRemoteObject):
         await self.wait_for_remote_ready(timeout, max_retries)
 
     async def wait_for_channel_ready(self,
-                                     timeout: float = 10,
-                                     max_retries=20):
+                                     timeout: float = 10):
         # https://github.com/grpc/grpc/blob/master/examples/python/wait_for_ready/asyncio_wait_for_ready_example.py
         assert self._channel is not None
         wait_for_ready = True

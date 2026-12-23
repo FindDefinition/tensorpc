@@ -1,7 +1,5 @@
 import shutil
-from typing import Optional
 import fire
-import setproctitle
 from tensorpc.constants import TENSORPC_SSH_TASK_DEFAULT_PORT
 from tensorpc.serve.__main__ import serve_in_terminal
 from tensorpc.core import BuiltinServiceKeys
@@ -12,15 +10,15 @@ def main(
     password: str,
     max_retries: int = 1,
     username: str = "root",
-    log_path: Optional[str] = None,
+    log_path: str | None = None,
     msg_throttle: int = 30,
-    master_url: Optional[str] = None,
+    master_url: str | None = None,
     num_workers: int = 1,
     init_timeout: int = 60,
-    msg_handler: Optional[str] = None,
-    init_info_getter: Optional[str] = None,
-    error_handler: Optional[str] = None,
-    pyspy_period: Optional[int] = None,
+    msg_handler: str | None = None,
+    init_info_getter: str | None = None,
+    error_handler: str | None = None,
+    pyspy_period: int | None = None,
     wait_time: int = -1,
     port: int = TENSORPC_SSH_TASK_DEFAULT_PORT,
     http_port=None,
@@ -50,7 +48,7 @@ def main(
                 "init_info_getter": init_info_getter,
                 "error_handler": error_handler,
                 "pyspy_period": pyspy_period,
-                
+
             }
         }
     }

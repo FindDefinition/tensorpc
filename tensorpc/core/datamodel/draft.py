@@ -56,6 +56,7 @@ from collections.abc import MutableMapping, Sequence, Mapping
 import tensorpc.core.datamodel.jmes as jmespath
 from .draftast import DraftASTFuncType, DraftASTNode, evaluate_draft_ast, evaluate_draft_ast_json, evaluate_draft_ast_with_obj_id_trace, evaluate_draft_ast_noexcept, DraftASTType
 from tensorpc.core.pfl import pflpath
+from mashumaro.codecs.basic import BasicDecoder
 
 T = TypeVar("T")
 
@@ -140,12 +141,12 @@ class DraftUpdateOp:
         default_factory=list)
     # when user use type-only draft and have `Annotated`, this field will contains metadata of `Annotated`
     # user can control update behavior by use custom metadata in `Annotated`.
-    anno_type_metas: Optional[tuple[Any, ...]] = None
+    anno_type_metas: tuple[Any, ...] | None = None
     # provide path-like meta trace
-    anno_type_metas_trace: Optional[list[tuple[Any, ...]]] = None
+    anno_type_metas_trace: list[tuple[Any, ...]] | None = None
 
     # when you setattr on draft object, this store the field id of that field.
-    field_id: Optional[int] = None
+    field_id: int | None = None
     # when assign/modify target is external, this field will be True.
     is_external: bool = False
     # external field won't be sent to store.
@@ -175,7 +176,7 @@ class DraftUpdateOp:
     def to_pfl_path_op(self) -> PFLPathOp:
         # app internal will handle non-dict data in self.opData.
         return PFLPathOp(self.node.get_pfl_path(), self.op, self.opData)
-    
+
     def to_pfl_frontend_path_op(self) -> PFLPathOp:
         # app internal will handle non-dict data in self.opData.
         op_data = self.opData
@@ -187,7 +188,7 @@ class DraftUpdateOp:
     def to_userdata_removed(self) -> "DraftUpdateOp":
         return dataclasses.replace(self, userdata=None, node=self.node.to_userdata_removed())
 
-    def get_userdata_typed(self, t: Type[T]) -> Optional[T]:
+    def get_userdata_typed(self, t: type[T]) -> T | None:
         if self.userdata is not None and isinstance(
             self.userdata, t):
             return self.userdata
@@ -206,7 +207,7 @@ class DraftUpdateOp:
             if node.type == DraftASTType.FUNC_CALL:
                 if node.value in _DYNAMIC_FUNC_TYPES:
                     return True
-        return False 
+        return False
 
     def freeze_assign_data(self, is_json_only: bool = False) -> Self:
         if self.op == JMESPathOpType.SetAttr or self.op == JMESPathOpType.ArraySet:
@@ -223,7 +224,7 @@ class DraftUpdateOp:
             res = dataclasses.replace(self, opData=new_opdata)
         else:
             res = dataclasses.replace(self)
-        return res 
+        return res
 
     def to_data_deepcopied(self) -> Self:
         # we may need to deepcopy opData if we do backend update
@@ -237,7 +238,7 @@ class DraftUpdateProcessContext:
 
 
 _DRAGT_UPDATE_PROC_CONTEXT: contextvars.ContextVar[
-    Optional[DraftUpdateProcessContext]] = contextvars.ContextVar(
+    DraftUpdateProcessContext | None] = contextvars.ContextVar(
         "DraftUpdateProcessContext", default=None)
 
 class DraftUpdateContext:
@@ -256,7 +257,7 @@ class DraftUpdateContext:
 
 
 _DRAGT_UPDATE_CONTEXT: contextvars.ContextVar[
-    Optional[DraftUpdateContext]] = contextvars.ContextVar(
+    DraftUpdateContext | None] = contextvars.ContextVar(
         "DraftUpdateContext", default=None)
 
 @contextlib.contextmanager
@@ -289,7 +290,7 @@ def enter_op_process_ctx(proc: Callable[[DraftUpdateOp], DraftUpdateOp]):
     finally:
         _DRAGT_UPDATE_PROC_CONTEXT.reset(token)
 
-def get_draft_update_context_noexcept() -> Optional[DraftUpdateContext]:
+def get_draft_update_context_noexcept() -> DraftUpdateContext | None:
     return _DRAGT_UPDATE_CONTEXT.get()
 
 
@@ -302,7 +303,7 @@ def get_draft_update_context() -> DraftUpdateContext:
 @dataclasses.dataclass
 class _DraftAnnoState:
     is_type_only: bool
-    anno_type: Optional[AnnotatedType] = None
+    anno_type: AnnotatedType | None = None
     path_metas: list[tuple[Any, ...]] = dataclasses.field(default_factory=list)
     can_assign: bool = True
     # prevent assign by `insert_draft_assign_op` if False.
@@ -316,7 +317,7 @@ def _tensorpc_draft_dispatch(
         node: DraftASTNode,
         userdata: Any,
         prev_anno_state: _DraftAnnoState,
-        anno_type: Optional[AnnotatedType] = None,
+        anno_type: AnnotatedType | None = None,
         can_assign: bool = True) -> "DraftBase":
     # TODO add annotation validate
     path_metas = prev_anno_state.path_metas.copy()
@@ -330,7 +331,7 @@ def _tensorpc_draft_dispatch(
     else:
         new_anno_state.can_assign = can_assign
     if dataclasses.is_dataclass(new_obj):
-        return DraftObject(new_obj, userdata, node, new_anno_state)
+        return DraftClass(new_obj, userdata, node, new_anno_state)
     elif isinstance(new_obj, Sequence) and not isinstance(new_obj, str):
         return DraftSequence(new_obj, userdata, node, new_anno_state)
     elif isinstance(new_obj, Mapping):
@@ -381,7 +382,7 @@ def _tensorpc_draft_anno_dispatch(
     if anno_type.annometa is not None:
         path_metas = path_metas + [anno_type.annometa]
     if dataclasses.is_dataclass(anno_type.origin_type):
-        return DraftObject(None, userdata, node, new_anno_state)
+        return DraftClass(None, userdata, node, new_anno_state)
     elif anno_type.is_sequence_type():
         return DraftSequence(new_obj, userdata, node, new_anno_state)
     elif anno_type.is_mapping_type():
@@ -421,8 +422,8 @@ class DraftBase:
     def __init__(self,
                  obj: Any,
                  userdata: Any = None,
-                 node: Optional[DraftASTNode] = None,
-                 anno_state: Optional[_DraftAnnoState] = None) -> None:
+                 node: DraftASTNode | None = None,
+                 anno_state: _DraftAnnoState | None = None) -> None:
         if anno_state is None:
             anno_state = _DraftAnnoState(False, None)
         anno_type = anno_state.anno_type
@@ -445,9 +446,9 @@ class DraftBase:
             op_type: JMESPathOpType,
             opdata: Any,
             drop_last: bool = False,
-            addi_nodes: Optional[list[DraftASTNode]] = None,
-            field_id: Optional[int] = None,
-            field_anno_type: Optional[AnnotatedType] = None) -> DraftUpdateOp:
+            addi_nodes: list[DraftASTNode] | None = None,
+            field_id: int | None = None,
+            field_anno_type: AnnotatedType | None = None) -> DraftUpdateOp:
         node = self._tensorpc_draft_attr_cur_node
         if drop_last:
             node = node.children[0]
@@ -470,7 +471,7 @@ class DraftBase:
             self,
             new_obj: Any,
             new_node: DraftASTNode,
-            anno_type: Optional[AnnotatedType] = None) -> "DraftBase":
+            anno_type: AnnotatedType | None = None) -> "DraftBase":
         if self._tensorpc_draft_attr_anno_state.is_type_only:
             assert anno_type is not None
             res = _tensorpc_draft_anno_dispatch(
@@ -499,7 +500,7 @@ class DraftBase:
         if op in math_ops:
             assert isinstance(self, DraftMutableScalar) and isinstance(
                 other, (DraftMutableScalar, int, float)), "only support arithmetic op for DraftMutableScalar or number"
-        
+
             self_type = self._tensorpc_draft_attr_anno_state.anno_type
             assert self_type is not None
             other_is_float = False
@@ -538,7 +539,7 @@ class DraftBase:
             this_node = self._tensorpc_draft_attr_cur_node
             ast_node = DraftASTNode(DraftASTType.BINARY_OP,
                                     [this_node, new_node], op)
-            
+
             if self._tensorpc_draft_attr_anno_state.is_type_only:
                 return self._tensorpc_draft_dispatch(None, ast_node, AnnotatedType(bool, []))
             return self._tensorpc_draft_dispatch(
@@ -549,12 +550,12 @@ class DraftBase:
     def __eq__(self, other: Any): # type: ignore
         assert other is None, "only allow compare with None for all draft object"
         return self._tensorpc_draft_binary_op(other, "==")
-    
+
     def __ne__(self, other: Any): # type: ignore
         assert other is None, "only allow compare with None for all draft object"
         return self._tensorpc_draft_binary_op(other, "!=")
 
-class DraftObject(DraftBase):
+class DraftClass(DraftBase):
     __known_attrs__ = {
         *DraftBase.__known_attrs__, "_tensorpc_draft_attr_obj_fields_dict"
     }
@@ -562,8 +563,8 @@ class DraftObject(DraftBase):
     def __init__(self,
                  obj: Any,
                  userdata: Any = None,
-                 node: Optional[DraftASTNode] = None,
-                 anno_state: Optional[_DraftAnnoState] = None) -> None:
+                 node: DraftASTNode | None = None,
+                 anno_state: _DraftAnnoState | None = None) -> None:
         # TODO should we limit obj is a pydantic model to perform validate?
         super().__init__(obj, userdata, node, anno_state)
 
@@ -581,7 +582,7 @@ class DraftObject(DraftBase):
 
         else:
             assert dataclasses.is_dataclass(
-                obj), f"DraftObject only support dataclass, got {type(obj)}"
+                obj), f"DraftClass only support dataclass, got {type(obj)}"
             fields = dataclasses.fields(self._tensorpc_draft_attr_real_obj)
             type_hints = resolve_type_hints(type(
                 self._tensorpc_draft_attr_real_obj))
@@ -633,7 +634,7 @@ class DraftObject(DraftBase):
                                                  anno_type)
 
     def __setattr__(self, name: str, value: Any):
-        if name in DraftObject.__known_attrs__:
+        if name in DraftClass.__known_attrs__:
             super().__setattr__(name, value)
             return
         if name not in self._tensorpc_draft_attr_obj_fields_dict:
@@ -675,8 +676,7 @@ def _assert_not_draft(*value: Any):
 
 class DraftSequence(DraftBase):
 
-    def __getitem__(self, index: Union[DraftBase, int,
-                                       slice | tuple[Union[int, slice]]]):
+    def __getitem__(self, index: DraftBase | int | (slice | tuple[int | slice])):
         anno_type = None
         if self._tensorpc_draft_attr_anno_state.anno_type is not None:
             if len(self._tensorpc_draft_attr_anno_state.anno_type.child_types
@@ -711,7 +711,7 @@ class DraftSequence(DraftBase):
             return self._tensorpc_draft_dispatch(
                 self._tensorpc_draft_attr_real_obj[index], ast_node, anno_type)
 
-    def __setitem__(self, index: Union[int, DraftBase], value: Any):
+    def __setitem__(self, index: int | DraftBase, value: Any):
         ctx = get_draft_update_context()
         if isinstance(value, DraftBase):
             if ctx._ops and ctx._ops[-1].op == JMESPathOpType.ScalarInplaceOp:
@@ -753,9 +753,9 @@ class DraftSequence(DraftBase):
             self._tensorpc_draft_get_update_op(JMESPathOpType.Extend,
                                                {"items": value}))
 
-    def pop(self, index: Optional[int] = None):
+    def pop(self, index: int | None = None):
         """pop last element if index is None
-        
+
         WARNING: unlike list.pop, this method will not return the popped value
         because we assume your draft model always stored in single instance.
         so poped item isn't valid anymore.
@@ -816,7 +816,7 @@ def _draft_seq_add(x: Any, other: Any, is_reverse: bool):
     args = [this_node, new_node] if not is_reverse else [new_node, this_node]
     ast_node = DraftASTNode(DraftASTType.FUNC_CALL,
                             args, "concat")
-    
+
     if x._tensorpc_draft_attr_anno_state.is_type_only:
         return x._tensorpc_draft_dispatch(None, ast_node, x._tensorpc_draft_attr_anno_state.anno_type)
     return x._tensorpc_draft_dispatch(
@@ -830,7 +830,7 @@ class DraftDict(DraftBase):
             self._tensorpc_draft_attr_real_obj, Mapping
         ), f"DraftDict only support Mapping, got {type(self._tensorpc_draft_attr_real_obj)}"
 
-    def __getitem__(self, key: Union[str, DraftBase]):
+    def __getitem__(self, key: str | DraftBase):
         anno_type = None
         if self._tensorpc_draft_attr_anno_state.anno_type is not None:
             if len(self._tensorpc_draft_attr_anno_state.anno_type.child_types
@@ -860,7 +860,7 @@ class DraftDict(DraftBase):
         return self._tensorpc_draft_dispatch(
             self._tensorpc_draft_attr_real_obj[key], ast_node, anno_type)
 
-    def __setitem__(self, key: Union[str, DraftBase], value: Any):
+    def __setitem__(self, key: str | DraftBase, value: Any):
         ctx = get_draft_update_context()
         if isinstance(value, DraftBase):
             if ctx._ops and ctx._ops[-1].op == JMESPathOpType.ScalarInplaceOp:
@@ -929,7 +929,7 @@ class DraftUnion(DraftBase):
 class DraftComparableScalar(DraftBase):
     def __eq__(self, other: Any): # type: ignore
         return self._tensorpc_draft_binary_op(other, "==")
-    
+
     def __ne__(self, other: Any): # type: ignore
         return self._tensorpc_draft_binary_op(other, "!=")
 
@@ -938,13 +938,13 @@ class DraftComparableScalar(DraftBase):
 
     def __lt__(self, other: Any):
         return self._tensorpc_draft_binary_op(other, "<")
-    
+
     def __ge__(self, other: Any):
         return self._tensorpc_draft_binary_op(other, ">=")
 
     def __le__(self, other: Any):
         return self._tensorpc_draft_binary_op(other, "<=")
-    
+
 class DraftImmutableString(DraftComparableScalar):
     """string object, only support c-style format.
     When you use c-style format, keep in mind that we don't support mapping key in format string.
@@ -991,22 +991,22 @@ class DraftImmutableString(DraftComparableScalar):
 
 class DraftMutableScalar(DraftComparableScalar):
 
-    def __add__(self, other: Union[int, float]):
+    def __add__(self, other: int | float):
         return self._tensorpc_draft_binary_op(other, "+")
 
-    def __sub__(self, other: Union[int, float]):
+    def __sub__(self, other: int | float):
         return self._tensorpc_draft_binary_op(other, "-")
 
-    def __mul__(self, other: Union[int, float]):
+    def __mul__(self, other: int | float):
         return self._tensorpc_draft_binary_op(other, "*")
 
-    def __truediv__(self, other: Union[int, float]):
+    def __truediv__(self, other: int | float):
         return self._tensorpc_draft_binary_op(other, "/")
 
-    def __floordiv__(self, other: Union[int, float]):
+    def __floordiv__(self, other: int | float):
         return self._tensorpc_draft_binary_op(other, "//")
 
-    def __iadd__(self, other: Union[int, float]):
+    def __iadd__(self, other: int | float):
         _assert_not_draft(other)
         ctx = get_draft_update_context()
         field_id = self._tensorpc_draft_attr_cur_node.field_id
@@ -1020,7 +1020,7 @@ class DraftMutableScalar(DraftComparableScalar):
                 drop_last=True, field_id=field_id))
         return self
 
-    def __isub__(self, other: Union[int, float]):
+    def __isub__(self, other: int | float):
         _assert_not_draft(other)
         ctx = get_draft_update_context()
         field_id = self._tensorpc_draft_attr_cur_node.field_id
@@ -1034,7 +1034,7 @@ class DraftMutableScalar(DraftComparableScalar):
                 drop_last=True, field_id=field_id))
         return self
 
-    def __imul__(self, other: Union[int, float]):
+    def __imul__(self, other: int | float):
         _assert_not_draft(other)
         ctx = get_draft_update_context()
         field_id = self._tensorpc_draft_attr_cur_node.field_id
@@ -1048,7 +1048,7 @@ class DraftMutableScalar(DraftComparableScalar):
                 drop_last=True, field_id=field_id))
         return self
 
-    def __itruediv__(self, other: Union[int, float]):
+    def __itruediv__(self, other: int | float):
         _assert_not_draft(other)
         ctx = get_draft_update_context()
         field_id = self._tensorpc_draft_attr_cur_node.field_id
@@ -1062,7 +1062,7 @@ class DraftMutableScalar(DraftComparableScalar):
                 drop_last=True, field_id=field_id))
         return self
 
-    def __ifloordiv__(self, other: Union[int, float]):
+    def __ifloordiv__(self, other: int | float):
         _assert_not_draft(other)
         ctx = get_draft_update_context()
         field_id = self._tensorpc_draft_attr_cur_node.field_id
@@ -1079,14 +1079,14 @@ class DraftMutableScalar(DraftComparableScalar):
 
 def _apply_draft_update_op(cur_obj: Any,
                            op: DraftUpdateOp,
-                           dynamic_key: Optional[Any] = None):
+                           dynamic_key: Any | None = None):
     # new cur_obj is target, apply op.
     if op.op == JMESPathOpType.SetAttr:
         for k, v in op.opData["items"]:
             setattr(cur_obj, k, v)
     elif op.op == JMESPathOpType.Delete:
         for k in op.opData["keys"]:
-            cur_obj.pop(k)
+            cur_obj.pop(k, None) # no-op if key not exist
     elif op.op == JMESPathOpType.Extend:
         cur_obj.extend(op.opData["items"])
     elif op.op == JMESPathOpType.ArraySet:
@@ -1137,14 +1137,14 @@ def _apply_draft_update_op(cur_obj: Any,
 
 def _apply_draft_update_op_to_json(cur_obj: Any,
                                    op: DraftUpdateOp,
-                                   dynamic_key: Optional[Any] = None):
+                                   dynamic_key: Any | None = None):
     # new cur_obj is target, apply op.
     if op.op == JMESPathOpType.SetAttr:
         for k, v in op.opData["items"]:
             cur_obj[k] = v
     elif op.op == JMESPathOpType.Delete:
         for k in op.opData["keys"]:
-            cur_obj.pop(k)
+            cur_obj.pop(k, None) # no-op if key not exist
     elif op.op == JMESPathOpType.Extend:
         cur_obj.extend(op.opData["items"])
     elif op.op == JMESPathOpType.ArraySet:
@@ -1245,17 +1245,17 @@ def apply_draft_update_ops_to_json(obj: Any, ops: list[DraftUpdateOp]):
 def apply_draft_update_ops_to_json_with_root(obj: Any, ops: list[DraftUpdateOp]):
     # we delay real operation on original object to make sure
     # all validation is performed before real operation
-    is_root_changed = False 
+    is_root_changed = False
     if obj is None:
         assert ops[0].op == JMESPathOpType.RootAssign, "root object is None, first op must be root assign"
     for op in ops:
         # only used for backend store.
         if op.op == JMESPathOpType.RootAssign:
-            is_root_changed = True 
+            is_root_changed = True
             obj = op.opData
             continue
         elif op.op == JMESPathOpType.RootInplaceOp:
-            is_root_changed = True 
+            is_root_changed = True
             value = op.opData["value"]
             if op.opData["op"] == ScalarInplaceOpType.Add:
                 obj += value
@@ -1265,7 +1265,7 @@ def apply_draft_update_ops_to_json_with_root(obj: Any, ops: list[DraftUpdateOp])
                 obj *= value
             elif op.opData["op"] == ScalarInplaceOpType.Div:
                 obj /= value
-            continue 
+            continue
         cur_obj = evaluate_draft_ast_json(op.node, obj)
         dynamic_key = None
         if op.op == JMESPathOpType.Assign:
@@ -1273,7 +1273,7 @@ def apply_draft_update_ops_to_json_with_root(obj: Any, ops: list[DraftUpdateOp])
         _apply_draft_update_op_to_json(cur_obj, op, dynamic_key)
     return is_root_changed, obj
 
-def apply_draft_path_ops(obj: dict, ops: list[Union[JMESPathOp, PFLPathOp]]):
+def apply_draft_path_ops(obj: dict, ops: list[JMESPathOp | PFLPathOp]):
     # we delay real operation on original object to make sure
     # all validation is performed before real operation
     for op in ops:
@@ -1336,7 +1336,7 @@ def get_draft_jmespath(draft: DraftBase) -> str:
 def get_draft_pflpath(draft: DraftBase) -> str:
     return draft._tensorpc_draft_attr_cur_node.get_pfl_path()
 
-def create_draft(obj: T, userdata: Any = None, obj_type: Optional[type[T]] = None) -> T:
+def create_draft(obj: T, userdata: Any = None, obj_type: type[T] | None = None) -> T:
     if obj_type is None:
         obj_type = type(obj)
     new_node = DraftASTNode(DraftASTType.NAME, [], "")
@@ -1371,7 +1371,7 @@ def create_literal_draft(obj: T, userdata: Any = None) -> T:
 def create_draft_type_only(obj_type: type[T], userdata: Any = None) -> T:
     new_node = DraftASTNode(DraftASTType.NAME, [], "")
     prev_anno_state = _DraftAnnoState(True, None)
-    anno_type = parse_type_may_optional_undefined(obj_type)        
+    anno_type = parse_type_may_optional_undefined(obj_type)
     assert dataclasses.is_dataclass(anno_type.origin_type)
     return cast(T, _tensorpc_draft_anno_dispatch(
         anno_type, new_node, userdata,
@@ -1383,7 +1383,7 @@ def get_draft_ast_node(draft: Any) -> DraftASTNode:
     return draft._tensorpc_draft_attr_cur_node
 
 
-def get_draft_anno_type(draft: Any) -> Optional[AnnotatedType]:
+def get_draft_anno_type(draft: Any) -> AnnotatedType | None:
     assert isinstance(draft, DraftBase), "draft should be a Draft object"
     return draft._tensorpc_draft_attr_anno_state.anno_type
 
@@ -1402,7 +1402,7 @@ def _validate_cast_and_materialize(draft: Any, target_type: type[T]):
         target_type), "target_type should be a dataclass"
     if isinstance(draft, DraftUnion):
         anno_type = draft._tensorpc_draft_attr_anno_state.anno_type
-        assert anno_type is not None 
+        assert anno_type is not None
         for ctype in anno_type.child_types:
             assert dataclasses.is_dataclass(ctype), "all child types in union should be dataclass"
         assert target_type in anno_type.child_types, f"target_type {target_type} should be in union types {anno_type.child_types}"
@@ -1449,7 +1449,7 @@ def materialize_any_draft_to_dataclass(model: Any, draft: Any, target_type: type
     """
     ops = get_materialize_any_draft_to_dataclass_ops(model, draft, target_type)
     apply_draft_update_ops(model, ops)
-    return 
+    return
 
 def cast_any_draft_to_dataclass(draft: Any, target_type: type[T]) -> T:
     _validate_cast_and_materialize(draft, target_type)
@@ -1461,7 +1461,7 @@ def cast_any_draft_to_dataclass(draft: Any, target_type: type[T]) -> T:
     new_anno_type = parse_type_may_optional_undefined(target_type)
     new_state = dataclasses.replace(draft._tensorpc_draft_attr_anno_state,
                                     anno_type=new_anno_type)
-    new_draft = DraftObject(draft._tensorpc_draft_attr_real_obj,
+    new_draft = DraftClass(draft._tensorpc_draft_attr_real_obj,
                             draft._tensorpc_draft_attr_userdata,
                             draft._tensorpc_draft_attr_cur_node, new_state)
     return cast(T, new_draft)
@@ -1490,12 +1490,41 @@ def draft_from_node_and_type(node: DraftASTNode, target_type: Any) -> Any:
         new_anno_type, node, None,
         prev_anno_state)
 
+def _build_dcls_object_if_needed(draft: DraftBase, value: Any):
+    """Convert dict to dataclass object if draft is a dataclass draft and value is a dict.
+    Currently used in mui.Select and mui.Autocomplete.
+    """
+    if not isinstance(value, dict):
+        return value
+    if draft._tensorpc_draft_attr_anno_state.is_type_only:
+        anno_type = draft._tensorpc_draft_attr_anno_state.anno_type
+        assert anno_type is not None
+        # in anno mode, we don't modify or parse obj.
+        assert anno_type.is_dataclass_type()
+        dcls = anno_type.origin_type
+    else:
+        assert dataclasses.is_dataclass(
+            draft._tensorpc_draft_attr_real_obj), f"DraftClass only support dataclass, got {type(obj)}"
+        dcls = type(draft._tensorpc_draft_attr_real_obj)
+    # try to convert dict to dataclass if possible
+    if dataclasses.is_pydantic_dataclass(dcls):
+        value = dcls(**value)
+    else:
+        # use mashumaro
+        decoder = BasicDecoder(dcls)
+        value = decoder.decode(value)
+    return value
+
 def insert_assign_draft_op(draft: Any, value: Any):
     """used to insert a assign op to ctx without explicit assignment.
     Usually used when user only provide a draft object and want to assign a value to it.
     """
     _assert_not_draft(value)
     assert isinstance(draft, DraftBase), "draft should be a Draft object"
+    # TODO add this to more place
+    if isinstance(draft, DraftClass):
+        value = _build_dcls_object_if_needed(draft, value)
+
     ctx = get_draft_update_context()
     cur_node = draft._tensorpc_draft_attr_cur_node
     assert cur_node.type != DraftASTType.NAME and cur_node.type != DraftASTType.FUNC_CALL, "can't assign to root or getItem/getattr object"
@@ -1534,7 +1563,7 @@ def get_assign_disabled_draft(draft: Any):
     assert isinstance(draft, DraftBase), "draft should be a Draft object"
     new_draft = copy_draft(draft)
     new_draft._tensorpc_draft_attr_anno_state.can_direct_assign = False
-    return new_draft 
+    return new_draft
 
 def _rebuild_draft_expr_recursive(node: DraftASTNode, root_draft: DraftBase, model: Any) -> DraftBase:
     if node.type == DraftASTType.NAME:
@@ -1593,7 +1622,7 @@ def _rebuild_draft_expr_recursive(node: DraftASTNode, root_draft: DraftBase, mod
             draft_expr = _rebuild_draft_expr_recursive(target_node, root_draft, model)
             path_items = evaluate_draft_ast(node.children[1], model)
             for path_item in path_items:
-                if isinstance(draft_expr, DraftObject):
+                if isinstance(draft_expr, DraftClass):
                     assert isinstance(path_item, str)
                     draft_expr = getattr(draft_expr, path_item)
                 elif isinstance(draft_expr, (DraftSequence, DraftDict)):
@@ -1648,6 +1677,6 @@ def stabilize_getitem_path_in_op_main_path(op: DraftUpdateOp, root_model_draft: 
     """
     assert isinstance(root_model_draft, DraftBase)
     assert dataclasses.is_dataclass(model), "model must be real dataclasses, not draft"
-    node = op.node 
+    node = op.node
     new_draft_expr = rebuild_and_stabilize_draft_expr(node, root_model_draft, model)
     return dataclasses.replace(op, node=new_draft_expr._tensorpc_draft_attr_cur_node)

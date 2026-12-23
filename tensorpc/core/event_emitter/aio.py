@@ -34,10 +34,10 @@ class AsyncIOEventEmitter(EventEmitter[KT, Unpack[VTs]]):
     coroutine is scheduled in a fire-and-forget fashion.
     """
 
-    def __init__(self, loop: Optional[AbstractEventLoop] = None):
+    def __init__(self, loop: AbstractEventLoop | None = None):
         super(AsyncIOEventEmitter, self).__init__()
-        self._loop: Optional[AbstractEventLoop] = loop
-        self._waiting: Set[Future] = set()
+        self._loop: AbstractEventLoop | None = loop
+        self._waiting: set[Future] = set()
 
     def _emit_exc_run(
         self,
@@ -57,7 +57,7 @@ class AsyncIOEventEmitter(EventEmitter[KT, Unpack[VTs]]):
     def _emit_run(
         self,
         f: Callable,
-        args: Tuple[Unpack[VTs]],
+        args: tuple[Unpack[VTs]],
     ):
         try:
             coro: Any = f(*args)
@@ -94,7 +94,7 @@ class AsyncIOEventEmitter(EventEmitter[KT, Unpack[VTs]]):
     async def _emit_run_async(
         self,
         f: Callable,
-        args: Tuple[Unpack[VTs]],
+        args: tuple[Unpack[VTs]],
     ):
         try:
             coro: Any = f(*args)

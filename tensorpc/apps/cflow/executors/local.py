@@ -9,13 +9,13 @@ import inspect
 from typing_extensions import override
 
 class LocalNodeExecutor(NodeExecutorBase):
-    def get_executor_remote_desp(self) -> ExecutorRemoteDesc: 
+    def get_executor_remote_desp(self) -> ExecutorRemoteDesc:
         return ExecutorRemoteDesc.get_empty()
 
     # each scheduler should only have one local executor.
     @override
-    async def run_node(self, node: ComputeNodeModel, inputs: dict[str, DataHandle]) -> Optional[dict[str, DataHandle]]:
-        assert node.runtime is not None 
+    async def run_node(self, node: ComputeNodeModel, inputs: dict[str, DataHandle]) -> dict[str, DataHandle] | None:
+        assert node.runtime is not None
         node_inp_handles = node.runtime.inp_handles
         node_inp_handles_dict = {h.name: h for h in node_inp_handles}
         cnode = node.runtime.cnode
@@ -56,14 +56,14 @@ class LocalNodeExecutor(NodeExecutorBase):
     async def close(self):
         return None
 
-    def is_local(self) -> bool: 
+    def is_local(self) -> bool:
         return True
 
-    def get_bottom_layout(self) -> Optional[mui.FlexBox]:
+    def get_bottom_layout(self) -> mui.FlexBox | None:
         return mui.VBox([
             mui.Markdown("## Hello Local Executor!")
         ]).prop(width="100%", height="100%", overflow="auto")
 
     @override
     async def setup_node(self, node: ComputeNodeModel) -> None:
-        return 
+        return

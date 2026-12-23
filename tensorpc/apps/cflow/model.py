@@ -63,7 +63,7 @@ class ComputeNodeModel(BaseNodeModel):
     # core type
     nType: ComputeNodeType = ComputeNodeType.COMPUTE
     # subflow props
-    flow: Optional["ComputeFlowModel"] = None
+    flow: "ComputeFlowModel | None" = None
 
     # type used by user
     # node_subtype: str = ""
@@ -76,12 +76,12 @@ class ComputeNodeModel(BaseNodeModel):
     msg: str = "ready"
     # compute/markdown props
     impl: InlineCode = dataclasses.field(default_factory=InlineCode)
-    codeKey: Optional[str] = None
+    codeKey: str | None = None
     # if true and codeKey isn't None, the code impl file is watched.
     isWatched: bool = False
     isCached: bool = False
     readOnly: bool = False
-    flowKey: Optional[str] = None
+    flowKey: str | None = None
     hasDetail: bool = True
     # vrc props
     # for compute node, this indicate the resource it require
@@ -90,7 +90,7 @@ class ComputeNodeModel(BaseNodeModel):
     # nodes with same exec id will always be scheduled in same executor.
     vExecId: str = DEFAULT_EXECUTOR_ID
     # backend only fields
-    runtime: Annotated[Optional[ComputeNodeRuntime], DraftFieldMeta(is_external=True)] = None
+    runtime: Annotated[ComputeNodeRuntime | None, DraftFieldMeta(is_external=True)] = None
 
     def get_request_resource_desp(self):
         return self.vResource
@@ -98,7 +98,7 @@ class ComputeNodeModel(BaseNodeModel):
     def get_node_runtime(self, root_model: "ComputeFlowModelRoot") -> ComputeNodeRuntime:
         if self.codeKey is not None:
             code = root_model.shared_node_code[self.codeKey].code
-        
+
             cfg = parse_code_to_compute_cfg(code)
         elif self.key != "":
             code = ""
@@ -130,7 +130,7 @@ class ComputeFlowModel(BaseFlowModel[ComputeNodeModel, BaseEdgeModel]):
     nodes: Annotated[dict[str, ComputeNodeModel],
                      DraftStoreMapMeta(attr_key="n")] = dataclasses.field(
                          default_factory=dict)
-    selected_node: Optional[str] = None
+    selected_node: str | None = None
     # we only store user node states in splitted store.
     node_states: Annotated[dict[str, Any],
                            DraftStoreMapMeta(
@@ -141,10 +141,10 @@ class ComputeFlowModel(BaseFlowModel[ComputeNodeModel, BaseEdgeModel]):
         node_model = self.nodes[node_id]
         assert node_model.runtime is not None
         state_dcls = node_model.runtime.cfg.state_dcls
-        state_d = None 
+        state_d = None
         if state_dcls is not None:
             state = self.node_states.get(node_id)
-            assert state is not None 
+            assert state is not None
             if isinstance(state, dict) and len(state) > 0:
                 # convert it to dcls
                 try:
@@ -160,8 +160,8 @@ class ComputeFlowModel(BaseFlowModel[ComputeNodeModel, BaseEdgeModel]):
     def _make_unique_name(self, target: Mapping[str, Any], name, max_count=10000) -> str:
         if name not in target:
             return name
-        name_without_tail = name 
-        tail = 0 
+        name_without_tail = name
+        tail = 0
         if "_" in name and name[0] != "_":
             parts = name.split("_")
             try:
@@ -216,19 +216,19 @@ class ComputeFlowModelRoot(ComputeFlowModel):
             node.runtime = node.get_node_runtime(self)
         return node.runtime
 
-    def get_cur_flow(self) -> Optional[ComputeFlowModel]:
+    def get_cur_flow(self) -> ComputeFlowModel | None:
         cur_obj = self
         for p in self.cur_path:
             if cur_obj is None:
-                return None 
+                return None
             if isinstance(cur_obj, Mapping):
                 cur_obj = cur_obj.get(p, None)
             elif dataclasses.is_dataclass(cur_obj):
                 cur_obj = getattr(cur_obj, p, None)
             else:
                 return None
-        return cast(Optional[ComputeFlowModel], cur_obj)
-    
+        return cast(ComputeFlowModel | None, cur_obj)
+
 @dataclasses_relaxed.dataclass
 class ComputeFlowDrafts:
     root: ComputeFlowModelRoot
@@ -294,9 +294,9 @@ def get_code_drafts(root_draft: ComputeFlowModelRoot,
 
 def get_compute_flow_drafts(root_draft: ComputeFlowModelRoot):
     cur_model_draft = cast(
-        Optional[ComputeFlowModel],
+        ComputeFlowModel | None,
         D.getitem_path_dynamic(root_draft, root_draft.cur_path,
-                               Optional[ComputeFlowModel]))
+                               ComputeFlowModel | None))
     prev_path_draft_if_exist = root_draft.cur_path + [
         "nodes"
     ] + D.array(cur_model_draft.selected_node) + ["flow"
@@ -309,9 +309,9 @@ def get_compute_flow_drafts(root_draft: ComputeFlowModelRoot):
                               prev_path_draft_if_exist,
                               return_type=list[str])  # type: ignore
     preview_model_draft = cast(
-        Optional[ComputeFlowModel],
+        ComputeFlowModel | None,
         D.where(is_not_subflow_node_selected, D.literal_val(None), D.getitem_path_dynamic(root_draft, prev_path_draft,
-                               Optional[ComputeFlowModel]), Optional[ComputeFlowModel]))
+                               ComputeFlowModel | None), ComputeFlowModel | None))
     code_draft, code_path_draft, code_language = get_code_drafts(root_draft, selected_node)
     selected_node_detail_type = D.where(
         selected_node == None,
@@ -332,7 +332,7 @@ def get_compute_flow_drafts(root_draft: ComputeFlowModelRoot):
         root_draft.settings.isBottomPanelVisible,
         D.logical_and(selected_node_detail_type != DetailType.NONE.value,
                       node_has_detail))
-    
+
     return ComputeFlowDrafts(root_draft, cur_model_draft, prev_path_draft,
                              preview_model_draft, selected_node, code_draft,
                              code_path_draft, code_language, selected_node_detail_type,

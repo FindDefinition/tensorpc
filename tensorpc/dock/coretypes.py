@@ -32,7 +32,7 @@ class StorageType(enum.IntEnum):
 
 class StorageDataItem:
 
-    def __init__(self, data: Union[bytes, bytearray], meta: JsonLikeNode) -> None:
+    def __init__(self, data: bytes | bytearray, meta: JsonLikeNode) -> None:
         self.data = data
         self.meta = meta
         assert not isinstance(self.meta.userdata, Undefined)
@@ -114,7 +114,7 @@ class Message:
 
     def __init__(self, uid: str, level: MessageLevel, timestamp: int,
                  graph_id: str, node_id: str, title: str,
-                 items: List[MessageItem]) -> None:
+                 items: list[MessageItem]) -> None:
         self.uid = uid
         self.title = title
         self.items = items
@@ -160,7 +160,7 @@ class MessageEventType(enum.Enum):
 
 class MessageEvent:
 
-    def __init__(self, type: MessageEventType, rawmsgs: List[Any]) -> None:
+    def __init__(self, type: MessageEventType, rawmsgs: list[Any]) -> None:
         self.type = type
         self.rawmsgs = rawmsgs
 
@@ -192,7 +192,7 @@ class UserEvent:
     def __init__(self, type: UserEventType):
         self.type = type
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "type": self.type.value,
         }
@@ -249,7 +249,7 @@ class UserDataUpdateEvent(UserEvent):
 
 class ScheduleEvent:
 
-    def __init__(self, timestamp: int, data: Any, envs: Dict[str,
+    def __init__(self, timestamp: int, data: Any, envs: dict[str,
                                                              Any]) -> None:
         self.data = data
         self.timestamp = timestamp

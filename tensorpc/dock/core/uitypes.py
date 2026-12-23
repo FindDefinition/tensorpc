@@ -1,4 +1,4 @@
-import enum 
+import enum
 import tensorpc.core.dataclass_dispatch as dataclasses
 from tensorpc.core.annolib import Undefined, undefined
 from typing_extensions import Literal, TypeAlias, TypedDict, Self
@@ -11,7 +11,7 @@ from aiortc import (
 
 import dataclasses as dataclasses_plain
 
-NumberType: TypeAlias = Union[int, float]
+NumberType: TypeAlias = int | float
 
 class IconType(enum.IntEnum):
     RestartAlt = 0
@@ -101,6 +101,18 @@ class IconType(enum.IntEnum):
     Shortcut = 84
     Input = 85
     Output = 86
+    AddBox = 87
+    AddTask = 88
+    DomainAdd = 89
+    PlaylistAdd = 90
+    AssignmentAdd = 91
+    FormatListBulletedAdd = 92
+    Task = 93
+    Assignment = 94
+    TaskAlt = 95
+    DeviceHub = 96
+    Lan = 97
+
     # non-material icons
     Reactflow = 200
     Markdown = 201
@@ -108,22 +120,22 @@ class IconType(enum.IntEnum):
 @dataclasses.dataclass
 class MenuItem:
     id: str
-    label: Union[Undefined, str] = undefined
+    # will use id if label is undefined
+    label: Undefined | str = undefined
     # null icon has same effect as undefined,
     # the only difference is we ignore undefined by default,
     # so you can't use undefined to remove icon.
-    icon: Optional[Union[IconType, Undefined, str]] = undefined
-    inset: Union[Undefined, bool] = undefined
-    iconSize: Union[Undefined, Literal["inherit", "large", "medium",
-                                       "small"]] = undefined
-    iconFontSize: Union[Undefined, NumberType, str] = undefined
-    divider: Union[Undefined, bool] = undefined
-    autoFocus: Union[Undefined, bool] = undefined
-    disableAutoFocusItem: Union[Undefined, bool] = undefined
-    confirmMessage: Union[str, Undefined] = undefined
-    confirmTitle: Union[str, Undefined] = undefined
-    disabled: Union[Undefined, bool] = undefined
-    userdata: Union[Undefined, Any] = undefined
+    icon: IconType | Undefined | str | None = undefined
+    inset: Undefined | bool = undefined
+    iconSize: Undefined | Literal["inherit", "large", "medium", "small"] = undefined
+    iconFontSize: Undefined | NumberType | str = undefined
+    divider: Undefined | bool = undefined
+    autoFocus: Undefined | bool = undefined
+    disableAutoFocusItem: Undefined | bool = undefined
+    confirmMessage: str | Undefined = undefined
+    confirmTitle: str | Undefined = undefined
+    disabled: Undefined | bool = undefined
+    userdata: Undefined | Any = undefined
 
 
 ALL_KEY_CODES = {
@@ -142,4 +154,4 @@ ALL_KEY_CODES = {
 class RTCTrackInfo:
     track: MediaStreamTrack
     kind: Literal["audio", "video"]
-    force_codec: Optional[str] = None
+    force_codec: str | None = None

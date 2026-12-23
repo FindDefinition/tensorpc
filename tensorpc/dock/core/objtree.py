@@ -26,12 +26,12 @@ T = TypeVar("T")
 
 
 class ObjTreeContextProtocol(Protocol):
-    nodes: Dict[str, "UserObjTreeProtocol"]
+    nodes: dict[str, "UserObjTreeProtocol"]
 
 
 class UserObjTreeProtocol(Protocol):
 
-    def get_childs(self) -> Dict[str, Union[Any, "UserObjTreeProtocol"]]:
+    def get_childs(self) -> dict[str, "Any | UserObjTreeProtocol"]:
         ...
 
     def enter_context(
@@ -54,18 +54,18 @@ class UserObjTreeProtocol(Protocol):
 
 class ObjTreeContext:
 
-    def __init__(self, nodes: Dict[str, "UserObjTreeProtocol"]) -> None:
-        self.nodes: Dict[str, "UserObjTreeProtocol"] = nodes
+    def __init__(self, nodes: dict[str, "UserObjTreeProtocol"]) -> None:
+        self.nodes: dict[str, "UserObjTreeProtocol"] = nodes
 
 
 T_treeitem = TypeVar("T_treeitem", bound=UserObjTreeProtocol)
 
 OBJ_TREE_CONTEXT_VAR: contextvars.ContextVar[
-    Optional[ObjTreeContextProtocol]] = contextvars.ContextVar(
+    ObjTreeContextProtocol | None] = contextvars.ContextVar(
         "objtree_context", default=None)
 
 
-def get_objtree_context() -> Optional[ObjTreeContextProtocol]:
+def get_objtree_context() -> ObjTreeContextProtocol | None:
     return OBJ_TREE_CONTEXT_VAR.get()
 
 
@@ -81,11 +81,10 @@ def get_objtree_context() -> Optional[ObjTreeContextProtocol]:
 class UserObjTree:
 
     def __init__(self) -> None:
-        self._childs: Dict[str, Union[Any, "UserObjTreeProtocol"]] = {}
-        self._objtree_update_tree_callback: Optional[Callable[[], Union[
-            Coroutine[None, None, None], None]]] = None
+        self._childs: dict[str, Any | "UserObjTreeProtocol"] = {}
+        self._objtree_update_tree_callback: Callable[[], Coroutine[None, None, None] | None] | None = None
 
-    def get_childs(self) -> Dict[str, Union[Any, "UserObjTreeProtocol"]]:
+    def get_childs(self) -> dict[str, "Any | UserObjTreeProtocol"]:
         return self._childs
 
     @contextlib.contextmanager
@@ -93,8 +92,8 @@ class UserObjTree:
         self, node: "UserObjTreeProtocol"
     ) -> Generator["ObjTreeContextProtocol", None, None]:
         ctx_prev = OBJ_TREE_CONTEXT_VAR.get()
-        nodes_prev: Dict[str, "UserObjTreeProtocol"] = {}
-        token: Optional[contextvars.Token] = None
+        nodes_prev: dict[str, "UserObjTreeProtocol"] = {}
+        token: contextvars.Token | None = None
         if ctx_prev is not None:
             nodes_prev = ctx_prev.nodes
         key = str(uuid.uuid4())
@@ -110,8 +109,8 @@ class UserObjTree:
 
     def find_may_exist(
             self,
-            obj_type: Type[T],
-            validator: Optional[Callable[[T], bool]] = None) -> Optional[T]:
+            obj_type: type[T],
+            validator: Callable[[T], bool] | None = None) -> T | None:
         """find a child object of self node by type of obj.
         if not exist, return None.
         """
@@ -122,8 +121,8 @@ class UserObjTree:
                                               validator)
 
     def find(self,
-             obj_type: Type[T],
-             validator: Optional[Callable[[T], bool]] = None) -> T:
+             obj_type: type[T],
+             validator: Callable[[T], bool] | None = None) -> T:
         """find a child object of self by type of obj.
         if not exist, raise an error.
         """
@@ -145,21 +144,19 @@ class UserObjTree:
 
     def attach_update_tree_callback(self,
                                     func: Callable[[],
-                                                   Union[Coroutine[None, None,
-                                                                   None],
-                                                         None]]):
+                                                   Coroutine[None, None, None] | None]):
         self._objtree_update_tree_callback = func
 
 
 def find_tree_child_item_may_exist(
         root: UserObjTreeProtocol,
-        obj_type: Type[T],
-        node_type: Type[T_treeitem],
-        validator: Optional[Callable[[T], bool]] = None) -> Optional[T]:
+        obj_type: type[T],
+        node_type: type[T_treeitem],
+        validator: Callable[[T], bool] | None = None) -> T | None:
     obj_type_qnames = get_mro_qualnames_of_type(obj_type)
 
     childs_dict = root.get_childs()
-    res_foreach: List[UserObjTreeProtocol] = []
+    res_foreach: list[UserObjTreeProtocol] = []
 
     for k, v in childs_dict.items():
         v_type_qname = get_qualname_of_type(type(v))
@@ -181,11 +178,11 @@ def find_tree_child_item_may_exist(
 
 def _get_tree_child_items_recursive(
         root: UserObjTreeProtocol,
-        obj_type: Type[T],
-        node_type: Type[T_treeitem],
-        validator: Optional[Callable[[T], bool]] = None) -> List[T]:
+        obj_type: type[T],
+        node_type: type[T_treeitem],
+        validator: Callable[[T], bool] | None = None) -> list[T]:
     childs_dict = root.get_childs()
-    res: List[T] = []
+    res: list[T] = []
     # we use qualname to compare type, because type may be different
     # when we reload module which is quite often in GUI.
     obj_type_qnames = get_mro_qualnames_of_type(obj_type)
@@ -201,8 +198,8 @@ def _get_tree_child_items_recursive(
 
 
 def _check_node(node: UserObjTreeProtocol,
-                obj_type: Type[T],
-                validator: Optional[Callable[[T], bool]] = None):
+                obj_type: type[T],
+                validator: Callable[[T], bool] | None = None):
     obj_type_qnames = get_mro_qualnames_of_type(obj_type)
     # check root
     v_type_qname = get_qualname_of_type(type(node))
@@ -215,10 +212,10 @@ def _check_node(node: UserObjTreeProtocol,
 
 def get_tree_child_items(
         root: UserObjTreeProtocol,
-        obj_type: Type[T],
-        node_type: Type[T_treeitem],
-        validator: Optional[Callable[[T], bool]] = None) -> List[T]:
-    res: List[T] = []
+        obj_type: type[T],
+        node_type: type[T_treeitem],
+        validator: Callable[[T], bool] | None = None) -> list[T]:
+    res: list[T] = []
     if _check_node(root, obj_type, validator):
         res.append(root)  # type: ignore
     res += _get_tree_child_items_recursive(root, obj_type, node_type,
@@ -227,22 +224,22 @@ def get_tree_child_items(
 
 
 def find_tree_child_item(root: UserObjTreeProtocol,
-                         obj_type: Type[T],
-                         node_type: Type[T_treeitem],
-                         validator: Optional[Callable[[T], bool]] = None) -> T:
+                         obj_type: type[T],
+                         node_type: type[T_treeitem],
+                         validator: Callable[[T], bool] | None = None) -> T:
     res = find_tree_child_item_may_exist(root, obj_type, node_type, validator)
     assert res is not None, f"can't find type {obj_type} in root."
     return res
 
 
-def find(obj_type: Type[T],
-         validator: Optional[Callable[[T], bool]] = None) -> T:
+def find(obj_type: type[T],
+         validator: Callable[[T], bool] | None = None) -> T:
     """find a child object of current context node by type of obj.
     if not exist, raise an error.
     """
     ctx = get_objtree_context()
     assert ctx is not None
-    res: Optional[T] = None
+    res: T | None = None
     for node in ctx.nodes.values():
         if _check_node(node, obj_type, validator):
             return node  # type: ignore
@@ -256,14 +253,14 @@ def find(obj_type: Type[T],
 
 
 def find_may_exist(
-        obj_type: Type[T],
-        validator: Optional[Callable[[T], bool]] = None) -> Optional[T]:
+        obj_type: type[T],
+        validator: Callable[[T], bool] | None = None) -> T | None:
     """find a child object of current context node by type of obj.
     if not exist, return None.
     """
     ctx = get_objtree_context()
     assert ctx is not None
-    res: Optional[T] = None
+    res: T | None = None
     for node in ctx.nodes.values():
         if _check_node(node, obj_type, validator):
             return node  # type: ignore
@@ -276,8 +273,8 @@ def find_may_exist(
 
 
 def _apply_tree_child_items_recursive(
-        root: UserObjTree, name_parts: Tuple[str, ...],
-        apply_fn: Callable[[Tuple[str, ...], Any], None]) -> None:
+        root: UserObjTree, name_parts: tuple[str, ...],
+        apply_fn: Callable[[tuple[str, ...], Any], None]) -> None:
     childs_dict = root.get_childs()
     for k, v in childs_dict.items():
         if isinstance(v, UserObjTree):
@@ -288,7 +285,7 @@ def _apply_tree_child_items_recursive(
 
 
 def apply_tree_child_items(
-        root: UserObjTree, apply_fn: Callable[[Tuple[str, ...], Any],
+        root: UserObjTree, apply_fn: Callable[[tuple[str, ...], Any],
                                               None]) -> None:
     childs_dict = root.get_childs()
     for k, v in childs_dict.items():

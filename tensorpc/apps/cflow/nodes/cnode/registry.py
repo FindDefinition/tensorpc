@@ -28,25 +28,24 @@ class ComputeNodeBase(abc.ABC):
     @abc.abstractmethod
     def compute(
         self, *args, **kwargs
-    ) -> Union[Coroutine[None, None, Optional[Mapping[str, Any]]],
-               AsyncGenerator[Mapping[str, Any], None]]:
+    ) -> Coroutine[None, None, Mapping[str, Any] | None] | AsyncGenerator[Mapping[str, Any], None]:
         raise NotImplementedError
 
     def get_compute_func(self) -> Callable:
         return self.compute
 
-    def get_node_preview_layout(self, drafts: Any) -> Optional[mui.FlexBox]:
+    def get_node_preview_layout(self, drafts: Any) -> mui.FlexBox | None:
         return None
 
-    def get_node_detail_layout(self, drafts: Any) -> Optional[mui.FlexBox]:
+    def get_node_detail_layout(self, drafts: Any) -> mui.FlexBox | None:
         return None
 
-    def get_remote_preview_container(self) -> Optional[mui.FlexBox]:
+    def get_remote_preview_container(self) -> mui.FlexBox | None:
         """Compute flow will call this and set remote box as child of this container.
         """
         return None
 
-    def get_remote_detail_container(self) -> Optional[mui.FlexBox]:
+    def get_remote_detail_container(self) -> mui.FlexBox | None:
         """Compute flow will call this and set remote box as child of this container.
         """
         return None
@@ -69,50 +68,49 @@ class ComputeNodeFuncWrapper(ComputeNodeBase):
     def __init__(self, desc: "ComputeNodeDesc") -> None:
         self._desp = desc
         assert inspect.isfunction(desc.func), "func should be a function"
-        self._compute_func = desc.func 
+        self._compute_func = desc.func
 
     def compute(
         self, *args, **kwargs
-    ) -> Union[Coroutine[None, None, Optional[Mapping[str, Any]]],
-               AsyncGenerator[Mapping[str, Any], None]]:
+    ) -> Coroutine[None, None, Mapping[str, Any] | None] | AsyncGenerator[Mapping[str, Any], None]:
         raise NotImplementedError
 
     def get_compute_func(self):
         return self._compute_func
 
-    def get_node_preview_layout(self, drafts: Any) -> Optional[mui.FlexBox]:
+    def get_node_preview_layout(self, drafts: Any) -> mui.FlexBox | None:
         if self._desp.layout_creator is not None:
             return self._desp.layout_creator(drafts)
         return None
 
-    def get_node_detail_layout(self, drafts: Any) -> Optional[mui.FlexBox]:
+    def get_node_detail_layout(self, drafts: Any) -> mui.FlexBox | None:
         if self._desp.detail_layout_creator is not None:
             return self._desp.detail_layout_creator(drafts)
         return None
 
 @dataclasses.dataclass
 class ComputeNodeDesc:
-    func: Union[Callable, type[ComputeNodeBase]]
+    func: Callable | type[ComputeNodeBase]
     key: str
     name: str
     module_id: str
-    icon_cfg: Optional[mui.IconProps] = None
-    box_props: Optional[mui.FlexBoxProps] = None
-    resizer_props: Optional[flowui.NodeResizerProps] = None
-    layout_overflow: Optional[mui.OverflowType] = None
+    icon_cfg: mui.IconProps | None = None
+    box_props: mui.FlexBoxProps | None = None
+    resizer_props: flowui.NodeResizerProps | None = None
+    layout_overflow: mui.OverflowType | None = None
     is_dynamic_cls: bool = False
-    resource_desp: Optional[ResourceDesc] = None
+    resource_desp: ResourceDesc | None = None
     # static layout
     # remote layout is only allowed in class-based node.
-    layout_creator: Optional[Callable[[Any], mui.FlexBox]] = None
-    detail_layout_creator: Optional[Callable[[Any], mui.FlexBox]] = None
+    layout_creator: Callable[[Any], mui.FlexBox] | None = None
+    detail_layout_creator: Callable[[Any], mui.FlexBox] | None = None
     # state def
-    state_dcls: Optional[type] = None
+    state_dcls: type | None = None
     # options
     flags: ComputeNodeFlags = ComputeNodeFlags(0)
     # private executor
     # WARNING: node with private executor always run in local.
-    temp_executor_creator: Optional[Callable[[Any], Any]] = None
+    temp_executor_creator: Callable[[Any], Any] | None = None
     layout_in_remote: bool = False
 
     def get_resizer(self):
@@ -123,7 +121,7 @@ class ComputeNodeDesc:
             return resizer
         return None
 
-    def get_node_init_width_height(self) -> Optional[tuple[int, int]]:
+    def get_node_init_width_height(self) -> tuple[int, int] | None:
         if self.resizer_props is not None:
             if not isinstance(self.resizer_props.minWidth, int) or not isinstance(self.resizer_props.minHeight, int):
                 return None
@@ -132,16 +130,16 @@ class ComputeNodeDesc:
 
 class CustomNodeEditorContext:
 
-    def __init__(self, cfg: Optional[ComputeNodeDesc] = None) -> None:
+    def __init__(self, cfg: ComputeNodeDesc | None = None) -> None:
         self.cfg = cfg
 
 
 COMPUTE_FLOW_NODE_EDITOR_CONTEXT_VAR: contextvars.ContextVar[
-    Optional[CustomNodeEditorContext]] = contextvars.ContextVar(
+    CustomNodeEditorContext | None] = contextvars.ContextVar(
         "computeflow_node_editor_context", default=None)
 
 
-def get_node_editor_context() -> Optional[CustomNodeEditorContext]:
+def get_node_editor_context() -> CustomNodeEditorContext | None:
     return COMPUTE_FLOW_NODE_EDITOR_CONTEXT_VAR.get()
 
 
@@ -168,21 +166,19 @@ class ComputeNodeRegistry:
             self,
             func=None,
             *,
-            key: Optional[str] = None,
-            name: Optional[str] = None,
-            icon_cfg: Optional[mui.IconProps] = None,
-            resize_minmax_size: Optional[tuple[tuple[int, int],
-                                               Optional[tuple[int,
-                                                              int]]]] = None,
-            box_props: Optional[mui.FlexBoxProps] = None,
-            resizer_props: Optional[flowui.NodeResizerProps] = None,
-            layout_overflow: Optional[mui.OverflowType] = None,
-            layout_creator: Optional[Callable[[Any], mui.FlexBox]] = None,
-            detail_layout_creator: Optional[Callable[[Any], mui.FlexBox]] = None,
-            resource_desp: Optional[ResourceDesc] = None,
-            state_dcls: Optional[type] = None,
+            key: str | None = None,
+            name: str | None = None,
+            icon_cfg: mui.IconProps | None = None,
+            resize_minmax_size: tuple[tuple[int, int], tuple[int, int] | None] | None = None,
+            box_props: mui.FlexBoxProps | None = None,
+            resizer_props: flowui.NodeResizerProps | None = None,
+            layout_overflow: mui.OverflowType | None = None,
+            layout_creator: Callable[[Any], mui.FlexBox] | None = None,
+            detail_layout_creator: Callable[[Any], mui.FlexBox] | None = None,
+            resource_desp: ResourceDesc | None = None,
+            state_dcls: type | None = None,
             flags: ComputeNodeFlags = ComputeNodeFlags(0),
-            temp_executor_creator: Optional[Callable[[Any], Any]] = None) -> Union[T, Callable[[T], T]]:
+            temp_executor_creator: Callable[[Any], Any] | None = None) -> T | Callable[[T], T]:
 
         def wrapper(func: T) -> T:
             assert inspect.isclass(func) or inspect.isfunction(
@@ -219,7 +215,7 @@ class ComputeNodeRegistry:
                     if max_size is not None:
                         resizer_props_.maxWidth = max_size[0]
                         resizer_props_.maxHeight = max_size[1]
-            node_cfg = ComputeNodeDesc(func=func, 
+            node_cfg = ComputeNodeDesc(func=func,
                                          key=key_,
                                          name=name_,
                                          icon_cfg=icon_cfg,
@@ -273,20 +269,19 @@ NODE_REGISTRY = ComputeNodeRegistry()
 def register_compute_node(
         func=None,
         *,
-        key: Optional[str] = None,
-        name: Optional[str] = None,
-        icon_cfg: Optional[mui.IconProps] = None,
-        resize_minmax_size: Optional[tuple[tuple[int, int],
-                                           Optional[tuple[int, int]]]] = None,
-        box_props: Optional[mui.FlexBoxProps] = None,
-        resizer_props: Optional[flowui.NodeResizerProps] = None,
-        layout_overflow: Optional[mui.OverflowType] = None,
-        layout_creator: Optional[Callable[[Any], mui.FlexBox]] = None,
-        detail_layout_creator: Optional[Callable[[Any], mui.FlexBox]] = None,
-        resource_desp: Optional[ResourceDesc] = None,
-        state_dcls: Optional[type] = None,
+        key: str | None = None,
+        name: str | None = None,
+        icon_cfg: mui.IconProps | None = None,
+        resize_minmax_size: tuple[tuple[int, int], tuple[int, int] | None] | None = None,
+        box_props: mui.FlexBoxProps | None = None,
+        resizer_props: flowui.NodeResizerProps | None = None,
+        layout_overflow: mui.OverflowType | None = None,
+        layout_creator: Callable[[Any], mui.FlexBox] | None = None,
+        detail_layout_creator: Callable[[Any], mui.FlexBox] | None = None,
+        resource_desp: ResourceDesc | None = None,
+        state_dcls: type | None = None,
         flags: ComputeNodeFlags = ComputeNodeFlags(0),
-        temp_executor_creator: Optional[Callable[[Any], Any]] = None):
+        temp_executor_creator: Callable[[Any], Any] | None = None):
     editor_ctx = get_node_editor_context()
     if editor_ctx is None:
         assert key is not None, "you must provide a GLOBAL unique key for the node to make sure code of node can be moved."
@@ -319,10 +314,10 @@ class ComputeNodeRuntime:
     # required by scheduler
     inp_handles: list[AnnoHandle]
     out_handles: list[AnnoHandle]
-    executor: Optional[Any] = None # TODO find a way to replace Any with real type
+    executor: Any | None = None # TODO find a way to replace Any with real type
     impl_code: str = ""
     # remote executor that stores current node instance.
-    remote_executor: Optional[Any] = None
+    remote_executor: Any | None = None
 
     def has_private_exec(self):
         return self.cfg.temp_executor_creator is not None

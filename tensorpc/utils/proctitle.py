@@ -4,7 +4,7 @@ import psutil
 
 from tensorpc.constants import TENSORPC_SERVER_PROCESS_NAME_PREFIX
 from tensorpc.core import BuiltinServiceProcType
-from tensorpc.core.tree_id import UniqueTreeId 
+from tensorpc.core.tree_id import UniqueTreeId
 import dataclasses
 
 @dataclasses.dataclass
@@ -14,7 +14,7 @@ class TensorpcServerProcessMeta:
     type: BuiltinServiceProcType
     args: list[str]
 
-def list_all_tensorpc_server_in_machine(target_proc_type: Optional[Union[set[BuiltinServiceProcType], BuiltinServiceProcType]] = None, parent_pid: Optional[int] = None):
+def list_all_tensorpc_server_in_machine(target_proc_type: set[BuiltinServiceProcType] | BuiltinServiceProcType | None = None, parent_pid: int | None = None):
     # format: __tensorpc_server-unique_id
     if target_proc_type is not None:
         if isinstance(target_proc_type, BuiltinServiceProcType):
@@ -36,7 +36,7 @@ def list_all_tensorpc_server_in_machine(target_proc_type: Optional[Union[set[Bui
                 uid_obj = UniqueTreeId(uid_encoded)
                 proc_type = BuiltinServiceProcType(int(uid_obj.parts[0]))
                 res.append(TensorpcServerProcessMeta(proc.info["pid"], proc_name, proc_type, uid_obj.parts[1:]))
-                continue 
+                continue
             if proc_cmdline and proc_cmdline[0].startswith(TENSORPC_SERVER_PROCESS_NAME_PREFIX):
                 proc_name = proc_cmdline[0]
                 first_split = proc_name.find("-")
@@ -44,7 +44,7 @@ def list_all_tensorpc_server_in_machine(target_proc_type: Optional[Union[set[Bui
                 uid_obj = UniqueTreeId(uid_encoded)
                 proc_type = BuiltinServiceProcType(int(uid_obj.parts[0]))
                 res.append(TensorpcServerProcessMeta(proc.info["pid"], proc_name, proc_type, uid_obj.parts[1:]))
-        
+
         except:
             traceback.print_exc()
             continue

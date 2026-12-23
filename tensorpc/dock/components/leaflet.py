@@ -47,10 +47,9 @@ class MapContainerBase(ContainerBase[T_container_props, T_child]):
     pass
 
 
-_CORO_NONE = Union[Coroutine[None, None, None], None]
+_CORO_NONE = Coroutine[None, None, None] | None
 
-MapComponentType: TypeAlias = Union[MapComponentBase, MapContainerBase,
-                                    Fragment]
+MapComponentType: TypeAlias = MapComponentBase | MapContainerBase | Fragment
 
 
 class MapEventType(enum.Enum):
@@ -63,15 +62,15 @@ class MapEventBase:
     def __init__(self, type: MapEventType) -> None:
         self.type = type
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {"type": self.type.value}
 
 
 class MapEventFlyTo(MapEventBase):
 
     def __init__(self,
-                 center: Tuple[NumberType, NumberType],
-                 zoom: Optional[NumberType] = None) -> None:
+                 center: tuple[NumberType, NumberType],
+                 zoom: NumberType | None = None) -> None:
         super().__init__(MapEventType.FlyTo)
         self.center = center
         self.zoom = zoom
@@ -102,13 +101,13 @@ class MapContainerProps(ContainerBaseProps, FlexBoxProps):
     pass
 
 
-MapLayoutType = Union[List[MapComponentType], Dict[str, MapComponentType]]
+MapLayoutType = list[MapComponentType] | dict[str, MapComponentType]
 
 
 class MapContainer(MUIContainerBase[MapContainerProps, MapComponentType]):
 
     def __init__(self,
-                 center: Tuple[NumberType, NumberType],
+                 center: tuple[NumberType, NumberType],
                  zoom: NumberType,
                  children: MapLayoutType,
                  inited: bool = False) -> None:
@@ -134,8 +133,8 @@ class MapContainer(MUIContainerBase[MapContainerProps, MapComponentType]):
         await handle_raw_event(ev, self, just_run=True)
 
     async def fly_to(self,
-                     center: Tuple[NumberType, NumberType],
-                     zoom: Optional[NumberType] = None):
+                     center: tuple[NumberType, NumberType],
+                     zoom: NumberType | None = None):
         ev = MapEventFlyTo(center, zoom)
         return await self.send_and_wait(self.create_comp_event(ev.to_dict()))
 
@@ -156,7 +155,7 @@ class MapContainer(MUIContainerBase[MapContainerProps, MapComponentType]):
 
 @dataclasses.dataclass
 class TileLayerProps(BasicProps):
-    attribution: Union[Undefined, str] = undefined
+    attribution: Undefined | str = undefined
     url: str = ""
 
 
@@ -188,36 +187,32 @@ class TileLayer(MapComponentBase[TileLayerProps]):
 
 @dataclasses.dataclass
 class PathOptions:
-    stroke: Union[Undefined, bool] = undefined
-    color: Union[Undefined, str] = undefined
-    weight: Union[Undefined, NumberType] = undefined
-    opacity: Union[Undefined, NumberType] = undefined
-    lineCap: Union[Undefined, Literal['butt', 'round', 'square',
-                                      'inherit']] = undefined
-    lineJoin: Union[Undefined, Literal['miter', 'round', 'bevel',
-                                       'inherit']] = undefined
-    dashArray: Union[Undefined, str, List[NumberType]] = undefined
-    dashOffset: Union[Undefined, str] = undefined
-    fill: Union[Undefined, bool] = undefined
-    fillColor: Union[Undefined, str] = undefined
-    fillOpacity: Union[Undefined, NumberType] = undefined
-    fillRule: Union[Undefined, Literal['nonzero', 'evenodd',
-                                       'inherit']] = undefined
+    stroke: Undefined | bool = undefined
+    color: Undefined | str = undefined
+    weight: Undefined | NumberType = undefined
+    opacity: Undefined | NumberType = undefined
+    lineCap: Undefined | Literal['butt', 'round', 'square', 'inherit'] = undefined
+    lineJoin: Undefined | Literal['miter', 'round', 'bevel', 'inherit'] = undefined
+    dashArray: Undefined | str | list[NumberType] = undefined
+    dashOffset: Undefined | str = undefined
+    fill: Undefined | bool = undefined
+    fillColor: Undefined | str = undefined
+    fillOpacity: Undefined | NumberType = undefined
+    fillRule: Undefined | Literal['nonzero', 'evenodd', 'inherit'] = undefined
 
 
 @dataclasses.dataclass
 class TooltipProps(ContainerBaseProps):
-    sticky: Union[bool, Undefined] = undefined
-    opacity: Union[NumberType, Undefined] = undefined
-    direction: Union[Literal['right', 'left', 'top', 'bottom', 'center',
-                             'auto'], Undefined] = undefined
+    sticky: bool | Undefined = undefined
+    opacity: NumberType | Undefined = undefined
+    direction: Literal['right', 'left', 'top', 'bottom', 'center', 'auto'] | Undefined = undefined
 
 
 class Tooltip(MapContainerBase[TooltipProps, MUIComponentType]):
 
     def __init__(
         self,
-        children: Dict[str, MUIComponentType],
+        children: dict[str, MUIComponentType],
     ) -> None:
         super().__init__(UIType.LeafletTooltip,
                          TooltipProps,
@@ -243,7 +238,7 @@ class Popup(MapContainerBase[PopupProps, MUIComponentType]):
 
     def __init__(
         self,
-        children: Dict[str, MUIComponentType],
+        children: dict[str, MUIComponentType],
     ) -> None:
         super().__init__(UIType.LeafletPopup, PopupProps, _children=children)
 
@@ -258,13 +253,12 @@ class Popup(MapContainerBase[PopupProps, MUIComponentType]):
         return self._update_props_base(propcls)
 
 
-MapElementChildType: TypeAlias = Union[Tooltip, Popup]
+MapElementChildType: TypeAlias = Tooltip | Popup
 
 
 @dataclasses.dataclass
 class PolylineProps(ContainerBaseProps, PathOptions):
-    positions: Union[List[Tuple[NumberType, NumberType]],
-                     Undefined] = undefined
+    positions: list[tuple[NumberType, NumberType]] | Undefined = undefined
 
 
 class Polyline(MapContainerBase[PolylineProps, MapElementChildType]):
@@ -272,9 +266,8 @@ class Polyline(MapContainerBase[PolylineProps, MapElementChildType]):
     def __init__(
         self,
         color: str = "black",
-        positions: Union[List[Tuple[NumberType, NumberType]],
-                         Undefined] = undefined,
-        children: Optional[Dict[str, MapElementChildType]] = None,
+        positions: list[tuple[NumberType, NumberType]] | Undefined = undefined,
+        children: dict[str, MapElementChildType] | None = None,
     ) -> None:
         super().__init__(UIType.LeafletPolyline,
                          PolylineProps,
@@ -299,23 +292,23 @@ class Polyline(MapContainerBase[PolylineProps, MapElementChildType]):
         propcls = self.propcls
         return self._update_props_base(propcls)
 
-    async def update_positions(self, positions: List[Tuple[NumberType,
+    async def update_positions(self, positions: list[tuple[NumberType,
                                                            NumberType]]):
         await self.send_and_wait(self.update_event(positions=positions))
 
 
 @dataclasses.dataclass
 class CircleProps(ContainerBaseProps, PathOptions):
-    center: Union[Tuple[NumberType, NumberType], Undefined] = undefined
-    radius: Union[Undefined, NumberType] = undefined
+    center: tuple[NumberType, NumberType] | Undefined = undefined
+    radius: Undefined | NumberType = undefined
 
 
 class Circle(MapContainerBase[CircleProps, MapElementChildType]):
 
     def __init__(
             self,
-            center: Tuple[NumberType, NumberType],
-            children: Optional[Dict[str, MapElementChildType]] = None) -> None:
+            center: tuple[NumberType, NumberType],
+            children: dict[str, MapElementChildType] | None = None) -> None:
         super().__init__(UIType.LeafletCircle, CircleProps, _children=children)
         self.props.center = center
 
@@ -332,16 +325,16 @@ class Circle(MapContainerBase[CircleProps, MapElementChildType]):
 
 @dataclasses.dataclass
 class CircleMarkerProps(ContainerBaseProps, PathOptions):
-    center: Union[Tuple[NumberType, NumberType], Undefined] = undefined
-    radius: Union[Undefined, NumberType] = undefined
+    center: tuple[NumberType, NumberType] | Undefined = undefined
+    radius: Undefined | NumberType = undefined
 
 
 class CircleMarker(MapContainerBase[CircleMarkerProps, MapElementChildType]):
 
     def __init__(self,
-                 center: Tuple[NumberType, NumberType],
-                 children: Dict[str, MapElementChildType],
-                 callback: Optional[Callable[[], _CORO_NONE]] = None) -> None:
+                 center: tuple[NumberType, NumberType],
+                 children: dict[str, MapElementChildType],
+                 callback: Callable[[], _CORO_NONE] | None = None) -> None:
         super().__init__(UIType.LeafletCircleMarker,
                          CircleMarkerProps,
                          _children=children,
@@ -368,17 +361,17 @@ class CircleMarker(MapContainerBase[CircleMarkerProps, MapElementChildType]):
 
 @dataclasses.dataclass
 class MarkerProps(ContainerBaseProps):
-    position: Union[Tuple[NumberType, NumberType], Undefined] = undefined
-    opacity: Union[NumberType, Undefined] = undefined
-    title: Union[str, Undefined] = undefined
+    position: tuple[NumberType, NumberType] | Undefined = undefined
+    opacity: NumberType | Undefined = undefined
+    title: str | Undefined = undefined
 
 
 class Marker(MapContainerBase[MarkerProps, MapElementChildType]):
 
     def __init__(self,
-                 position: Tuple[NumberType, NumberType],
-                 children: Dict[str, MapElementChildType],
-                 callback: Optional[Callable[[], _CORO_NONE]] = None) -> None:
+                 position: tuple[NumberType, NumberType],
+                 children: dict[str, MapElementChildType],
+                 callback: Callable[[], _CORO_NONE] | None = None) -> None:
         super().__init__(UIType.LeafletMarker,
                          MarkerProps,
                          _children=children,

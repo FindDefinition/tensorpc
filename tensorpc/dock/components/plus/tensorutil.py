@@ -5,7 +5,7 @@ import numpy as np
 from typing_extensions import Literal, Self
 
 
-def _try_cast_tensor_dtype(obj: Any) -> Optional[np.dtype]:
+def _try_cast_tensor_dtype(obj: Any) -> np.dtype | None:
     try:
         if isinstance(obj, np.ndarray):
             return obj.dtype
@@ -40,7 +40,7 @@ def _get_tensor_type(obj):
         return TensorType.Unknown
 
 
-def _cast_tensor_to_np(obj: Any) -> Optional[np.ndarray]:
+def _cast_tensor_to_np(obj: Any) -> np.ndarray | None:
     if isinstance(obj, np.ndarray):
         return obj
     elif get_qualname_of_type(type(obj)) == TensorType.TVTensor.value:
@@ -60,7 +60,7 @@ def _np_pooling(mat, ksize, method='max', pad=True):
     https://stackoverflow.com/questions/42463172/how-to-perform-max-mean-pooling-on-a-2d-array-using-numpy
     <mat>: ndarray, input array to pool.
     <ksize>: tuple of 2, kernel size in (ky, kx).
-    <method>: str, 'max for max-pooling, 
+    <method>: str, 'max for max-pooling,
                    'mean' for mean-pooling.
     <pad>: bool, pad <mat> or not. If no pad, output has size
            n//f, n being <mat> size, f being kernel size.
@@ -178,7 +178,7 @@ class TensorContainer:
         return res, ksize
 
 
-def get_tensor_container(obj) -> Optional[TensorContainer]:
+def get_tensor_container(obj) -> TensorContainer | None:
     type = _get_tensor_type(obj)
     if type == TensorType.Unknown:
         return None

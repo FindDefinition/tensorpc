@@ -7,7 +7,7 @@ from typing import Any, Optional, Union
 from tensorpc.core.asyncclient import AsyncRemoteObject
 from tensorpc.core.client import RemoteObject
 from tensorpc.core import BuiltinServiceKeys, core_io
-import numpy as np 
+import numpy as np
 from tensorpc.apps.collections.serv.kvstore import SharedArraySegmentsDesc, SharedArraySegmentDesc, SharedArraySegmentsLimitedDesc, TensorInfo
 from tensorpc.protos_export import rpc_message_pb2 as rpc_msg_pb2
 
@@ -21,7 +21,7 @@ class ShmKVStoreClientBase:
 
     def get_all_keys(self):
         return self._robj.remote_call(f"{self._serv_key}.get_all_keys")
-    
+
     def get_all_key_to_meta(self):
         return self._robj.remote_call(f"{self._serv_key}.get_all_key_to_meta")
 
@@ -33,7 +33,7 @@ class ShmKVStoreClientBase:
 
     def has_item(self, key: str) -> bool:
         return self._robj.remote_call(f"{self._serv_key}.has_item", key)
-    
+
     def get_item_type(self, key: str):
         return self._robj.remote_call(f"{self._serv_key}.get_item_type", key)
 
@@ -42,7 +42,7 @@ class ShmKVStoreClientBase:
 
 class ShmKVStoreClient(ShmKVStoreClientBase):
 
-    def store_array_tree(self, key: str, arr_tree: Any, metadata: Optional[Any] = None):
+    def store_array_tree(self, key: str, arr_tree: Any, metadata: Any | None = None):
         variables, treespec = core_io.extract_arrays_from_data(arr_tree, (np.ndarray,))
         arr_descs = [TensorInfo(a.shape, a.dtype, None) for a in variables] # type: ignore
         segments_desc: SharedArraySegmentsDesc = self._robj.remote_call(f"{self._serv_key}.get_or_create_shared_array_segments", key, arr_descs)
@@ -66,7 +66,7 @@ class ShmKVStoreClient(ShmKVStoreClientBase):
             variables = [segments.get_array_view(i) for i in range(len(segments))]
             segments.close_in_remote()
         res = core_io.put_arrays_to_data(variables, treespec)
-        return res 
+        return res
 
 _ITEMSIZE_TO_NP_DTYPE = {
     1: np.dtype(np.uint8),
@@ -93,7 +93,7 @@ def _get_tensor_info_from_tensor(tensor: Any):
     if isinstance(tensor, DTensor):
         tensor = tensor.to_local()
     np_dtype = _torch_dtype_to_np_dtype_size_equal(tensor.dtype)
-    th_meta = tensor.dtype 
+    th_meta = tensor.dtype
     return tensor, TensorInfo(list(tensor.shape), np_dtype, th_meta)
 
 def _extract_tensor_descs_from_variables(variables: Any):
@@ -113,7 +113,7 @@ def _validate_load_tensor_tree(arr_descs: list[TensorInfo], segment_descs: Seque
     if len(arr_descs) != len(segment_descs):
         raise ValueError(f"arr_descs and segment_descs length not match.")
     for i, info in enumerate(arr_descs):
-        shape, dtype, meta = info.shape, info.dtype, info.meta            
+        shape, dtype, meta = info.shape, info.dtype, info.meta
         seg = segment_descs[i]
         assert seg.meta == meta
         seg_byte_size = np.prod(shape) * np.dtype(dtype).itemsize
@@ -122,7 +122,7 @@ def _validate_load_tensor_tree(arr_descs: list[TensorInfo], segment_descs: Seque
             raise ValueError(f"{info} already allocated with different byte length.")
 
 class ShmKVStoreTensorClient(ShmKVStoreClientBase):
-    def store_tensor_tree(self, key: str, arr_tree: Any, metadata: Optional[Any] = None, removed_keys: Optional[set[str]] = None, stream: Optional[Any] = None):
+    def store_tensor_tree(self, key: str, arr_tree: Any, metadata: Any | None = None, removed_keys: set[str] | None = None, stream: Any | None = None):
         import torch
         from torch.distributed.tensor import DTensor
         variables, arr_descs, treespec = _extract_tensor_descs(arr_tree)
@@ -142,7 +142,7 @@ class ShmKVStoreTensorClient(ShmKVStoreClientBase):
                         if isinstance(a, DTensor):
                             a = a.to_local()
                         meta = arr_descs[i].meta
-                        assert meta is not None 
+                        assert meta is not None
                         s_np = segments.get_array_view(i)
                         s_th = torch.from_numpy(s_np).view(meta)
                         s_th.copy_(a)
@@ -154,7 +154,7 @@ class ShmKVStoreTensorClient(ShmKVStoreClientBase):
         # send tree spec
         self._robj.remote_call(f"{self._serv_key}.set_item_treespec", key, treespec, arr_descs, metadata, rpc_flags=rpc_msg_pb2.Pickle)
 
-    def get_tensor_tree(self, key: str, device: Optional[Any] = None):
+    def get_tensor_tree(self, key: str, device: Any | None = None):
         import torch
         treespec = self._robj.remote_call(f"{self._serv_key}.get_item_treespec", key, rpc_flags=rpc_msg_pb2.Pickle)
         segments_desc: SharedArraySegmentsDesc = self._robj.remote_call(f"{self._serv_key}.get_item_segment_descs", key)
@@ -164,7 +164,7 @@ class ShmKVStoreTensorClient(ShmKVStoreClientBase):
         try:
             for i, segment_desc in enumerate(segments.descs):
                 s_np = segments.get_array_view(i)
-                assert segment_desc.meta is not None 
+                assert segment_desc.meta is not None
                 if device is not None:
                     s_th = torch.from_numpy(s_np).view(segment_desc.meta).to(device)
                 else:
@@ -175,7 +175,7 @@ class ShmKVStoreTensorClient(ShmKVStoreClientBase):
             torch.cuda.synchronize()
             segments.close_in_remote()
         res = core_io.put_arrays_to_data(variables, treespec)
-        return res 
+        return res
 
     def load_tensor_tree(self, key: str, arr_tree: Any):
         import torch
@@ -187,7 +187,7 @@ class ShmKVStoreTensorClient(ShmKVStoreClientBase):
             with torch.no_grad():
                 for i, segment_desc in enumerate(segments.descs):
                     s_np = segments.get_array_view(i)
-                    assert segment_desc.meta is not None 
+                    assert segment_desc.meta is not None
                     s_th = torch.from_numpy(s_np).view(segment_desc.meta)
                     v = variables[i]
                     assert isinstance(v, torch.Tensor)
@@ -200,7 +200,7 @@ class ShmKVStoreTensorClient(ShmKVStoreClientBase):
 
 
 class ShmTrOnlyKVStoreTensorClient(ShmKVStoreClientBase):
-    """Shm KVStore client for tensor only. 
+    """Shm KVStore client for tensor only.
 
     This client only use shm for transfer tensor data, weights are stored in regular memory.
     """
@@ -214,7 +214,7 @@ class ShmTrOnlyKVStoreTensorClient(ShmKVStoreClientBase):
                 break
             yield item
 
-    def store_tensor_tree(self, key: str, arr_tree: Any, metadata: Optional[Any] = None, removed_keys: Optional[set[str]] = None, stream: Optional[Any] = None):
+    def store_tensor_tree(self, key: str, arr_tree: Any, metadata: Any | None = None, removed_keys: set[str] | None = None, stream: Any | None = None):
         import torch
         from torch.distributed.tensor import DTensor
         variables, arr_descs, treespec = _extract_tensor_descs(arr_tree)
@@ -224,7 +224,7 @@ class ShmTrOnlyKVStoreTensorClient(ShmKVStoreClientBase):
             for data in self._robj.bi_stream(f"{self._serv_key}.receive_stream", self._bistream_q(q), key, treespec, arr_descs, metadata, removed_keys):
                 if data is None:
                     q.put(None)
-                    continue 
+                    continue
                 assert isinstance(data, SharedArraySegmentsLimitedDesc)
                 segments = data.get_segments()
                 for i, desc in enumerate(segments.descs):
@@ -235,7 +235,7 @@ class ShmTrOnlyKVStoreTensorClient(ShmKVStoreClientBase):
                     partial_info = desc.partial_info
                     # TODO support non-contiguous tensor
                     assert a.is_contiguous()
-                    assert partial_info is not None 
+                    assert partial_info is not None
                     a_partial = a.view(-1).view(torch.uint8)[partial_info.start:partial_info.start + partial_info.length]
                     arr_view_raw = segments.get_array_view_raw(i)
                     s_th = torch.from_numpy(arr_view_raw)
@@ -244,7 +244,7 @@ class ShmTrOnlyKVStoreTensorClient(ShmKVStoreClientBase):
                 segments.close_in_remote()
                 q.put(0)
 
-    def get_tensor_tree(self, key: str, device: Optional[Any] = None):
+    def get_tensor_tree(self, key: str, device: Any | None = None):
         import torch
         treespec = self._robj.remote_call(f"{self._serv_key}.get_item_treespec", key, rpc_flags=rpc_msg_pb2.Pickle)
         variables = []
@@ -252,19 +252,19 @@ class ShmTrOnlyKVStoreTensorClient(ShmKVStoreClientBase):
         q.put(0)
         q_put_cnt = 1
         with torch.no_grad():
-            cur_partial_tensor: Optional[torch.Tensor] = None
-            cur_partial_tensor_view: Optional[torch.Tensor] = None
+            cur_partial_tensor: torch.Tensor | None = None
+            cur_partial_tensor_view: torch.Tensor | None = None
             total_time = 0
             for data in self._robj.bi_stream(f"{self._serv_key}.send_stream", self._bistream_q(q), key):
                 if data is None:
                     q.put(None)
-                    continue 
+                    continue
                     # break
                 t = time.time()
                 assert isinstance(data, SharedArraySegmentsLimitedDesc)
                 segments = data.get_segments()
                 for i, segment_desc in enumerate(segments.descs):
-                    assert segment_desc.meta is not None 
+                    assert segment_desc.meta is not None
                     data_raw = segments.get_array_view_raw(i)
                     partial_info = segment_desc.get_partial_info_checked()
                     if partial_info.start != 0:
@@ -286,7 +286,7 @@ class ShmTrOnlyKVStoreTensorClient(ShmKVStoreClientBase):
         # print("client total time", total_time)
         # print("q_put_cnt", q_put_cnt)
         res = core_io.put_arrays_to_data(variables, treespec, _JSON_INDEX_KEY)
-        return res 
+        return res
 
     def _path_to_str(self, path: tuple[Any, ...]):
         from torch.utils import _pytree as pytree
@@ -359,7 +359,7 @@ class ShmTrOnlyKVStoreTensorClient(ShmKVStoreClientBase):
             for data in self._robj.bi_stream(f"{self._serv_key}.send_stream", self._bistream_q(q), key):
                 if data is None:
                     q.put(None)
-                    continue 
+                    continue
                 assert isinstance(data, SharedArraySegmentsLimitedDesc)
                 segments = data.get_segments()
 
@@ -376,7 +376,7 @@ class ShmTrOnlyKVStoreTensorClient(ShmKVStoreClientBase):
                     partial_info = segment_desc.partial_info
                     # TODO support non-contiguous tensor
                     assert v.is_contiguous()
-                    assert partial_info is not None 
+                    assert partial_info is not None
                     v_partial = v.view(-1).view(torch.uint8)[partial_info.start:partial_info.start + partial_info.length]
                     s_th = torch.from_numpy(arr_view_raw)
                     v_partial.copy_(s_th)
@@ -394,7 +394,7 @@ class ShmKVStoreAsyncClient:
     async def get_item_type(self, key: str):
         return await self._robj.remote_call(f"{self._serv_key}.get_item_type", key)
 
-    async def store_array_tree(self, key: str, arr_tree: Any, metadata: Optional[Any] = None):
+    async def store_array_tree(self, key: str, arr_tree: Any, metadata: Any | None = None):
         variables, treespec = core_io.extract_arrays_from_data(arr_tree, (np.ndarray,))
         arr_descs = [TensorInfo(a.shape, a.dtype, None) for a in variables] # type: ignore
         segments_desc: SharedArraySegmentsDesc = await self._robj.remote_call(f"{self._serv_key}.get_or_create_shared_array_segments", key, arr_descs)
@@ -418,7 +418,7 @@ class ShmKVStoreAsyncClient:
             variables = [segments.get_array_view(i) for i in range(len(segments))]
             segments.close_in_remote()
         res = core_io.put_arrays_to_data(variables, treespec)
-        return res 
+        return res
 
     async def remove_array_tree(self, key: str):
         return await self.remove_items([key])

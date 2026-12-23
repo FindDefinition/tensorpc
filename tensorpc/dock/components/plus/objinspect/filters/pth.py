@@ -1,8 +1,8 @@
 import enum
 from ..treefilter import TreeExpandFilter
-from tensorpc.dock.components import mui 
-from typing import Any, Optional 
-import sys 
+from tensorpc.dock.components import mui
+from typing import Any, Optional
+import sys
 
 class PthExpandActions(enum.Enum):
     WEIGHTS = "Expand Weights"
@@ -35,7 +35,7 @@ class PthModuleExpandFilter(TreeExpandFilter):
             if sys.modules.get("torch") is not None:
                 import torch
                 if isinstance(obj, torch.nn.Module):
-                    return False 
+                    return False
         return True
 
     def should_keep(self, obj: Any, menu_item_id: str):
@@ -48,10 +48,10 @@ class PthModuleExpandFilter(TreeExpandFilter):
                     all_params = list(obj.parameters())
                     return len(all_params) > 0
                 if isinstance(obj, (torch.nn.Module, torch.Tensor)):
-                    return True 
-        return False 
+                    return True
+        return False
 
-    def expand_dict(self, obj: Any) -> Optional[dict]:
+    def expand_dict(self, obj: Any) -> dict | None:
         """expand object which is cared type. if None, use default expand.
         """
         if sys.modules.get("torch") is not None:

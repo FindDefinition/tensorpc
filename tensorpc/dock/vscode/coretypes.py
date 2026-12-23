@@ -3,10 +3,10 @@ from tensorpc.dock.jsonlike import JsonLikeNode, as_dict_no_undefined, Undefined
 from typing import (TYPE_CHECKING, Any, AsyncGenerator, Awaitable, Callable,
                     Coroutine, Dict, Generic, Iterable, List, Optional, Set,
                     Tuple, Type, TypeVar, Union)
-import enum 
+import enum
 from tensorpc.core import dataclass_dispatch
 
-from pathlib import Path 
+from pathlib import Path
 
 class VscodeTensorpcMessageType(enum.IntEnum):
     UpdateActiveTab = 0
@@ -45,12 +45,12 @@ class VscodeTensorpcMessage:
     type: VscodeTensorpcMessageType
     currentUri: str
     workspaceUri: str
-    selections: Optional[List[Selection]] = None
-    selectedCode: Optional[str] = None
+    selections: list[Selection] | None = None
+    selectedCode: str | None = None
 
     def get_workspace_path(self):
         if self.workspaceUri == "":
-            return None 
+            return None
         # workspaceUri: file:///home/xxx/xxx/xxx
         if self.workspaceUri.startswith("file://"):
             return Path(self.workspaceUri[7:])
@@ -64,7 +64,7 @@ class VscodeTensorpcQuery:
 
     def get_workspace_path(self):
         if self.workspaceUri == "":
-            return None 
+            return None
         # workspaceUri: file:///home/xxx/xxx/xxx
         if self.workspaceUri.startswith("file://"):
             return Path(self.workspaceUri[7:])
@@ -73,36 +73,36 @@ class VscodeTensorpcQuery:
 @dataclass_dispatch.dataclass
 class VscodeTraceItem:
     qualname: str
-    childs: List["VscodeTraceItem"]
+    childs: list["VscodeTraceItem"]
     path: str
     lineno: int
     duration: float = -1
-    timestamp: Union[int, Undefined] = undefined
-    rootKey: Union[str, Undefined] = undefined
-    callerPath: Union[str, Undefined] = undefined
-    callerLineno: Union[int, Undefined] = undefined
+    timestamp: int | Undefined = undefined
+    rootKey: str | Undefined = undefined
+    callerPath: str | Undefined = undefined
+    callerLineno: int | Undefined = undefined
 
 @dataclass_dispatch.dataclass
 class VscodeTraceQuery:
-    timestamp: Union[int, Undefined] = undefined
-    rootKey: Union[str, Undefined] = undefined
+    timestamp: int | Undefined = undefined
+    rootKey: str | Undefined = undefined
 
 @dataclass_dispatch.dataclass
 class VscodeTraceQueries:
-    queries: List[VscodeTraceQuery]
+    queries: list[VscodeTraceQuery]
 
 
 @dataclass_dispatch.dataclass
 class VscodeTraceQueryResult:
-    updates: List[VscodeTraceItem]
-    deleted: List[str]
+    updates: list[VscodeTraceItem]
+    deleted: list[str]
 
 @dataclass_dispatch.dataclass
 class VscodeBreakpoint:
-    uri: str 
+    uri: str
     path: str
-    line: int 
-    character: int 
-    enabled: bool 
-    lineText: Optional[str] = None
+    line: int
+    character: int
+    enabled: bool
+    lineText: str | None = None
 

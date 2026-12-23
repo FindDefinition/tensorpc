@@ -10,6 +10,6 @@ except ImportError:
 def rprint(*objects: Any,
            sep: str = " ",
            end: str = "\n",
-           file: Optional[IO[str]] = None,
+           file: IO[str] | None = None,
            flush: bool = False):
     return __rprint(*objects, sep=sep, end=end, file=file, flush=flush)

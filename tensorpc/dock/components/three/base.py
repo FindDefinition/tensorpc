@@ -39,15 +39,13 @@ from tensorpc.core.datamodel import typemetas
 if TYPE_CHECKING:
     from .uikit import Root, Fullscreen
 
-_CORO_NONE: TypeAlias = Union[Coroutine[None, None, None], None]
-_CORO_ANY: TypeAlias = Union[Coroutine[Any, None, None], Any]
+_CORO_NONE: TypeAlias = Coroutine[None, None, None] | None
+_CORO_ANY: TypeAlias = Coroutine[Any, None, None] | Any
 
-CORO_NONE: TypeAlias = Union[Coroutine[None, None, None], None]
+CORO_NONE: TypeAlias = Coroutine[None, None, None] | None
 
-ThreeLayoutType: TypeAlias = Union[Sequence["ThreeComponentType"],
-                                   Mapping[str, "ThreeComponentType"]]
-ThreeEffectType: TypeAlias = Union[Sequence["ThreeEffectBase"],
-                                   Mapping[str, "ThreeEffectBase"]]
+ThreeLayoutType: TypeAlias = Sequence["ThreeComponentType"] | Mapping[str, "ThreeComponentType"]
+ThreeEffectType: TypeAlias = Sequence["ThreeEffectBase"] | Mapping[str, "ThreeEffectBase"]
 
 P = ParamSpec('P')
 
@@ -161,14 +159,14 @@ class ToneMapppingMode(enum.IntEnum):
 class ThreeMaterialPropsBaseProps:
     # deprecated, only works in MeshBasicMaterialV1 and MeshStandardMaterialV1
     # materialType: int = 0
-    transparent: Union[bool, Undefined] = undefined
-    opacity: Annotated[Union[NumberType, Undefined],
+    transparent: bool | Undefined = undefined
+    opacity: Annotated[NumberType | Undefined,
                        typemetas.CommonObject(default=1.0)] = undefined
-    depthTest: Union[bool, Undefined] = undefined
-    depthWrite: Union[bool, Undefined] = undefined
-    alphaTest: Union[NumberType, Undefined] = undefined
-    visible: Union[bool, Undefined] = undefined
-    side: Union[SideType, Undefined] = undefined
+    depthTest: bool | Undefined = undefined
+    depthWrite: bool | Undefined = undefined
+    alphaTest: NumberType | Undefined = undefined
+    visible: bool | Undefined = undefined
+    side: SideType | Undefined = undefined
 
 
 @dataclasses.dataclass
@@ -205,8 +203,8 @@ class ThreeGeometryPropsBase(ThreeBasicProps):
 T_material_prop = TypeVar("T_material_prop", bound=ThreeMaterialPropsBase)
 T_geometry_prop = TypeVar("T_geometry_prop", bound=ThreeGeometryPropsBase)
 
-ThreeComponentType: TypeAlias = Union[ThreeComponentBase, ThreeContainerBase, Fragment, MatchCase, "DataPortal"]
-ThreeComponentTypeForCanvas: TypeAlias = Union[ThreeComponentBase, ThreeContainerBase, Fragment, MatchCase, "DataPortal", "Root", "Fullscreen"]
+ThreeComponentType: TypeAlias = "ThreeComponentBase | ThreeContainerBase | Fragment | MatchCase | DataPortal"
+ThreeComponentTypeForCanvas: TypeAlias = "ThreeComponentBase | ThreeContainerBase | Fragment | MatchCase | DataPortal | Root | Fullscreen"
 
 
 def is_three_component(obj: Component):
@@ -216,14 +214,14 @@ def is_three_component(obj: Component):
 
 @dataclasses.dataclass
 class DataPortalProps(ContainerBaseProps):
-    comps: List[Component] = dataclasses.field(default_factory=list)
+    comps: list[Component] = dataclasses.field(default_factory=list)
 
 class DataPortal(ThreeContainerBase[DataPortalProps, ThreeComponentType]):
-    def __init__(self, source: Component, children: Optional[ThreeLayoutType] = None) -> None:
+    def __init__(self, source: Component, children: ThreeLayoutType | None = None) -> None:
         if children is not None and isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
         allowed_comp_types = {UIType.DataModel, UIType.ThreeURILoaderContext, UIType.ThreeCubeCamera}
-        
+
         sources = [source]
         for comp in sources:
             assert comp._flow_comp_type in allowed_comp_types, "DataPortal only support DataModel and resource loaders."
@@ -244,22 +242,22 @@ class DataPortal(ThreeContainerBase[DataPortalProps, ThreeComponentType]):
 @dataclasses.dataclass
 class Object3dBaseProps(ThreeBasicProps):
     # position already exists in base flex props, so we use another name
-    position: Annotated[Union[Vector3Type, Undefined],
-                        typemetas.Vector3(0.01)] = undefined
-    rotation: Annotated[Union[Vector3Type, Undefined],
-                        typemetas.Vector3(0.1)] = undefined
-    up: Union[Vector3Type, Undefined] = undefined
+    position: Annotated[Vector3Type | Undefined,
+                        typemetas.Vector3(step=0.01)] = undefined
+    rotation: Annotated[Vector3Type | Undefined,
+                        typemetas.Vector3(step=0.1)] = undefined
+    up: Vector3Type | Undefined = undefined
     scale: Annotated[
-        Union[Vector3Type, NumberType, Undefined],
-        typemetas.RangedVector3(0.01, 10.0, 0.01, default=(1, 1,
+        Vector3Type | NumberType | Undefined,
+        typemetas.RangedVector3(lo=0.01, hi=10.0, step=0.01, default=(1, 1,
                                                            1))] = undefined
-    visible: Annotated[Union[bool, Undefined],
+    visible: Annotated[bool | Undefined,
                        typemetas.CommonObject(default=True)] = undefined
-    receiveShadow: Union[bool, Undefined] = undefined
-    castShadow: Union[bool, Undefined] = undefined
-    renderOrder: Union[int, Undefined] = undefined
-    layers: Annotated[Union[int, Undefined],
-                      typemetas.RangedInt(0, 31, 1, default=0)] = undefined
+    receiveShadow: bool | Undefined = undefined
+    castShadow: bool | Undefined = undefined
+    renderOrder: int | Undefined = undefined
+    layers: Annotated[int | Undefined,
+                      typemetas.RangedInt(lo=0, hi=31, step=1, default=0)] = undefined
 
 
 @dataclasses.dataclass
@@ -277,24 +275,19 @@ class Object3dBase(ThreeComponentBase[T_o3d_prop]):
     def __init__(
             self,
             base_type: UIType,
-            prop_cls: Type[T_o3d_prop],
-            allowed_events: Optional[Iterable[EventDataType]] = None) -> None:
+            prop_cls: type[T_o3d_prop],
+            allowed_events: Iterable[EventDataType] | None = None) -> None:
         super().__init__(base_type, prop_cls, allowed_events)
 
     def update_object3d_event(self,
-                              position: Optional[Union[Vector3Type,
-                                                       Undefined]] = None,
-                              rotation: Optional[Union[Vector3Type,
-                                                       Undefined]] = None,
-                              up: Optional[Union[Vector3Type,
-                                                 Undefined]] = None,
-                              scale: Optional[Union[Vector3Type,
-                                                    Undefined]] = None,
-                              visible: Optional[Union[Undefined,
-                                                      bool]] = None):
+                              position: Vector3Type | Undefined | None = None,
+                              rotation: Vector3Type | Undefined | None = None,
+                              up: Vector3Type | Undefined | None = None,
+                              scale: Vector3Type | Undefined | None = None,
+                              visible: Undefined | bool | None = None):
         """if not none, updated
         """
-        upd: Dict[str, Any] = {}
+        upd: dict[str, Any] = {}
         if position is not None:
             self.props.position = position
             upd["position"] = position
@@ -313,16 +306,11 @@ class Object3dBase(ThreeComponentBase[T_o3d_prop]):
         return self.create_update_event(upd)
 
     async def update_object3d(self,
-                              position: Optional[Union[Vector3Type,
-                                                       Undefined]] = None,
-                              rotation: Optional[Union[Vector3Type,
-                                                       Undefined]] = None,
-                              up: Optional[Union[Vector3Type,
-                                                 Undefined]] = None,
-                              scale: Optional[Union[Vector3Type,
-                                                    Undefined]] = None,
-                              visible: Optional[Union[Undefined,
-                                                      bool]] = None):
+                              position: Vector3Type | Undefined | None = None,
+                              rotation: Vector3Type | Undefined | None = None,
+                              up: Vector3Type | Undefined | None = None,
+                              scale: Vector3Type | Undefined | None = None,
+                              visible: Undefined | bool | None = None):
         """if not none, updated
         """
         await self.send_and_wait(
@@ -334,8 +322,8 @@ class Object3dWithEventBase(Object3dBase[T_o3d_prop]):
     def __init__(
             self,
             base_type: UIType,
-            prop_cls: Type[T_o3d_prop],
-            allowed_events: Optional[Iterable[EventDataType]] = None) -> None:
+            prop_cls: type[T_o3d_prop],
+            allowed_events: Iterable[EventDataType] | None = None) -> None:
         if allowed_events is None:
             allowed_events = []
 
@@ -380,28 +368,23 @@ class Object3dContainerBase(ThreeContainerBase[T_o3d_container_prop, T_child]):
     def __init__(
             self,
             base_type: UIType,
-            prop_cls: Type[T_o3d_container_prop],
-            children: Union[Mapping[str, T_child], DataclassType],
-            allowed_events: Optional[Iterable[EventDataType]] = None) -> None:
+            prop_cls: type[T_o3d_container_prop],
+            children: Mapping[str, T_child] | DataclassType,
+            allowed_events: Iterable[EventDataType] | None = None) -> None:
         super().__init__(base_type,
                          prop_cls,
                          children,
                          allowed_events=allowed_events)
 
     def update_object3d_event(self,
-                              position: Optional[Union[Vector3Type,
-                                                       Undefined]] = None,
-                              rotation: Optional[Union[Vector3Type,
-                                                       Undefined]] = None,
-                              up: Optional[Union[Vector3Type,
-                                                 Undefined]] = None,
-                              scale: Optional[Union[Vector3Type,
-                                                    Undefined]] = None,
-                              visible: Optional[Union[Undefined,
-                                                      bool]] = None):
+                              position: Vector3Type | Undefined | None = None,
+                              rotation: Vector3Type | Undefined | None = None,
+                              up: Vector3Type | Undefined | None = None,
+                              scale: Vector3Type | Undefined | None = None,
+                              visible: Undefined | bool | None = None):
         """if not none, updated
         """
-        upd: Dict[str, Any] = {}
+        upd: dict[str, Any] = {}
         if position is not None:
             self.props.position = position
             upd["position"] = position
@@ -420,16 +403,11 @@ class Object3dContainerBase(ThreeContainerBase[T_o3d_container_prop, T_child]):
         return self.create_update_event(upd)
 
     async def update_object3d(self,
-                              position: Optional[Union[Vector3Type,
-                                                       Undefined]] = None,
-                              rotation: Optional[Union[Vector3Type,
-                                                       Undefined]] = None,
-                              up: Optional[Union[Vector3Type,
-                                                 Undefined]] = None,
-                              scale: Optional[Union[Vector3Type,
-                                                    Undefined]] = None,
-                              visible: Optional[Union[Undefined,
-                                                      bool]] = None):
+                              position: Vector3Type | Undefined | None = None,
+                              rotation: Vector3Type | Undefined | None = None,
+                              up: Vector3Type | Undefined | None = None,
+                              scale: Vector3Type | Undefined | None = None,
+                              visible: Undefined | bool | None = None):
         """if not none, updated
         """
         await self.send_and_wait(
@@ -442,9 +420,9 @@ class O3dContainerWithEventBase(Object3dContainerBase[T_o3d_container_prop,
     def __init__(
             self,
             base_type: UIType,
-            prop_cls: Type[T_o3d_container_prop],
-            children: Union[Mapping[str, T_child], DataclassType],
-            allowed_events: Optional[Iterable[EventDataType]] = None) -> None:
+            prop_cls: type[T_o3d_container_prop],
+            children: Mapping[str, T_child] | DataclassType,
+            allowed_events: Iterable[EventDataType] | None = None) -> None:
         if allowed_events is None:
             allowed_events = []
         super().__init__(base_type,
@@ -484,51 +462,48 @@ class O3dContainerWithEventBase(Object3dContainerBase[T_o3d_container_prop,
 
 @dataclasses.dataclass
 class PerspectiveCameraProps(Object3dContainerBaseProps):
-    makeDefault: Union[bool, Undefined] = undefined
-    fov: Union[float, Undefined] = undefined
-    aspect: Union[float, Undefined] = undefined
-    near: Union[float, Undefined] = undefined
-    far: Union[float, Undefined] = undefined
+    makeDefault: bool | Undefined = undefined
+    fov: float | Undefined = undefined
+    aspect: float | Undefined = undefined
+    near: float | Undefined = undefined
+    far: float | Undefined = undefined
 
 @dataclasses.dataclass
 class ThreeCanvasProps(MUIFlexBoxProps):
-    threeBackgroundColor: Union[str, Undefined] = undefined
-    allowKeyboardEvent: Union[bool, Undefined] = undefined
-    tabIndex: Union[int, Undefined] = undefined
-    shadows: Union[bool, Undefined] = undefined
-    enablePerf: Union[bool, Undefined] = undefined
-    perfPosition: Union[Literal['top-right', 'top-left', 'bottom-right',
-                                'bottom-left'], Undefined] = undefined
-    flat: Union[bool, Undefined] = undefined
-    linear: Union[bool, Undefined] = undefined
-    dpr: Union[Tuple[int, int], Undefined] = undefined
-    raycastLayerMask: Union[int, Undefined] = undefined
-    isViewMode: Union[bool, Undefined] = undefined
-    menuItems: Union[List[MenuItem], Undefined] = undefined
-    localClippingEnabled: Union[bool, Undefined] = undefined
-    cameraProps: Union[PerspectiveCameraProps, Undefined] = undefined
+    threeBackgroundColor: str | Undefined = undefined
+    allowKeyboardEvent: bool | Undefined = undefined
+    tabIndex: int | Undefined = undefined
+    shadows: bool | Undefined = undefined
+    enablePerf: bool | Undefined = undefined
+    perfPosition: Literal['top-right', 'top-left', 'bottom-right', 'bottom-left'] | Undefined = undefined
+    flat: bool | Undefined = undefined
+    linear: bool | Undefined = undefined
+    dpr: tuple[int, int] | Undefined = undefined
+    raycastLayerMask: int | Undefined = undefined
+    isViewMode: bool | Undefined = undefined
+    menuItems: list[MenuItem] | Undefined = undefined
+    localClippingEnabled: bool | Undefined = undefined
+    cameraProps: PerspectiveCameraProps | Undefined = undefined
 
 @dataclasses.dataclass
 class ThreeViewProps(MUIFlexBoxProps):
-    threeBackgroundColor: Union[str, Undefined] = undefined
-    allowKeyboardEvent: Union[bool, Undefined] = undefined
-    tabIndex: Union[int, Undefined] = undefined
-    enablePerf: Union[bool, Undefined] = undefined
-    perfPosition: Union[Literal['top-right', 'top-left', 'bottom-right',
-                                'bottom-left'], Undefined] = undefined
-    elementId: Union[str, Undefined] = undefined
-    className: Union[str, Undefined] = undefined
-    visible: Union[bool, Undefined] = undefined
-    index: Union[int, Undefined] = undefined
-    frames: Union[int, Undefined] = undefined
-    menuItems: Union[List[MenuItem], Undefined] = undefined
+    threeBackgroundColor: str | Undefined = undefined
+    allowKeyboardEvent: bool | Undefined = undefined
+    tabIndex: int | Undefined = undefined
+    enablePerf: bool | Undefined = undefined
+    perfPosition: Literal['top-right', 'top-left', 'bottom-right', 'bottom-left'] | Undefined = undefined
+    elementId: str | Undefined = undefined
+    className: str | Undefined = undefined
+    visible: bool | Undefined = undefined
+    index: int | Undefined = undefined
+    frames: int | Undefined = undefined
+    menuItems: list[MenuItem] | Undefined = undefined
 
 class Canvas(MUIContainerBase[ThreeCanvasProps, ThreeComponentTypeForCanvas]):
 
     def __init__(self,
-                 children: Union[List[ThreeComponentTypeForCanvas],
-                                 Dict[str, ThreeComponentTypeForCanvas]],
-                 background: Union[str, Undefined] = undefined) -> None:
+                 children: list[ThreeComponentTypeForCanvas] | dict[str, ThreeComponentTypeForCanvas],
+                 background: str | Undefined = undefined) -> None:
         if isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
         super().__init__(UIType.ThreeCanvas,
@@ -599,9 +574,8 @@ class View(MUIContainerBase[ThreeViewProps, ThreeComponentType]):
 class ViewCanvas(MUIContainerBase[ThreeCanvasProps, MUIComponentType]):
 
     def __init__(self,
-                 children: Union[List[MUIComponentType],
-                                 Dict[str, MUIComponentType]],
-                 background: Union[str, Undefined] = undefined) -> None:
+                 children: list[MUIComponentType] | dict[str, MUIComponentType],
+                 background: str | Undefined = undefined) -> None:
         if isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
         super().__init__(UIType.ThreeCanvas, ThreeCanvasProps, children)
@@ -621,19 +595,18 @@ class ViewCanvas(MUIContainerBase[ThreeCanvasProps, MUIComponentType]):
 
 @dataclasses.dataclass
 class PivotControlsCommonProps:
-    scale: Union[NumberType, Undefined] = undefined
-    lineWidth: Union[NumberType, Undefined] = undefined
-    fixed: Union[bool, Undefined] = undefined
-    anchor: Union[Vector3Type, Undefined] = undefined
-    activeAxes: Union[Tuple[bool, bool, bool], Undefined] = undefined
-    axisColors: Union[Tuple[ValueType, ValueType, ValueType],
-                      Undefined] = undefined
-    hoveredColor: Union[ValueType, Undefined] = undefined
-    depthTest: Union[bool, Undefined] = undefined
-    opacity: Annotated[Union[NumberType, Undefined],
+    scale: NumberType | Undefined = undefined
+    lineWidth: NumberType | Undefined = undefined
+    fixed: bool | Undefined = undefined
+    anchor: Vector3Type | Undefined = undefined
+    activeAxes: tuple[bool, bool, bool] | Undefined = undefined
+    axisColors: tuple[ValueType, ValueType, ValueType] | Undefined = undefined
+    hoveredColor: ValueType | Undefined = undefined
+    depthTest: bool | Undefined = undefined
+    opacity: Annotated[NumberType | Undefined,
                        typemetas.CommonObject(default=1.0)] = undefined
-    visible: Union[bool, Undefined] = undefined
-    annotations: Union[bool, Undefined] = undefined
+    visible: bool | Undefined = undefined
+    annotations: bool | Undefined = undefined
 
 
 @dataclasses.dataclass
@@ -642,37 +615,36 @@ class InteractableProps:
     # in a mesh inside a group container, when you add handler
     # in group and click mesh, the group will receive
     # event with userdata of this mesh.
-    userData: Union[Undefined, Any] = undefined
-    toggled: Union[bool, Undefined] = undefined
+    userData: Undefined | Any = undefined
+    toggled: bool | Undefined = undefined
     # mesh have four state: normal, hover, click (point down), toggled (selected)
     # each state can have different override props.
-    enableHover: Union[bool, Undefined] = undefined
-    enableClick: Union[bool, Undefined] = undefined
-    enableToggle: Union[bool, Undefined] = undefined
+    enableHover: bool | Undefined = undefined
+    enableClick: bool | Undefined = undefined
+    enableToggle: bool | Undefined = undefined
     # you must use select context to enable select.
     # to enable outline support, you must also put outline
     # into select context.
-    enableSelect: Union[bool, Undefined] = undefined
-    enableSelectOutline: Union[bool, Undefined] = undefined
+    enableSelect: bool | Undefined = undefined
+    enableSelectOutline: bool | Undefined = undefined
     # follow https://docs.pmnd.rs/react-three-fiber/api/objects#piercing-into-nested-properties
     # to set nested props of a mesh.
-    hoverOverrideProps: Union[Undefined, Dict[str, Any]] = undefined
-    clickOverrideProps: Union[Undefined, Dict[str, Any]] = undefined
-    toggleOverrideProps: Union[Undefined, Dict[str, Any]] = undefined
-    selectOverrideProps: Union[Undefined, Dict[str, Any]] = undefined
+    hoverOverrideProps: Undefined | dict[str, Any] = undefined
+    clickOverrideProps: Undefined | dict[str, Any] = undefined
+    toggleOverrideProps: Undefined | dict[str, Any] = undefined
+    selectOverrideProps: Undefined | dict[str, Any] = undefined
 
-    enablePivotControl: Union[bool, Undefined] = undefined
-    enablePivotOnSelected: Union[bool, Undefined] = undefined
+    enablePivotControl: bool | Undefined = undefined
+    enablePivotOnSelected: bool | Undefined = undefined
     pivotControlProps: PivotControlsCommonProps = dataclasses.field(
         default_factory=PivotControlsCommonProps)
-    pivotDebounce: Union[NumberType, Undefined] = undefined
+    pivotDebounce: NumberType | Undefined = undefined
 
 @dataclasses.dataclass
 class GroupProps(Object3dContainerBaseProps):
-    userData: Union[Any, Undefined] = undefined
-    enableSelect: Union[bool, Undefined] = undefined
-    variant: Union[Literal["default", "faceToCamera", "relativeToCamera"],
-                   Undefined] = undefined
+    userData: Any | Undefined = undefined
+    enableSelect: bool | Undefined = undefined
+    variant: Literal["default", "faceToCamera", "relativeToCamera"] | Undefined = undefined
 
 class Group(O3dContainerWithEventBase[GroupProps, ThreeComponentType]):
     # TODO can/should group accept event?
@@ -695,38 +667,38 @@ class Group(O3dContainerWithEventBase[GroupProps, ThreeComponentType]):
 
 @dataclasses.dataclass
 class HudGroupProps(Object3dContainerBaseProps):
-    userData: Union[Any, Undefined] = undefined
+    userData: Any | Undefined = undefined
     # auto (keep aspect ratio, width) by default.
-    alignContent: Union[Literal["auto", "width", "height", "stretch"], bool, Undefined] = undefined
+    alignContent: Literal["auto", "width", "height", "stretch"] | bool | Undefined = undefined
     # fully controlled content width/height in three unit.
     # we won't measure the content size because
     # it's impossible to trigger re-measure when child
     # size changed.
-    childWidth: Union[NumberType, Undefined] = undefined
-    childHeight: Union[NumberType, Undefined] = undefined
-    childWidthScale: Union[NumberType, Undefined] = undefined
-    childHeightScale: Union[NumberType, Undefined] = undefined
+    childWidth: NumberType | Undefined = undefined
+    childHeight: NumberType | Undefined = undefined
+    childWidthScale: NumberType | Undefined = undefined
+    childHeightScale: NumberType | Undefined = undefined
 
     # uv sign. default: 1, -1
-    xSign: Union[NumberType, Undefined] = undefined
-    ySign: Union[NumberType, Undefined] = undefined
+    xSign: NumberType | Undefined = undefined
+    ySign: NumberType | Undefined = undefined
     # pixel or percent, not threejs units
-    top: Union[ValueType, Undefined] = undefined
-    left: Union[ValueType, Undefined] = undefined
-    right: Union[ValueType, Undefined] = undefined
-    bottom: Union[ValueType, Undefined] = undefined
-    padding: Union[ValueType, Undefined] = undefined
-    width: Union[ValueType, Undefined] = undefined
-    height: Union[ValueType, Undefined] = undefined
-    borderColor: Union[ValueType, Undefined] = undefined
-    borderRadius: Union[NumberType, Undefined] = undefined
-    borderWidth: Union[NumberType, Undefined] = undefined
-    # fully controlled scroll values (unified, 0-1), used to implement 
+    top: ValueType | Undefined = undefined
+    left: ValueType | Undefined = undefined
+    right: ValueType | Undefined = undefined
+    bottom: ValueType | Undefined = undefined
+    padding: ValueType | Undefined = undefined
+    width: ValueType | Undefined = undefined
+    height: ValueType | Undefined = undefined
+    borderColor: ValueType | Undefined = undefined
+    borderRadius: NumberType | Undefined = undefined
+    borderWidth: NumberType | Undefined = undefined
+    # fully controlled scroll values (unified, 0-1), used to implement
     # scroll bar via DataModel.
-    scrollValueX: Union[NumberType, Undefined] = undefined
-    scrollValueY: Union[NumberType, Undefined] = undefined
-    alwaysPortal: Union[bool, Undefined] = undefined
-    anchor: Union[tuple[int, int], Undefined] = undefined
+    scrollValueX: NumberType | Undefined = undefined
+    scrollValueY: NumberType | Undefined = undefined
+    alwaysPortal: bool | Undefined = undefined
+    anchor: tuple[int, int] | Undefined = undefined
 
 class HudGroup(O3dContainerWithEventBase[HudGroupProps, ThreeComponentType]):
     """Group that used in HUD (must be child of camera)
@@ -768,28 +740,28 @@ class PrimitiveMeshProps(Object3dContainerBaseProps, InteractableProps):
     # in a mesh inside a group container, when you add handler
     # in group and click mesh, the group will receive
     # event with userdata of this mesh.
-    userData: Union[Undefined, Any] = undefined
+    userData: Undefined | Any = undefined
 
 
 @dataclasses.dataclass
 class MeshProps(PrimitiveMeshProps):
-    hoverColor: Union[str, Undefined] = undefined
-    clickColor: Union[str, Undefined] = undefined
-    toggleMode: Union[bool, Undefined] = undefined
-    toggled: Union[bool, Undefined] = undefined
+    hoverColor: str | Undefined = undefined
+    clickColor: str | Undefined = undefined
+    toggleMode: bool | Undefined = undefined
+    toggled: bool | Undefined = undefined
 
 
 @dataclasses.dataclass
 class MeshChangeData:
-    toggled: Union[bool, Undefined] = undefined
-    matrix: Union[Undefined, List[float]] = undefined
-    position: Union[Undefined, Vector3Type] = undefined
-    rotation: Union[Undefined, Vector3Type] = undefined
+    toggled: bool | Undefined = undefined
+    matrix: Undefined | list[float] = undefined
+    position: Undefined | Vector3Type = undefined
+    rotation: Undefined | Vector3Type = undefined
 
 
 class Mesh(O3dContainerWithEventBase[PrimitiveMeshProps, ThreeComponentType]):
     """standard three mesh.
-    mesh itself don't have much props, but you can use 
+    mesh itself don't have much props, but you can use
     dash-case format to set nested object prop:
     ```Python
     mesh.update_raw_props({
@@ -843,9 +815,9 @@ class Mesh(O3dContainerWithEventBase[PrimitiveMeshProps, ThreeComponentType]):
 
 @dataclasses.dataclass
 class DataListGroupProps(Object3dContainerBaseProps):
-    userData: Union[Any, Undefined] = undefined
-    idKey: Union[str, Undefined] = undefined
-    dataList: List[Any] = dataclasses.field(default_factory=list)
+    userData: Any | Undefined = undefined
+    idKey: str | Undefined = undefined
+    dataList: list[Any] = dataclasses.field(default_factory=list)
 
 
 class DataListGroup(O3dContainerWithEventBase[DataListGroupProps, ThreeComponentType]):
@@ -859,7 +831,7 @@ class DataListGroup(O3dContainerWithEventBase[DataListGroupProps, ThreeComponent
 
     def __init__(self,
                  children: Component,
-                 init_data_list: Optional[List[Any]] = None) -> None:
+                 init_data_list: list[Any] | None = None) -> None:
         super().__init__(
             UIType.ThreeDataListGroup,
             DataListGroupProps,
@@ -877,4 +849,3 @@ class DataListGroup(O3dContainerWithEventBase[DataListGroupProps, ThreeComponent
     def update_event(self):
         propcls = self.propcls
         return self._update_props_base(propcls)
-

@@ -1,13 +1,13 @@
 import abc
 import enum
-from typing import Annotated, Any, Callable, Optional, Union 
+from typing import Annotated, Any, Callable, Optional, Union
 from tensorpc.apps.dbg import pmql
 from tensorpc.core.datamodel.draft import DraftFieldMeta
 from tensorpc.dock import mui, three, plus, chart
-import contextlib 
-import torch 
+import contextlib
+import torch
 from tensorpc.core import dataclass_dispatch as dataclasses
-import numpy as np 
+import numpy as np
 from tensorpc.core import pfl
 from tensorpc.core.pfl.backends.js import Math, MathUtil
 import cmap
@@ -18,16 +18,16 @@ from tensorpc.dock.components.plus.shaders.mask2d import get_mask2d_shader_mater
 
 @dataclasses_plain.dataclass
 class VideoAttnAnalysisResult:
-    num_steps: int 
+    num_steps: int
     num_layers: int
     num_heads: int
     sm_scale: float
     inputs_per_step: list[tuple[Any, dict[str, Any]]]
     # qk must be BSHD
     get_qk_fn: Callable[..., list[tuple[torch.Tensor, torch.Tensor, Any]]]
-    cur_qk_list: Optional[list[tuple[torch.Tensor, torch.Tensor, Any]]] = None
-    infer_score_fn: Optional[Callable[[torch.Tensor, torch.Tensor, Any, int], torch.Tensor]] = None
-    qk_share_key: Optional[str] = None
+    cur_qk_list: list[tuple[torch.Tensor, torch.Tensor, Any]] | None = None
+    infer_score_fn: Callable[[torch.Tensor, torch.Tensor, Any, int], torch.Tensor] | None = None
+    qk_share_key: str | None = None
     score_threshold: float = 0.001
     show_score_text: bool = True
 
@@ -51,7 +51,7 @@ class FrameAttnModel:
     # video generation use one token for multiple frame, so we still
     # need frame idx and video.
     id: str
-    offsetX: float 
+    offsetX: float
     offsetY: float
     token_frame_idx: int
     video_jpegs: list[bytes]
@@ -61,11 +61,11 @@ class FrameAttnModel:
     frame_text_color: str
 
     # selected attn score map
-    selected_score_pos: Optional[np.ndarray] = None
-    selected_score_color: Optional[np.ndarray] = None
-    selected_score_texts: Optional[list[str]] = None
-    mask_pos: Optional[np.ndarray] = None
-    visual_mask_pos: Optional[np.ndarray] = None
+    selected_score_pos: np.ndarray | None = None
+    selected_score_color: np.ndarray | None = None
+    selected_score_texts: list[str] | None = None
+    mask_pos: np.ndarray | None = None
+    visual_mask_pos: np.ndarray | None = None
 
     fontSize: float = 1.0
     textOffsetX: float = 0.0
@@ -77,7 +77,7 @@ class AttnFramePanel(three.Group):
     def __init__(self, draft: FrameAttnModel, downsample_stride_hw: tuple[int, int]):
         image = three.Image().prop(cached=False)
         image.bind_fields(image=f"getItem({draft.video_jpegs}, {draft.sub_frame_idx})", scale=f"{draft.video_shape[1]}")
-        text = three.Text("").prop(position=(0, 0, int(Layers.TEXT)), color="green", 
+        text = three.Text("").prop(position=(0, 0, int(Layers.TEXT)), color="green",
             fillOpacity=0.9, anchorX="left", anchorY="top")
         text.bind_fields(value=f"cformat('%d|%s', {draft.token_frame_idx}, {draft.frame_desc})",
                 fontSize=f"{draft.fontSize}", color=draft.frame_text_color)
@@ -101,15 +101,15 @@ class AttnFramePanel(three.Group):
         # ]).prop(position=(0, 0, int(Layers.VISUAL_MASK)))
         # visual_mask.bind_fields(transforms=draft.visual_mask_pos)
 
-        lines = three.Line(lines_empty).prop( 
+        lines = three.Line(lines_empty).prop(
             color="green", lineWidth=1, opacity=0.7, segments=True, variant="aabb",
             aabbSizes=(downsample_stride_hw[0], downsample_stride_hw[1], 1),)
-        lines.bind_fields(points=draft.selected_score_pos, 
+        lines.bind_fields(points=draft.selected_score_pos,
             vertexColors=draft.selected_score_color
         )
-        text_scores = three.Text("").prop(position=(0, 0, int(Layers.ATTN_SCORE_TEXT)), color="blue", 
+        text_scores = three.Text("").prop(position=(0, 0, int(Layers.ATTN_SCORE_TEXT)), color="blue",
             fillOpacity=0.7, fontSize=downsample_stride_hw[0] * 0.50)
-        text_scores.bind_fields(value=draft.selected_score_texts, 
+        text_scores.bind_fields(value=draft.selected_score_texts,
             positions=draft.selected_score_pos,
             colors=draft.selected_score_color,)
         super().__init__([
@@ -127,12 +127,12 @@ class AttnFramePanel(three.Group):
 
 @dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class VideoAttnAnalysisState:
-    num_steps: int 
+    num_steps: int
     num_layers: int
     num_heads: int
     cur_step: int
-    cur_head: int 
-    cur_layer: int 
+    cur_head: int
+    cur_layer: int
     score_img: np.ndarray
     video_jpegs: list[bytes]
     video_shape: list[int] # nhw
@@ -141,22 +141,22 @@ class VideoAttnAnalysisState:
     cur_frame_idx: int
     cur_token_frame_idx: int
 
-    downsample_stride: list[int] 
+    downsample_stride: list[int]
     preview_minimap: plus.hud.MinimapModel
     attnview_minimap: plus.hud.MinimapModel
     attn_frames: list[FrameAttnModel]
-    hoverlinePosX: Optional[float] = None
-    hoverlinePosY: Optional[float] = None
-    sellinePosX: Optional[float] = None
-    sellinePosY: Optional[float] = None
+    hoverlinePosX: float | None = None
+    hoverlinePosY: float | None = None
+    sellinePosX: float | None = None
+    sellinePosY: float | None = None
     autolayout_width: int = -1
     frameScoreSeries: list[chart.BarSeries] = dataclasses.field(default_factory=list)
     frameScoreXAxis: list[chart.XAxis] = dataclasses.field(default_factory=list)
-    
+
     cur_analysis_idx: int = 0
     num_analysis: int = 0
 
-    @staticmethod 
+    @staticmethod
     def empty():
         return VideoAttnAnalysisState(
             num_steps=0, num_layers=0, num_heads=0,
@@ -332,10 +332,10 @@ class VideoAttentionViewer(mui.FlexBox):
             cam_attn_view.prop(makeDefault=True),
         ]).prop(allowKeyboardEvent=True)
         attnframe_minimap.install_canvas_events(draft.attnview_minimap, attn_view)
-        self.dm.install_model_update_callback("_gmem_do_auto_layout", VideoAttnAnalysisState._do_layout_event_on_model_change,   
+        self.dm.install_model_update_callback("_gmem_do_auto_layout", VideoAttnAnalysisState._do_layout_event_on_model_change,
             submodel_draft=draft)
         attnframe_minimap.viewport_group.event_hud_layout_change.add_frontend_handler(
-            self.dm, 
+            self.dm,
             VideoAttnAnalysisState._handle_layout_event,
             use_immer=True,
             targetPath=str(draft))
@@ -381,7 +381,7 @@ class VideoAttentionViewer(mui.FlexBox):
             selected_token_idx = pidx + self.dm.model.token_shape[1] * self.dm.model.token_shape[2] * fidx
             await self._set_selected_token_scores(selected_token_idx, self.dm.model.cur_token_frame_idx)
 
-    def _get_attn_frame_scores_from_score(self, score: np.ndarray, width: int, height: int, 
+    def _get_attn_frame_scores_from_score(self, score: np.ndarray, width: int, height: int,
             downsample_stride: list[int], threshold: float = 0.01,
             norm_score: bool = True):
         selected_mask = score > threshold
@@ -403,16 +403,16 @@ class VideoAttentionViewer(mui.FlexBox):
         else:
             normed_score = score[selected_mask]
         gray_colors = cmap.Colormap("cool")(normed_score.reshape(-1)).astype(np.float32)[:, :3]
-        
+
         gray_colors = np.ascontiguousarray(gray_colors)
         text_scores = [str(min(999, int(s * 1000))) for s in score[selected_mask].reshape(-1)]
         return selected_score_pos, mask_score_pos, gray_colors, text_scores
-    
+
     async def _on_token_click(self, ev: mui.Event):
         data = ev.data
         assert isinstance(data, three.PointerEvent)
         video_h_downsampled = self.dm.model.token_shape[2]
-        video_w_downsampled = self.dm.model.token_shape[1] 
+        video_w_downsampled = self.dm.model.token_shape[1]
         pixel_x = int(Math.floor((data.pointLocal[0] + 0.5) * video_h_downsampled))
         pixel_y = int(Math.floor((-data.pointLocal[1] + 0.5) * video_w_downsampled))
         pixel_idx = pixel_y * video_h_downsampled + pixel_x
@@ -424,8 +424,8 @@ class VideoAttentionViewer(mui.FlexBox):
         if self._analysis_list is not None:
             await self._set_selected_token_scores(token_idx, cur_token_frame_idx)
 
-    def _infer_scores(self, token_idx: int, analysis: VideoAttnAnalysisResult, *, cur_step: Optional[int] = None,
-            cur_layer: Optional[int] = None, cur_head: Optional[int] = None) -> np.ndarray:
+    def _infer_scores(self, token_idx: int, analysis: VideoAttnAnalysisResult, *, cur_step: int | None = None,
+            cur_layer: int | None = None, cur_head: int | None = None) -> np.ndarray:
         if cur_step is None:
             cur_step = self.dm.model.cur_step
         if cur_layer is None:
@@ -468,13 +468,13 @@ class VideoAttentionViewer(mui.FlexBox):
         return score.cpu().numpy()
 
     async def _set_selected_token_scores(self, token_idx: int, token_frame_idx: int,
-            *, cur_step: Optional[int] = None,
-            cur_layer: Optional[int] = None, cur_head: Optional[int] = None):
+            *, cur_step: int | None = None,
+            cur_layer: int | None = None, cur_head: int | None = None):
         # analysis = self.get_cur_analysis()
-        # assert analysis is not None 
+        # assert analysis is not None
         assert self._analysis_list is not None
         cur_analysis = self.get_cur_analysis()
-        assert cur_analysis is not None 
+        assert cur_analysis is not None
         scores: list[np.ndarray] = []
         for analysis in self._analysis_list:
             score = self._infer_scores(token_idx, analysis, cur_step=cur_step,
@@ -485,10 +485,10 @@ class VideoAttentionViewer(mui.FlexBox):
     async def _on_step_slider_change(self, value):
         # old = self.dm.model.cur_step
         # if old == value:
-        #     return 
+        #     return
         analysis = self.get_cur_analysis()
 
-        assert analysis is not None  
+        assert analysis is not None
         args, kwargs = analysis.inputs_per_step[value]
         qk_list = analysis.get_qk_fn(*args, **kwargs)
         analysis.cur_qk_list = qk_list
@@ -521,7 +521,7 @@ class VideoAttentionViewer(mui.FlexBox):
             await self._set_selected_token_scores(selected_token_idx, self.dm.model.cur_token_frame_idx,
                 cur_head=value)
 
-    async def set_video(self, video: np.ndarray, analysis: Optional[Union[VideoAttnAnalysisResult, list[VideoAttnAnalysisResult]]] = None):
+    async def set_video(self, video: np.ndarray, analysis: VideoAttnAnalysisResult | list[VideoAttnAnalysisResult] | None = None):
         downsample_stride = [4, 16, 16]
         assert video.ndim == 4 and video.shape[3] == 3
         # video_flip_y = video[:, ::-1, :, :]
@@ -534,7 +534,7 @@ class VideoAttentionViewer(mui.FlexBox):
         prev_model = self.dm.model
         async with self.dm.draft_update() as draft:
             draft.preview_minimap.width = video.shape[2]
-            draft.preview_minimap.height = video.shape[1] 
+            draft.preview_minimap.height = video.shape[1]
             draft.video_jpegs = video_jpegs
             draft.video_shape = list(video.shape)
             draft.downsample_stride = downsample_stride
@@ -577,7 +577,7 @@ class VideoAttentionViewer(mui.FlexBox):
                     [len(sub_frames), video.shape[1], video.shape[2]],
                     0, "0",
                     frame_text_color="green",
-                ) 
+                )
                 attn_frame.fontSize = min(width, height) * 0.1
                 attn_frame.textOffsetX = -width * 0.5 + 5
                 attn_frame.textOffsetY = height * 0.5 - 5
@@ -601,13 +601,13 @@ class VideoAttentionViewer(mui.FlexBox):
         if analysis is not None:
             await self.switch_analysis(0)
 
-    def get_cur_analysis(self) -> Optional[VideoAttnAnalysisResult]:
+    def get_cur_analysis(self) -> VideoAttnAnalysisResult | None:
         if self._analysis_list is None:
             return None
         return self._analysis_list[self.dm.model.cur_analysis_idx]
 
     async def switch_analysis(self, idx: int):
-        assert self._analysis_list is not None 
+        assert self._analysis_list is not None
         analysis = self._analysis_list[idx]
         prev_model = self.dm.model
         async with self.dm.draft_update() as draft:
@@ -658,7 +658,7 @@ class VideoAttentionViewer(mui.FlexBox):
                 frame_scores.append(frame_sum)
                 selected_score_pos, mask_score_pos, gray_colors, text_scores = self._get_attn_frame_scores_from_score(
                     token_attn_score[j], width, height, downsample_stride, threshold=threshold)
-    
+
                 draft.attn_frames[j].selected_score_pos = selected_score_pos
                 draft.attn_frames[j].mask_pos = mask_score_pos
                 draft.attn_frames[j].selected_score_color = gray_colors #  * 255
@@ -680,9 +680,9 @@ class VideoAttentionViewer(mui.FlexBox):
                 chart.XAxis(data=[str(i) for i in range(len(frame_scores))], label="Frame idx")
             ]
 
-    async def _on_frame_chart_click(self, ev: Optional[chart.ChartsAxisData]):
+    async def _on_frame_chart_click(self, ev: chart.ChartsAxisData | None):
         if ev is None:
-            return 
+            return
         token_frame_idx = int(ev.dataIndex)
         async with self.dm.draft_update() as draft:
             draft.cur_token_frame_idx = token_frame_idx

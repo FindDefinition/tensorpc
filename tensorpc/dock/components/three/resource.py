@@ -3,10 +3,10 @@ import asyncio
 import json
 from typing_extensions import Annotated, Literal, TypeAlias
 from typing import (Callable, Union, Any, Optional, Coroutine)
-import enum 
-import base64 
+import enum
+import base64
 
-import numpy as np 
+import numpy as np
 from pydantic import field_validator
 import urllib.request
 
@@ -35,7 +35,7 @@ class URILoaderType(enum.IntEnum):
 class LoaderContextProps(ContainerBaseProps):
     uri: str = ""
     loaderType: URILoaderType = URILoaderType.GLTF
-    dataKey: Union[str, Undefined] = undefined  # default: URILoader
+    dataKey: str | Undefined = undefined  # default: URILoader
 
 
 class URILoaderContext(ThreeContainerBase[LoaderContextProps,
@@ -47,7 +47,7 @@ class URILoaderContext(ThreeContainerBase[LoaderContextProps,
     def __init__(self,
                  type: URILoaderType,
                  uri: str,
-                 children: Optional[ThreeLayoutType] = None) -> None:
+                 children: ThreeLayoutType | None = None) -> None:
         if children is None:
             children = {}
         if isinstance(children, Sequence):
@@ -71,15 +71,15 @@ class URILoaderContext(ThreeContainerBase[LoaderContextProps,
 
 @dataclasses.dataclass
 class CubeCameraProps(Object3dContainerBaseProps):
-    frames: Union[int, Undefined] = undefined
-    resolution: Union[NumberType, Undefined] = undefined
-    near: Union[NumberType, Undefined] = undefined
-    far: Union[NumberType, Undefined] = undefined
-    dataKey: Union[str, Undefined] = undefined
+    frames: int | Undefined = undefined
+    resolution: NumberType | Undefined = undefined
+    near: NumberType | Undefined = undefined
+    far: NumberType | Undefined = undefined
+    dataKey: str | Undefined = undefined
 
 
 class CubeCamera(Object3dContainerBase[CubeCameraProps, ThreeComponentType]):
-    """create a context with template data. 
+    """create a context with template data.
     default dataKey: CubeCameraTexture
     """
 

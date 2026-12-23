@@ -1,7 +1,9 @@
 import asyncio
+import enum
+import os
 from pathlib import Path
-import psutil 
-import json 
+import psutil
+import json
 from typing import Any, Optional
 import traceback
 
@@ -10,21 +12,29 @@ from tensorpc.core.inspecttools import get_co_qualname_from_frame
 
 @dataclasses.dataclass
 class PyspyFrame:
-    name: str 
-    filename: str 
-    module: Optional[str]
+    name: str
+    filename: str
+    module: str | None
     short_filename: str
-    line: int 
-    locals: Optional[Any] = None
+    line: int
+    locals: Any | None = None
     # for mui AutoComplete
     label: str = ""
 
 @dataclasses.dataclass
 class PyspyTrace:
-    pid: int 
-    thread_id: int 
+    pid: int
+    thread_id: int
     thread_name: str
     frames: list[PyspyFrame]
+
+
+class PyspyTraceMode(enum.IntEnum):
+    PYTORCH_DISTRIBUTED = 0
+    ALL_SUBPROCESS = 1
+    LOCAL_AIO_TASKS = 2
+    SERVER_PROCESS = 3
+    PYTORCH_LOCAL = 4
 
 
 async def get_process_traceback_by_pyspy(pid: int, with_locals: bool = False) -> Any:
@@ -34,10 +44,10 @@ async def get_process_traceback_by_pyspy(pid: int, with_locals: bool = False) ->
     if with_locals:
         cmd.append("--locals")
     p = await asyncio.create_subprocess_exec(
-        *cmd, 
+        *cmd,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
-    )   
+    )
     stdout_data, stderr_data = await p.communicate()
 
     if p.returncode == 0:
@@ -55,7 +65,7 @@ async def get_all_process_traceback_with_prefix_by_pyspy(prefix: str, main_threa
             proc_cmdline = proc.info["cmdline"]
             if proc_name.startswith(prefix):
                 pids.append(proc.pid)
-                continue 
+                continue
             if proc_cmdline and proc_cmdline[0].startswith(prefix):
                 pids.append(proc.pid)
         res = []
@@ -67,7 +77,7 @@ async def get_all_process_traceback_with_prefix_by_pyspy(prefix: str, main_threa
                 for item in single_res:
                     if item["thread_name"] == "MainThread":
                         single_res_to_filter.append(item)
-                        break 
+                        break
                 single_res = single_res_to_filter
             res.append(single_res)
         return res
@@ -137,7 +147,7 @@ async def _get_torchrun_traceback_by_pyspy(main_thread_only: bool = True, is_dat
         proc_name = info["name"]
         if proc_name == "pt_elastic":
             main_pid = info["pid"]
-            break 
+            break
     name_to_pid_to_tb: dict[str, dict[int, Any]] = {}
 
     if main_pid == -1:
@@ -152,15 +162,15 @@ async def _get_torchrun_traceback_by_pyspy(main_thread_only: bool = True, is_dat
             for item in info["cmdline"]:
                 if "compile_worker" in item:
                     # ignore torch inductor compile worker
-                    ignore_proc_found = True 
-                    break 
+                    ignore_proc_found = True
+                    break
             if ignore_proc_found:
                 continue
             # if child.status() != psutil.STATUS_RUNNING:
             #     continue
             if is_data_worker:
                 if info["name"] != "pt_data_worker":
-                    continue 
+                    continue
             else:
                 if info["name"] == "pt_data_worker":
                     continue
@@ -183,7 +193,7 @@ async def _get_torchrun_traceback_by_pyspy(main_thread_only: bool = True, is_dat
             for item in tb_res:
                 if item["thread_name"] == "MainThread":
                     single_res_to_filter.append(item)
-                    break 
+                    break
             tb_res = single_res_to_filter
         name_to_pid_to_tb[name][child.pid] = tb_res
     return name_to_pid_to_tb
@@ -201,7 +211,7 @@ def get_pyspy_style_asyncio_task_traceback():
         task_id = f"{task.get_name()}-{i}"
         stack = task.get_stack()
         if not stack:
-            continue 
+            continue
         # stack to PyspyFrame
         frames = []
         for cur_frame in stack:
@@ -213,9 +223,9 @@ def get_pyspy_style_asyncio_task_traceback():
             if module == "":
                 module = None
             frame_info = PyspyFrame(
-                    name=cur_frame.f_code.co_name, 
-                    filename=cur_frame.f_code.co_filename, 
-                    line=cur_frame.f_lineno, module=module, 
+                    name=cur_frame.f_code.co_name,
+                    filename=cur_frame.f_code.co_filename,
+                    line=cur_frame.f_lineno, module=module,
                     short_filename=Path(fname).name)
             frames.append(frame_info)
         trace = PyspyTrace(
@@ -227,12 +237,36 @@ def get_pyspy_style_asyncio_task_traceback():
         res_traces[i] = [dataclasses.asdict(trace)]
     return res_traces
 
+async def fetch_pyspy_info(mode: PyspyTraceMode, parent_pid: int | None = None):
+    if mode == PyspyTraceMode.SERVER_PROCESS:
+        pid = os.getpid()
+        res = await get_process_traceback_by_pyspy(pid)
+        res_dict = {}
+        for thread_info in res:
+            tid = thread_info["thread_id"]
+            res_dict[tid] = [
+                thread_info
+            ]
+        return {"" : res_dict}
+    if mode == PyspyTraceMode.LOCAL_AIO_TASKS:
+        res = get_pyspy_style_asyncio_task_traceback()
+        # import rich
+        # rich.print(res)
+        return {"" : res}
+    assert parent_pid is not None, "parent_pid must be provided for subprocess traceback fetching"
+    pid = parent_pid
+    if mode == PyspyTraceMode.PYTORCH_DISTRIBUTED or mode == PyspyTraceMode.PYTORCH_LOCAL:
+        return await get_torchrun_traceback_by_pyspy(root_pid=pid, ignore_error=True)
+    else:
+        return await get_all_subprocess_traceback_by_pyspy(pid=pid)
+
+
 def _main():
-    import rich 
+    import rich
     # res = asyncio.run(get_torchrun_traceback_by_pyspy(main_thread_only=True))
     res = asyncio.run(get_process_traceback_by_pyspy(185137))
 
     rich.print(res)
-    
+
 if __name__ == "__main__":
     _main()

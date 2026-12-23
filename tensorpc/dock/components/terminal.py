@@ -7,9 +7,10 @@ import inspect
 import sys
 import time
 import traceback
-from typing import Any, Awaitable, Callable, Optional, Union
+from typing import Any, Awaitable, Callable, Coroutine, Optional, Union
 from asyncssh import SSHClientConnection
 import humanize
+import psutil
 from typing_extensions import Literal
 from tensorpc.autossh.constants import TENSORPC_ASYNCSSH_INIT_SUCCESS
 from tensorpc.autossh.core import CommandEvent, CommandEventType, EofEvent, ExceptionEvent, LineEvent, LineEventType, LineRawEvent, RawEvent, SSHClient, SSHConnDesc, SSHRequest, SSHRequestType, LOGGER, ShellInfo, remove_trivial_r_lines
@@ -22,54 +23,49 @@ from tensorpc.dock.jsonlike import Undefined, undefined
 from tensorpc.autossh.core import LOGGER as SSH_LOGGER
 from .mui import (MUIBasicProps, MUIComponentBase, FlexBoxProps, NumberType,
                   Event)
-import bisect 
+import bisect
 
 @dataclasses.dataclass
 class TerminalProps(MUIBasicProps):
-    initData: Union[str, bytes, Undefined] = undefined
-    terminalId: Union[str, Undefined] = undefined
-    boxProps: Union[FlexBoxProps, Undefined] = undefined
-    theme: Union[Literal["light", "dark"], Undefined] = undefined
+    initData: str | bytes | Undefined = undefined
+    terminalId: str | Undefined = undefined
+    boxProps: FlexBoxProps | Undefined = undefined
+    theme: Literal["light", "dark"] | Undefined = undefined
 
-    allowProposedApi: Union[bool, Undefined] = undefined
-    allowTransparency: Union[bool, Undefined] = undefined
-    altClickMovesCursor: Union[bool, Undefined] = undefined
-    convertEol: Union[bool, Undefined] = undefined
-    cursorBlink: Union[bool, Undefined] = undefined
-    cursorStyle: Union[Literal["block", "underline", "bar"],
-                       Undefined] = undefined
+    allowProposedApi: bool | Undefined = undefined
+    allowTransparency: bool | Undefined = undefined
+    altClickMovesCursor: bool | Undefined = undefined
+    convertEol: bool | Undefined = undefined
+    cursorBlink: bool | Undefined = undefined
+    cursorStyle: Literal["block", "underline", "bar"] | Undefined = undefined
 
-    cursorWidth: Union[NumberType, Undefined] = undefined
-    cursorInactiveStyle: Union[Literal["block", "underline", "bar"],
-                               Undefined] = undefined
-    customGlyphs: Union[bool, Undefined] = undefined
-    disableStdin: Union[bool, Undefined] = undefined
-    drawBoldTextInBrightColors: Union[bool, Undefined] = undefined
-    fastScrollModifier: Union[Literal["alt", "ctrl", "shift", "none"],
-                              Undefined] = undefined
-    fastScrollSensitivity: Union[NumberType, Undefined] = undefined
-    fontSize: Union[NumberType, Undefined] = undefined
-    fontFamily: Union[str, Undefined] = undefined
-    fontWeight: Union[Literal["normal", "bold"], NumberType,
-                      Undefined] = undefined
-    fontWeightBold: Union[Literal["normal", "bold"], NumberType,
-                          Undefined] = undefined
-    ignoreBracketedPasteMode: Union[bool, Undefined] = undefined
-    letterSpacing: Union[NumberType, Undefined] = undefined
-    lineHeight: Union[NumberType, Undefined] = undefined
-    macOptionIsMeta: Union[bool, Undefined] = undefined
-    macOptionClickForcesSelection: Union[bool, Undefined] = undefined
-    minimumContrastRatio: Union[NumberType, Undefined] = undefined
-    rescaleOverlappingGlyphs: Union[bool, Undefined] = undefined
-    rightClickSelectsWord: Union[bool, Undefined] = undefined
-    screenReaderMode: Union[bool, Undefined] = undefined
-    scrollback: Union[NumberType, Undefined] = undefined
-    scrollOnUserInput: Union[bool, Undefined] = undefined
-    scrollSensitivity: Union[NumberType, Undefined] = undefined
-    smoothScrollDuration: Union[NumberType, Undefined] = undefined
-    tabStopWidth: Union[NumberType, Undefined] = undefined
-    wordSeparator: Union[str, Undefined] = undefined
-    overviewRulerWidth: Union[NumberType, Undefined] = undefined
+    cursorWidth: NumberType | Undefined = undefined
+    cursorInactiveStyle: Literal["block", "underline", "bar"] | Undefined = undefined
+    customGlyphs: bool | Undefined = undefined
+    disableStdin: bool | Undefined = undefined
+    drawBoldTextInBrightColors: bool | Undefined = undefined
+    fastScrollModifier: Literal["alt", "ctrl", "shift", "none"] | Undefined = undefined
+    fastScrollSensitivity: NumberType | Undefined = undefined
+    fontSize: NumberType | Undefined = undefined
+    fontFamily: str | Undefined = undefined
+    fontWeight: Literal["normal", "bold"] | NumberType | Undefined = undefined
+    fontWeightBold: Literal["normal", "bold"] | NumberType | Undefined = undefined
+    ignoreBracketedPasteMode: bool | Undefined = undefined
+    letterSpacing: NumberType | Undefined = undefined
+    lineHeight: NumberType | Undefined = undefined
+    macOptionIsMeta: bool | Undefined = undefined
+    macOptionClickForcesSelection: bool | Undefined = undefined
+    minimumContrastRatio: NumberType | Undefined = undefined
+    rescaleOverlappingGlyphs: bool | Undefined = undefined
+    rightClickSelectsWord: bool | Undefined = undefined
+    screenReaderMode: bool | Undefined = undefined
+    scrollback: NumberType | Undefined = undefined
+    scrollOnUserInput: bool | Undefined = undefined
+    scrollSensitivity: NumberType | Undefined = undefined
+    smoothScrollDuration: NumberType | Undefined = undefined
+    tabStopWidth: NumberType | Undefined = undefined
+    wordSeparator: str | Undefined = undefined
+    overviewRulerWidth: NumberType | Undefined = undefined
 
 
 class TerminalEventType(enum.IntEnum):
@@ -114,7 +110,7 @@ class TerminalBuffer:
         new_dq = list(self._raw_buffers_with_ts)[old_ts_idx:]
         # assert new_dq[0][1] > state_ts
         self._raw_buffers_with_ts = deque([(state, state_ts)] + new_dq, maxlen=self._raw_buffers_with_ts.maxlen)
-    
+
     def load_state(self):
         # merge all buffers to one
         if not self._raw_buffers_with_ts:
@@ -150,9 +146,9 @@ class TerminalBuffer:
 
 class Terminal(MUIComponentBase[TerminalProps]):
 
-    def __init__(self, init_data: Optional[Union[bytes, str]] = None, callback: Optional[Callable[[Union[str, bytes]], Any]] = None, 
-            terminalId: Optional[str] = None, 
-            state_buffers: Optional[dict[str, TerminalBuffer]] = None,
+    def __init__(self, init_data: bytes | str | None = None, callback: Callable[[str | bytes], Any] | None = None,
+            terminalId: str | None = None,
+            state_buffers: dict[str, TerminalBuffer] | None = None,
             dont_use_frontend_state: bool = True) -> None:
         super().__init__(UIType.Terminal,
                          TerminalProps,
@@ -171,7 +167,7 @@ class Terminal(MUIComponentBase[TerminalProps]):
             assert terminalId in state_buffers, f"terminalId {terminalId} not in state_buffers."
         self._state_buffers = state_buffers
         self._dont_use_frontend_state = dont_use_frontend_state
-        self._buffer = None 
+        self._buffer = None
         if dont_use_frontend_state:
             self._buffer = TerminalBuffer(maxlen=10000, min_buffer_len=256)
         self.event_terminal_input = self._create_event_slot(
@@ -220,7 +216,7 @@ class Terminal(MUIComponentBase[TerminalProps]):
             size_hum = humanize.naturalsize(len(state_to_send))
             SSH_LOGGER.warning("send %s (%d lines) to frontend", size_hum, len(self._buffer._raw_buffers_with_ts))
             await self.clear_and_write(state_to_send, ts, append_buffer=False)
-            return 
+            return
         if self._state_buffers is not None:
             if term_id is not None and term_id in self._state_buffers:
                 buffer = self._state_buffers[term_id]
@@ -254,7 +250,7 @@ class Terminal(MUIComponentBase[TerminalProps]):
             self._buffer.clear()
         await self.clear_and_write(b"", append_buffer=False)
 
-    async def clear_and_write(self, content: Union[str, bytes], ts: Optional[int] = None, append_buffer: bool = True):
+    async def clear_and_write(self, content: str | bytes, ts: int | None = None, append_buffer: bool = True):
         if ts is None:
             ts = 0
         if self._buffer is not None and append_buffer:
@@ -264,7 +260,7 @@ class Terminal(MUIComponentBase[TerminalProps]):
         await self.put_app_event(
             self.create_comp_raw_event([TerminalEventType.ClearAndWrite.value, content, ts]))
 
-    def append_buffer(self, data: Union[bytes, str], ts: int = 0):
+    def append_buffer(self, data: bytes | str, ts: int = 0):
         if self._dont_use_frontend_state and self._buffer is not None:
             if isinstance(data, str):
                 data = data.encode("utf-8")
@@ -278,7 +274,7 @@ class Terminal(MUIComponentBase[TerminalProps]):
                     data = data.encode("utf-8")
                 buffer.append_buffer(data, ts)
 
-    async def send_raw(self, data: Union[bytes, str], ts: int = 0, append_buffer: bool = True):
+    async def send_raw(self, data: bytes | str, ts: int = 0, append_buffer: bool = True):
         # if self._is_terminal_frontend_unmounted:
         #     if isinstance(data, str):
         #         data = data.encode("utf-8")
@@ -289,7 +285,7 @@ class Terminal(MUIComponentBase[TerminalProps]):
             self.append_buffer(data, ts)
         await self.put_app_event(
             self.create_comp_raw_event([TerminalEventType.Raw.value, data, ts]))
-    
+
     async def send_eof(self):
         await self.put_app_event(
             self.create_comp_raw_event([TerminalEventType.Eof.value, None]))
@@ -297,13 +293,13 @@ class Terminal(MUIComponentBase[TerminalProps]):
 
 @dataclasses_plain.dataclass
 class TerminalLineEvent:
-    ts: int 
+    ts: int
     d: bytes
 @dataclasses_plain.dataclass
 class TerminalCmdCompleteEvent:
-    cmd: str 
+    cmd: str
     outputs: list[TerminalLineEvent]
-    return_code: Optional[int] = None
+    return_code: int | None = None
 
     def get_output(self):
         return b"".join([x.d for x in self.outputs])
@@ -311,30 +307,30 @@ class TerminalCmdCompleteEvent:
 @dataclasses_plain.dataclass
 class _AsyncSSHTerminalState:
     inp_queue: asyncio.Queue
-    task: asyncio.Task 
-    inited: bool 
+    task: asyncio.Task
+    inited: bool
     pid: int
     size: TerminalResizeEvent
     base_ts: int
     exit_event: asyncio.Event
     current_cmd: str = ""
-    conn: Optional[SSHClientConnection] = None
-    current_cmd_buffer: Optional[deque[TerminalLineEvent]] = None
-    current_cmd_rpc_future: Optional[asyncio.Future[TerminalCmdCompleteEvent]] = None
-    shell_info: Optional[ShellInfo] = None
+    conn: SSHClientConnection | None = None
+    current_cmd_buffer: deque[TerminalLineEvent] | None = None
+    current_cmd_rpc_future: asyncio.Future[TerminalCmdCompleteEvent] | None = None
+    shell_info: ShellInfo | None = None
     last_ts: int = -1
 
 class AsyncSSHTerminal(Terminal):
 
     def __init__(self,
-                 desc: Optional[SSHConnDesc] = None,
-                 init_data: Optional[Union[bytes, str]] = None,
+                 desc: SSHConnDesc | None = None,
+                 init_data: bytes | str | None = None,
                  manual_connect: bool = True,
                  manual_disconnect: bool = False,
                  line_raw_ev_max_length: int = 10000,
-                 init_size: Optional[tuple[int, int]] = (80, 24),
-                 terminalId: Optional[str] = None,
-                 min_size: Optional[tuple[int, int]] = (25, 15),
+                 init_size: tuple[int, int] | None = (80, 24),
+                 terminalId: str | None = None,
+                 min_size: tuple[int, int] | None = (25, 15),
                  log_to_stdout: bool = False) -> None:
         super().__init__(init_data, terminalId=terminalId)
         if desc is None:
@@ -354,29 +350,33 @@ class AsyncSSHTerminal(Terminal):
 
         self._backend_ssh_conn_inited_event_key = "__backend_ssh_conn_inited"
         self._backend_ssh_conn_close_event_key = "__backend_ssh_conn_close"
+        self._backend_ssh_cmd_start_event_key = "__backend_ssh_cmd_start"
+
         self._backend_ssh_cmd_complete_event_key = "__backend_ssh_cmd_complete"
 
         self.event_ssh_conn_close = self._create_emitter_event_slot_noarg(
             self._backend_ssh_conn_close_event_key)
         self.event_ssh_conn_inited = self._create_emitter_event_slot_noarg(
             self._backend_ssh_conn_inited_event_key)
+        self.event_ssh_cmd_start: EventSlotEmitter[str] = self._create_emitter_event_slot(
+            self._backend_ssh_cmd_start_event_key)
         self.event_ssh_cmd_complete: EventSlotEmitter[TerminalCmdCompleteEvent] = self._create_emitter_event_slot(
             self._backend_ssh_cmd_complete_event_key)
 
-        self._ssh_state: Optional[_AsyncSSHTerminalState] = None
+        self._ssh_state: _AsyncSSHTerminalState | None = None
         self._init_event = asyncio.Event()
-        self._init_size: Optional[TerminalResizeEvent] = None
+        self._init_size: TerminalResizeEvent | None = None
         if init_size is not None:
             self._init_size = TerminalResizeEvent(init_size[0], init_size[1])
-        self._raw_data_buffer: Optional[bytes] = None
+        self._raw_data_buffer: bytes | None = None
         self._raw_data_ts: int = 0
         self._line_raw_ev_max_length = line_raw_ev_max_length
         self._line_raw_event_buffer: deque[bytes] = deque(maxlen=line_raw_ev_max_length)
         self._log_to_stdout = log_to_stdout
+        self._size_state: TerminalResizeEvent | None = None
 
     async def connect(self,
-                      event_callback: Optional[Callable[[SSHEvent],
-                                                        None]] = None):
+                      event_callback: Callable[[SSHEvent], None] | None = None):
         assert self._client.url and self._client.username and self._client.password, "Cannot connect without url, username, and password."
         desc = SSHConnDesc(self._client.url,
                                          self._client.username,
@@ -401,7 +401,7 @@ class AsyncSSHTerminal(Terminal):
             self._backend_ssh_conn_close_event_key,
             Event(self._backend_ssh_conn_close_event_key, None))
 
-    def _set_state_conn(self, conn: Optional[SSHClientConnection]):
+    def _set_state_conn(self, conn: SSHClientConnection | None):
         if self._ssh_state is not None:
             self._ssh_state.conn = conn
 
@@ -412,10 +412,10 @@ class AsyncSSHTerminal(Terminal):
     async def connect_with_new_desc(
             self,
             desc: SSHConnDesc,
-            event_callback: Optional[Callable[[SSHEvent], None]] = None,
-            init_cmds: Optional[list[str]] = None,
-            term_line_event_callback: Optional[Callable[[TerminalLineEvent], None]] = None,
-            exit_event: Optional[asyncio.Event] = None):
+            event_callback: Callable[[SSHEvent], None] | Callable[[SSHEvent], Coroutine[Any, Any, None]] | None = None,
+            init_cmds: list[str] | None = None,
+            term_line_event_callback: Callable[[TerminalLineEvent], None] | Callable[[TerminalLineEvent], Coroutine[Any, Any, None]] | None = None,
+            exit_event: asyncio.Event | None = None):
         assert self._ssh_state is None, "Cannot connect with new info while the current connection is still active."
         self._client = SSHClient(desc.url_with_port, desc.username, desc.password)
         if self.is_mounted():
@@ -437,7 +437,7 @@ class AsyncSSHTerminal(Terminal):
                     cmd += "\n"
                 await cur_inp_queue.put(cmd)
         await cur_inp_queue.put(
-            f" echo \"{TENSORPC_ASYNCSSH_INIT_SUCCESS}|PID=$TENSORPC_SSH_CURRENT_PID\"\n"
+            f" echo \"{TENSORPC_ASYNCSSH_INIT_SUCCESS}|PID=$TENSORPC_SSH_CURRENT_PID \"\n"
         )
         base_ts = time.time_ns()
         if exit_event is None:
@@ -459,6 +459,11 @@ class AsyncSSHTerminal(Terminal):
                                            term_line_event_callback=term_line_event_callback),))
         self._ssh_state = _AsyncSSHTerminalState(cur_inp_queue, ssh_task, False, -1, size_state, base_ts, exit_event)
         # TODO change init event to future
+        if self._size_state is not None:
+            await self._ssh_state.inp_queue.put(
+                SSHRequest(SSHRequestType.ChangeSize,
+                           [self._size_state.width, self._size_state.height]))
+
         await self._init_event.wait()
         if self._ssh_state is None:
             raise RuntimeError("SSH connect failed.")
@@ -485,9 +490,9 @@ class AsyncSSHTerminal(Terminal):
             await self.disconnect()
             await self.clear_and_write("disconnected.")
 
-    async def _on_input(self, data: Union[str, bytes]):
+    async def _on_input(self, data: str | bytes):
         if self._ssh_state is not None:
-            assert self._ssh_state.inp_queue is not None 
+            assert self._ssh_state.inp_queue is not None
             await self._ssh_state.inp_queue.put(data)
 
     async def _on_resize(self, data: TerminalResizeEvent):
@@ -499,14 +504,14 @@ class AsyncSSHTerminal(Terminal):
                 # reject small resize. this usually caused by unmount of tab.
                 return
         if self._ssh_state is not None:
-            assert self._ssh_state.inp_queue is not None 
+            assert self._ssh_state.inp_queue is not None
             await self._ssh_state.inp_queue.put(
                 SSHRequest(SSHRequestType.ChangeSize,
                            [data.width, data.height]))
 
     async def _handle_line_raw_event(self,
                                 event: LineRawEvent,
-                                term_line_event_callback: Optional[Callable[[TerminalLineEvent], None]] = None):
+                                term_line_event_callback: Callable[[TerminalLineEvent], None] | Callable[[TerminalLineEvent], Coroutine[Any, Any, None]] | None = None):
         if event.line_ev_type != LineEventType.EXCEPTION:
             if event.line_ev_type == LineEventType.RBUF_OVERFLOW or event.line_ev_type == LineEventType.INCOMPLETE_START:
                 if self._raw_data_buffer is not None:
@@ -538,8 +543,7 @@ class AsyncSSHTerminal(Terminal):
 
     async def _handle_ssh_queue(self,
                                 event: SSHEvent,
-                                user_callback: Optional[Callable[[SSHEvent],
-                                                                 Any]] = None):
+                                user_callback: Callable[[SSHEvent], Any] | None = None):
         assert self._ssh_state is not None
         self._ssh_state.last_ts = event.timestamp
         try:
@@ -548,7 +552,7 @@ class AsyncSSHTerminal(Terminal):
                     if not self._ssh_state.inited:
                         text = event.line.decode("utf-8").strip()
                         if text.startswith(f"{TENSORPC_ASYNCSSH_INIT_SUCCESS}|PID="):
-                            pid = int(text.split("=")[1])
+                            pid = int(text.split("=")[1].split(" ")[0])
                             self._ssh_state.pid = pid
                             # self._ssh_state.inited = True
                             # self._init_event.set()
@@ -573,6 +577,9 @@ class AsyncSSHTerminal(Terminal):
                             self._ssh_state.current_cmd = ";".join(parts[:-1])
                     elif event.type == CommandEventType.COMMAND_OUTPUT_START:
                         self._ssh_state.current_cmd_buffer = deque(maxlen=self._line_raw_ev_max_length)
+                        await self.flow_event_emitter.emit_async(
+                            self._backend_ssh_cmd_start_event_key,
+                            Event(self._backend_ssh_cmd_start_event_key, self._ssh_state.current_cmd))
                     elif event.type == CommandEventType.COMMAND_COMPLETE:
                         return_code = 0
                         if event.arg is not None:
@@ -648,7 +655,7 @@ class AsyncSSHTerminal(Terminal):
                 if not future.done():
                     future.set_exception(
                         SSHUnknownError("SSH Unknown error."))
-                assert self._ssh_state.current_cmd_rpc_future is None 
+                assert self._ssh_state.current_cmd_rpc_future is None
 
             traceback.print_exc()
             raise
@@ -658,7 +665,7 @@ class AsyncSSHTerminal(Terminal):
 
     async def ssh_command_rpc_future(self, cmd: str) -> asyncio.Future[TerminalCmdCompleteEvent]:
         """Run a bash command in ssh target, return a event with return code and stdout/stderr data.
-        
+
         WARNING: this function can't be called parallelly, e.g. asyncio.gather
         """
         cmd = cmd.rstrip()
@@ -675,7 +682,7 @@ class AsyncSSHTerminal(Terminal):
     async def ssh_command_rpc(self, cmd: str) -> TerminalCmdCompleteEvent:
 
         """Run a bash command in ssh target, return a event with return code and stdout/stderr data.
-        
+
         WARNING: this function can't be called parallelly, e.g. asyncio.gather
         """
         future = await self.ssh_command_rpc_future(cmd)
@@ -697,3 +704,40 @@ class AsyncSSHTerminal(Terminal):
     async def send_ctrl_c(self):
         if self._ssh_state is not None:
             await self._ssh_state.inp_queue.put("\x03")
+            return True
+        return False
+
+    def term_or_kill_all_ssh_child(self, is_term: bool) -> list[int]:
+        state = self.get_current_state()
+        if state is None:
+            return []
+        ssh_pid = state.pid
+        ssh_proc = psutil.Process(ssh_pid)
+        killed_pids: list[int] = []
+        for child in ssh_proc.children(recursive=True):
+            if child.pid != ssh_pid:
+                if is_term:
+                    child.terminate()
+                else:
+                    child.kill()
+                killed_pids.append(child.pid)
+        return killed_pids
+
+    async def command_graceful_shutdown(self, ctrl_c_timeout: int):
+        term_state = self.get_current_state()
+        if term_state is None:
+            return
+        fut = term_state.current_cmd_rpc_future
+        if fut is None:
+            return
+        # 1. send ctrl+c to ssh terminal
+        sent = await self.send_ctrl_c()
+        if not sent:
+            return
+        try:
+            await asyncio.wait_for(fut, timeout=ctrl_c_timeout)
+        except asyncio.TimeoutError:
+            # 2. if timeout, kill all child processes of ssh process to force shutdown command
+            killed_procs = self.term_or_kill_all_ssh_child(is_term=False)
+            LOGGER.warning("Command graceful shutdown timeout after sending Ctrl+C, killed %d child processes: %s", len(killed_procs), str(killed_procs))
+

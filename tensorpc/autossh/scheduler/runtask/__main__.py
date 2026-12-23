@@ -1,11 +1,8 @@
-import base64
 import io
 
 import os
 import traceback
-from typing import Optional
 import fire
-import json
 from tensorpc import simple_remote_call, RemoteManager
 from tensorpc.autossh.scheduler.core import TaskType
 from tensorpc.autossh.scheduler.constants import TmuxSchedulerEnvVariables

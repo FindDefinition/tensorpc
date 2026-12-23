@@ -191,15 +191,15 @@ CSS_COLORS = list(CSS_COLORS_TO_HEX.keys())
 HEX_COLOR_PATTERN = re.compile(r"#(?:[0-9a-fA-F]{3}){1,2}")
 
 
-def hex_to_rgb(hex_value: str) -> Tuple[int, ...]:
+def hex_to_rgb(hex_value: str) -> tuple[int, ...]:
     hex_value = hex_value.lstrip('#')
     hlen = len(hex_value)
     return tuple(
         int(hex_value[i:i + hlen // 3], 16) for i in range(0, hlen, hlen // 3))
 
 
-def _hex_to_rgb_tuple(table: Dict[str, str]):
-    res: Dict[str, Tuple[int, int, int]] = {}
+def _hex_to_rgb_tuple(table: dict[str, str]):
+    res: dict[str, tuple[int, int, int]] = {}
     for k, v in table.items():
         rgb = hex_to_rgb(v)
         res[k] = (rgb[0], rgb[1], rgb[2])

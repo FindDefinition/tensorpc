@@ -1,4 +1,4 @@
-import enum 
+import enum
 import dataclasses
 import os
 import threading
@@ -21,16 +21,16 @@ class DebugServerStatus(enum.IntEnum):
 
 @dataclasses.dataclass
 class FrameLocMeta:
-    path: str 
-    lineno: int 
-    mapped_lineno: int 
+    path: str
+    lineno: int
+    mapped_lineno: int
 
 @dataclasses.dataclass
 class DebugFrameInfo:
     name: str
     qualname: str
-    
-    path: str 
+
+    path: str
     lineno: int
 
 @dataclasses.dataclass
@@ -38,7 +38,7 @@ class BreakpointEvent:
     event: threading.Event
     # props below are set in background server
     enable_trace_in_main_thread: bool = False
-    trace_cfg: Optional["TracerConfig"] = None
+    trace_cfg: "TracerConfig | None" = None
     def set(self):
         self.event.set()
 
@@ -67,13 +67,13 @@ class TraceLaunchType(enum.IntEnum):
 
 @pydantic_dataclasses.dataclass
 class RecordFilterConfig:
-    exclude_name_prefixes: Optional[List[str]] = None
-    exclude_file_names: Optional[List[str]] = None
+    exclude_name_prefixes: list[str] | None = None
+    exclude_file_names: list[str] | None = None
 
-    include_modules: Optional[List[str]] = None
-    exclude_modules: Optional[List[str]] = None
-    include_files: Optional[List[str]] = None
-    exclude_files: Optional[List[str]] = None
+    include_modules: list[str] | None = None
+    exclude_modules: list[str] | None = None
+    include_files: list[str] | None = None
+    exclude_files: list[str] | None = None
 
 
 @dataclasses.dataclass
@@ -82,7 +82,7 @@ class BackgroundDebugToolsConfig:
 
 @dataclasses.dataclass
 class DebugFrameState:
-    frame: Optional[FrameType]
+    frame: FrameType | None
 
 @dataclasses.dataclass
 class TracerUIConfig:
@@ -90,17 +90,17 @@ class TracerUIConfig:
     trace_name: Annotated[str, typemetas.CommonObject(alias="Trace Name")] = "trace"
     manual_scope: Annotated[str, typemetas.CommonObject(alias="Manual Scope")] = ""
     mode: RecordMode = RecordMode.NEXT_BREAKPOINT
-    breakpoint_count: Annotated[int, typemetas.RangedInt(1, 100, alias="Breakpoint Count")] = 1
-    max_stack_depth: Annotated[int, typemetas.RangedInt(1, 50, alias="Max Stack Depth")] = 10
+    breakpoint_count: Annotated[int, typemetas.RangedInt(lo=1, hi=100, alias="Breakpoint Count")] = 1
+    max_stack_depth: Annotated[int, typemetas.RangedInt(lo=1, hi=50, alias="Max Stack Depth")] = 10
     ignore_c_function: Annotated[bool, typemetas.CommonObject(alias="Ignore C Function")] = True
-    min_duration: Annotated[float, typemetas.RangedInt(0, 5000, alias="Min Duration (us, VizTracer)")] = 0
+    min_duration: Annotated[float, typemetas.RangedInt(lo=0, hi=5000, alias="Min Duration (us, VizTracer)")] = 0
     profile_memory: Annotated[bool, typemetas.CommonObject(alias="Profile Memory (PyTorch)")] = False
     pytorch_with_stask: Annotated[bool, typemetas.CommonObject(alias="PyTorch Record Python")] = False
     replace_sitepkg_prefix: Annotated[bool, typemetas.CommonObject(alias="Remove site-packages Prefix")] = True
 
 @dataclasses.dataclass
 class TargetTraceConfig:
-    target_filename: str 
+    target_filename: str
     target_func_qname: str
     target_expr: str
     is_distributed: bool = False
@@ -110,11 +110,11 @@ class TargetTraceConfig:
 class TracerConfig(TracerUIConfig):
     enable: bool = True
     # trace until this number of breakpoints is reached
-    trace_timestamp: Optional[int] = None
+    trace_timestamp: int | None = None
     record_filter: RecordFilterConfig = dataclasses.field(default_factory=RecordFilterConfig)
     launch_type: TraceLaunchType = TraceLaunchType.DEFAULT
 
-    target_trace_cfg: Optional[TargetTraceConfig] = None
+    target_trace_cfg: TargetTraceConfig | None = None
 
 @dataclasses.dataclass
 class TraceMetrics:
@@ -122,17 +122,17 @@ class TraceMetrics:
 
 @dataclasses.dataclass
 class TracerSingleResult:
-    data: bytes 
+    data: bytes
     tracer_type: TracerType
-    trace_events: Optional[List[Any]] = None
-    site_packages_prefix: Optional[str] = None
-    external_events: Optional[List[Any]] = None
+    trace_events: list[Any] | None = None
+    site_packages_prefix: str | None = None
+    external_events: list[Any] | None = None
     is_tar: bool = False
     fname: str = ""
 
 @dataclasses.dataclass
 class TraceResult:
-    single_results: List[TracerSingleResult] 
+    single_results: list[TracerSingleResult]
 
     def get_raw_event_removed(self):
         res_remove_trace_events = TraceResult(single_results=[])
@@ -155,9 +155,9 @@ class ExternalTrace:
 class DebugDistributedInfo:
     rank: int = 0
     world_size: int = 1
-    backend: Optional[Literal["pytorch", "openmpi"]] = None
-    run_id: Optional[str] = None
-    local_world_size: Optional[int] = None
+    backend: Literal["pytorch", "openmpi"] | None = None
+    run_id: str | None = None
+    local_world_size: int | None = None
 
     def get_backend_short(self):
         if self.backend == "pytorch":
@@ -172,13 +172,13 @@ class DebugDistributedInfo:
 @dataclasses.dataclass
 class DebugInfo:
     metric: DebugMetric
-    frame_meta: Optional[DebugFrameInfo]
-    trace_cfg: Optional[TracerConfig]
-    dist_info: Optional[DebugDistributedInfo] = None
+    frame_meta: DebugFrameInfo | None
+    trace_cfg: TracerConfig | None
+    dist_info: DebugDistributedInfo | None = None
 
 class BreakpointType(enum.IntEnum):
     Normal = 0
-    # breakpoint that only enable if a vscode breakpoint 
+    # breakpoint that only enable if a vscode breakpoint
     # is set on the same line
     Vscode = 1
 
@@ -194,7 +194,7 @@ class RemoteDebugEvent:
 @dataclasses.dataclass
 class RemoteDebugTargetTrace(RemoteDebugEvent):
     dist_info: DebugDistributedInfo
-    target_filename: str 
+    target_filename: str
     target_func_qname: str
     target_expr: str
     is_distributed: bool = False
@@ -210,9 +210,9 @@ class DebugServerProcessInfo:
     port: int
     secondary_name: str = "running"
     is_tracing: bool = False
-    primaryColor: Union[Undefined, str] = undefined
-    secondaryColor: Union[Undefined, str] = undefined
-    dist_info: Optional[DebugDistributedInfo] = None
+    primaryColor: Undefined | str = undefined
+    secondaryColor: Undefined | str = undefined
+    dist_info: DebugDistributedInfo | None = None
     is_mounted: bool = False
     is_paused: bool = False
     proc_type: BuiltinServiceProcType = BuiltinServiceProcType.REMOTE_COMP
@@ -224,9 +224,9 @@ class DebugServerProcessInfo:
 @dataclasses.dataclass
 class RelayMonitorChildInfo:
     dbg_proc_info: DebugServerProcessInfo
-    debug_info: Optional[DebugInfo]
-    error_code: Optional[grpc.StatusCode] = None
-    traceback: Optional[str] = None
+    debug_info: DebugInfo | None
+    error_code: grpc.StatusCode | None = None
+    traceback: str | None = None
 
 TENSORPC_ENV_DBG_ENABLE = os.getenv("TENSORPC_DBG_ENABLE", "1") != "0"
 TENSORPC_ENV_DBG_DEFAULT_BREAKPOINT_ENABLE = os.getenv("TENSORPC_DBG_DEFAULT_BREAKPOINT_ENABLE", "1") != "0"

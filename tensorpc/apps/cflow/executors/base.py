@@ -5,7 +5,7 @@ from tensorpc.core.annolib import Undefined, undefined
 from tensorpc.core.asyncclient import AsyncRemoteManager
 from tensorpc.core.datamodel.draft import DraftUpdateOp
 from tensorpc.dock import mui
-import abc 
+import abc
 from tensorpc.apps.cflow.coremodel import ResourceDesc
 from tensorpc.core import dataclass_dispatch as dataclasses
 from tensorpc.core import BuiltinServiceKeys
@@ -39,7 +39,7 @@ class ExecutorRemoteDesc:
     type: ExecutorType
     url: str
     rc: ResourceDesc
-    
+
     @staticmethod
     def get_empty():
         return ExecutorRemoteDesc(id="", url="", type=ExecutorType.LOCAL, rc=ResourceDesc())
@@ -51,10 +51,10 @@ class ExecutorRemoteDesc:
 class DataHandle:
     # for distributed task, we won't send node run result back to scheduler, instead we send back the data handle.
     # other executors can use this handle to get the data directly.
-    id: str 
+    id: str
     executor_desp: ExecutorRemoteDesc
-    data: Union[Undefined, Any] = undefined
-    update_ops: Optional[list[DraftUpdateOp]] = None
+    data: Undefined | Any = undefined
+    update_ops: list[DraftUpdateOp] | None = None
 
     def has_data(self):
         return not isinstance(self.data, Undefined)
@@ -73,7 +73,7 @@ class DataHandle:
 
 @dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class RemoteGrpcDataHandle(DataHandle):
-    remote_obj: Optional[AsyncRemoteManager] = None
+    remote_obj: AsyncRemoteManager | None = None
     async def get_data_from_remote(self):
         if self.has_data():
             return self.data
@@ -109,38 +109,38 @@ class NodeExecutorBase(abc.ABC):
     def get_terminal_buffer(self):
         return self._terminal_buffer
 
-    def get_ssh_terminal(self) -> Optional[AsyncSSHTerminal]:
-        return None 
+    def get_ssh_terminal(self) -> AsyncSSHTerminal | None:
+        return None
 
     def get_current_resource_desp(self) -> ResourceDesc:
         return self._current_resource_desp
 
-    def get_bottom_layout(self) -> Optional[mui.FlexBox]:
-        return None 
-
-    def get_right_layout(self) -> Optional[mui.FlexBox]:
+    def get_bottom_layout(self) -> mui.FlexBox | None:
         return None
 
-    async def get_remote_node_preview_layout(self, node_id: str) -> Optional[Union[mui.FlexBox, mui.RemoteComponentBase]]:
+    def get_right_layout(self) -> mui.FlexBox | None:
+        return None
+
+    async def get_remote_node_preview_layout(self, node_id: str) -> mui.FlexBox | mui.RemoteComponentBase | None:
         """Executor can use a remote component to connect a remote node preview layout.
         for local executor, it should return None because we control it directly.
         """
         return None
 
-    async def get_remote_node_detail_layout(self, node_id: str) -> Optional[Union[mui.FlexBox, mui.RemoteComponentBase]]:
+    async def get_remote_node_detail_layout(self, node_id: str) -> mui.FlexBox | mui.RemoteComponentBase | None:
         """Executor can use a remote component to connect a remote node detail layout.
         for local executor, it should return None because we control it directly.
         """
         return None
 
     @abc.abstractmethod
-    async def run_node(self, node: "ComputeNodeModel", inputs: dict[str, DataHandle]) -> Optional[dict[str, DataHandle]]: ...
+    async def run_node(self, node: "ComputeNodeModel", inputs: dict[str, DataHandle]) -> dict[str, DataHandle] | None: ...
 
     @abc.abstractmethod
     async def close(self):
         return None
 
-    def is_local(self) -> bool: 
+    def is_local(self) -> bool:
         return True
 
     @abc.abstractmethod

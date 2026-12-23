@@ -46,7 +46,7 @@ def _short_precise_delta(dt: datetime.timedelta, minimum_unit: str = "seconds") 
 @dataclasses_plain.dataclass
 class SimpleSchedulerState:
     wait_node_inputs: dict[str, dict[str, Any]]
-    task: Optional[asyncio.Task] = None
+    task: asyncio.Task | None = None
 
     def comsume_wait_node_inputs(self):
         res = self.wait_node_inputs
@@ -141,7 +141,7 @@ class SimpleScheduler(SchedulerBase):
     def __init__(self, dm_comp: mui.DataModel[ComputeFlowModelRoot],
                  shutdown_ev: asyncio.Event):
         self._shutdown_ev = shutdown_ev
-        self._state: Optional[SimpleSchedulerState] = None
+        self._state: SimpleSchedulerState | None = None
         self._dm_comp = dm_comp
         self._drafts = get_compute_flow_drafts(dm_comp.get_draft_type_only())
 
@@ -153,18 +153,18 @@ class SimpleScheduler(SchedulerBase):
 
     def assign_node_executor(
             self, nodes: Sequence[ComputeNodeModel],
-            executors: Sequence[NodeExecutorBase]) -> dict[str, Union[NodeExecutorBase, Callable[[ComputeNodeModel], NodeExecutorBase]]]:
-        res: dict[str, Union[NodeExecutorBase, Callable[[ComputeNodeModel], NodeExecutorBase]]] = {}
+            executors: Sequence[NodeExecutorBase]) -> dict[str, NodeExecutorBase | Callable[[ComputeNodeModel], NodeExecutorBase]]:
+        res: dict[str, NodeExecutorBase | Callable[[ComputeNodeModel], NodeExecutorBase]] = {}
         if not nodes:
             return res
-        local_ex: Optional[NodeExecutorBase] = None
+        local_ex: NodeExecutorBase | None = None
         # 1. group nodes by executor id
         ex_id_to_nodes_sortkey: dict[str, list[tuple[ComputeNodeModel,
                                                     ResourceDesc,
                                                      tuple[int, ...]]]] = {}
         for n in nodes:
             ex_id = n.vExecId
-            assert n.runtime is not None 
+            assert n.runtime is not None
             if n.runtime.cfg.temp_executor_creator is not None:
                 res[n.id] = n.runtime.cfg.temp_executor_creator
                 continue
@@ -173,7 +173,7 @@ class SimpleScheduler(SchedulerBase):
                     for ex in executors:
                         if ex.is_local():
                             local_ex = ex
-                            break 
+                            break
                     assert local_ex is not None, "Local executor is required for observer nodes"
                 res[n.id] = local_ex
             else:
@@ -181,7 +181,7 @@ class SimpleScheduler(SchedulerBase):
                     ex_id_to_nodes_sortkey[ex_id] = []
                 nrc = n.vResource
                 if n.runtime.cfg.resource_desp is not None:
-                    nrc = n.runtime.cfg.resource_desp 
+                    nrc = n.runtime.cfg.resource_desp
                 ex_id_to_nodes_sortkey[ex_id].append(
                     (n, nrc, (nrc.GPU, nrc.GPUMem, nrc.CPU, nrc.Mem)))
         # 2. assign executor to nodes
@@ -220,16 +220,16 @@ class SimpleScheduler(SchedulerBase):
         return res
 
     async def _schedule_node(self, node: ComputeNodeModel, node_inp,
-                             node_ex: Union[NodeExecutorBase, Callable[[ComputeNodeModel], NodeExecutorBase]],
+                             node_ex: NodeExecutorBase | Callable[[ComputeNodeModel], NodeExecutorBase],
                              node_drafts: ComputeFlowNodeDrafts,
                              dm_comp: mui.DataModel[ComputeFlowModelRoot],
                              ex_term_bufs: dict[str, TerminalBuffer]):
-        temp_ex: Optional[NodeExecutorBase] = None
+        temp_ex: NodeExecutorBase | None = None
         try:
             with ExitStack() as stack:
-                assert node.runtime is not None 
+                assert node.runtime is not None
                 if isinstance(node_ex, NodeExecutorBase):
-                    stack.enter_context(node_ex.request_resource(node.get_request_resource_desp())) 
+                    stack.enter_context(node_ex.request_resource(node.get_request_resource_desp()))
                 else:
                     node_ex = node_ex(node)
                     temp_ex = node_ex
@@ -295,7 +295,7 @@ class SimpleScheduler(SchedulerBase):
 
     def _get_node_scheduled_task(self, flow: ComputeFlowModel,
                                  node: ComputeNodeModel,
-                                 assigned_execs: dict[str, Union[NodeExecutorBase, Callable[[ComputeNodeModel], NodeExecutorBase]]],
+                                 assigned_execs: dict[str, NodeExecutorBase | Callable[[ComputeNodeModel], NodeExecutorBase]],
                                  ex_term_bufs: dict[str, TerminalBuffer],
                                  node_inputs_state: DataHandleManager):
         node_ex = assigned_execs[node.id]
@@ -399,7 +399,7 @@ class SimpleScheduler(SchedulerBase):
             wait_tasks = node_tasks + [shutdown_task]
         except:
             traceback.print_exc()
-            raise 
+            raise
         finally:
             self._state = None
 
@@ -501,7 +501,7 @@ class SimpleScheduler(SchedulerBase):
                        node_inputs: dict[str, dict[str, Any]],
                        executors: Sequence[NodeExecutorBase],
                        executor_term_buffers: dict[str, TerminalBuffer],
-                       shutdown_ev: asyncio.Event) -> Optional[asyncio.Task]:
+                       shutdown_ev: asyncio.Event) -> asyncio.Task | None:
         if self._state is not None:
             self._state.wait_node_inputs.update(node_inputs)
             return

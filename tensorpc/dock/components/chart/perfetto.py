@@ -4,8 +4,8 @@ from typing import (TYPE_CHECKING, Any, Callable, Coroutine, Dict, Iterable,
 from ..mui import IFrame, ValueType
 
 class Perfetto(IFrame):
-    def __init__(self, data: Optional[bytes] = None, title: Optional[str] = None, keep_api_open: bool = True):
-        init_data = None 
+    def __init__(self, data: bytes | None = None, title: str | None = None, keep_api_open: bool = True):
+        init_data = None
         self._keep_api_open = keep_api_open
         if data is not None and title is not None:
             init_data = {
@@ -37,7 +37,7 @@ class Perfetto(IFrame):
             }
         })))
 
-    async def scroll_to_range(self, start: ValueType, end: ValueType, view_percentage: Optional[float] = None):
+    async def scroll_to_range(self, start: ValueType, end: ValueType, view_percentage: float | None = None):
         """start and end are seconds, not micro seconds or nano seconds.
         """
         msg = {

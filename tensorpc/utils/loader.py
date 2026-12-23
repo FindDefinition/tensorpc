@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from types import FrameType
 from typing import Optional
-import re 
+import re
 from importlib.metadata import PackageNotFoundError, distribution, version
 from tensorpc.core.inspecttools import get_co_qualname_from_frame
 
@@ -17,7 +17,7 @@ class FrameModuleMeta:
     qualname: str
     is_path: bool
 
-def locate_package(package_name, cwd_check=False) -> Optional[Path]:
+def locate_package(package_name, cwd_check=False) -> Path | None:
     """locale package by find_spec, perfered method.
     """
     assert package_name != "__init__"

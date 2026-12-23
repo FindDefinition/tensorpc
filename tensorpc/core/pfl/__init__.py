@@ -20,9 +20,11 @@ from .core import (PFLCompileFuncMeta, PFLExprInfo, PFLExprType,
                    PFLTemplateFnSpecMeta, PFLTemplateFnSpecArgsMeta)
 from .evaluator import (PFLAsyncRunner, PFLRunnerStateType,
                         PFLStaticEvaluator, consteval_expr)
-from .parser import (ast_dump, iter_child_nodes, parse_expr_string_to_pfl_ast,
+from .parser import (ast_dump, format_pfl_ast_parse_error, iter_child_nodes,
+                     parse_expr_string_to_pfl_ast,
                      parse_func_to_pfl_ast, parse_func_to_pfl_library,
                      pfl_ast_to_dict, default_pfl_var_proc, 
+                     compile_dataclass_to_pfllibrary,
                      PFLParser, PFLLibrary)
 from .pfl_ast import (BinOpType, BoolOpType, CompareType, NodeTransformer,
                       NodeVisitor, PFLAnnAssign, PFLArg, PFLArray, PFLAssign,
@@ -33,9 +35,9 @@ from .pfl_ast import (BinOpType, BoolOpType, CompareType, NodeTransformer,
                       PFLSlice, PFLStaticVar, PFLSubscript, PFLTreeNodeFinder,
                       PFLUnaryOp, PFLWhile, UnaryOpType, unparse_pfl_ast,
                       unparse_pfl_ast_to_lines, unparse_pfl_expr, walk,
-                      SourceLocType, PFLTreeExprFinder, PFLClass)
-from .pfl_reg import (compiler_print_metadata, compiler_print_type,
-                      register_pfl_std, register_pfl_builtin_proxy,
-                      compiler_remove_optional)
+                      SourceLocType, PFLTreeExprFinder, PFLClass, PFLYield,
+                      PFLYieldFrom)
+from .pfl_reg import (register_pfl_std, register_pfl_builtin_proxy, register_pfl_compiler_func)
 from .pflpath import (PFLPathEvaluator, compile_pflpath, dump_pflpath, 
                       compile_pflpath_to_compact_str)
+from . import compiler

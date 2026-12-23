@@ -163,14 +163,12 @@ class SimpleCanvas(mui.FlexBox):
 
     def __init__(
             self,
-            camera: Optional[three.PerspectiveCamera] = None,
-            screenshot_callback: Optional[Callable[[bytes, Any],
-                                                   mui.CORO_NONE]] = None,
+            camera: three.PerspectiveCamera | None = None,
+            screenshot_callback: Callable[[bytes, Any], mui.CORO_NONE] | None = None,
             transparent_canvas: bool = False,
-            init_canvas_childs: Optional[List[
-                three.ThreeComponentType]] = None,
+            init_canvas_childs: list[three.ThreeComponentType] | None = None,
             key: str = "canvas",
-            sync_canvases: Optional[Set["SimpleCanvas"]] = None):
+            sync_canvases: set["SimpleCanvas"] | None = None):
         if camera is None:
             camera = three.PerspectiveCamera(fov=75, near=0.1, far=1000)
         self.camera = camera
@@ -228,20 +226,20 @@ class SimpleCanvas(mui.FlexBox):
                                                        allowKeyboardEvent=True)
         if not self._is_transparent:
             self.canvas.prop(threeBackgroundColor="#ffffff")
-        self._point_dict: Dict[str, three.Points] = {}
-        self._image_dict: Dict[str, three.Image] = {}
-        self._segment_dict: Dict[str, three.Segments] = {}
-        self._box_dict: Dict[str, three.BoundingBox] = {}
-        self._voxels_dict: Dict[str, Union[three.VoxelMesh, three.InstancedMesh]] = {}
+        self._point_dict: dict[str, three.Points] = {}
+        self._image_dict: dict[str, three.Image] = {}
+        self._segment_dict: dict[str, three.Segments] = {}
+        self._box_dict: dict[str, three.BoundingBox] = {}
+        self._voxels_dict: dict[str, three.VoxelMesh | three.InstancedMesh] = {}
 
-        self._random_colors: Dict[str, str] = {}
+        self._random_colors: dict[str, str] = {}
 
-        self._dnd_trees: Set[str] = set()
+        self._dnd_trees: set[str] = set()
         # for find_component selection
         self.key = key
         if sync_canvases is None:
             sync_canvases = set()
-        self._sync_canvases: Set[SimpleCanvas] = sync_canvases
+        self._sync_canvases: set[SimpleCanvas] = sync_canvases
         if len(sync_canvases) > 0:
             self.ctrl.event_change.on(
                 self._sync_camera_ctrl).configure(throttle=100)
@@ -262,7 +260,7 @@ class SimpleCanvas(mui.FlexBox):
             height="300px")
         return _cfg_panel
 
-    async def _on_screen_shot_finish(self, img_and_data: Tuple[str, Any]):
+    async def _on_screen_shot_finish(self, img_and_data: tuple[str, Any]):
         if self._screenshot_callback:
             img = img_and_data[0]
             data = img_and_data[1]
@@ -271,7 +269,7 @@ class SimpleCanvas(mui.FlexBox):
             if inspect.iscoroutine(res):
                 await res
 
-    async def trigger_screen_shot(self, data: Optional[Any] = None):
+    async def trigger_screen_shot(self, data: Any | None = None):
         assert self._screenshot_callback is not None
         await self._screen_shot.trigger_screen_shot(data)
 
@@ -415,8 +413,8 @@ class SimpleCanvas(mui.FlexBox):
                 self.canvas.update_event(threeBackgroundColor="#ffffff"))
 
     @staticmethod
-    def register_unknown_vis_handler(key: Type):
-        """register a handler for unknown vis. the handle must be a 
+    def register_unknown_vis_handler(key: type):
+        """register a handler for unknown vis. the handle must be a
         function with (obj, uid) argument.
         """
         return UNKNOWN_VIS_REGISTRY.register(key)
@@ -429,7 +427,7 @@ class SimpleCanvas(mui.FlexBox):
             self,
             handler: Callable[[Any], mui.CORO_NONE],
             throttle: int = 100,
-            debounce: Optional[int] = None):
+            debounce: int | None = None):
         self.ctrl.event_change.on(handler).configure(throttle=throttle,
                                                      debounce=debounce)
         await self.ctrl.sync_used_events()
@@ -489,7 +487,7 @@ class SimpleCanvas(mui.FlexBox):
                 pick = random_colors[len(self._dynamic_pcs) %
                                      len(random_colors)]
                 self._random_colors[tree_id] = pick
-            colors_pc: Optional[str] = None
+            colors_pc: str | None = None
             if pc_obj.shape[1] == 3:
                 colors_pc = pick
             await self.show_points(tree_id,
@@ -587,7 +585,7 @@ class SimpleCanvas(mui.FlexBox):
         await self.background_img.clear()
 
     async def set_cam2world(self,
-                            cam2world: Union[List[float], np.ndarray],
+                            cam2world: list[float] | np.ndarray,
                             distance: float,
                             update_now: bool = False):
         return await self.ctrl.set_cam2world(cam2world,
@@ -602,16 +600,15 @@ class SimpleCanvas(mui.FlexBox):
         key: str,
         points: np.ndarray,
         limit: int,
-        colors: Optional[Union[np.ndarray, str]] = None,
-        sizes: Optional[Union[mui.Undefined, np.ndarray]] = None,
-        labels: Optional[Union[mui.Undefined, np.ndarray]] = None,
+        colors: np.ndarray | str | None = None,
+        sizes: mui.Undefined | np.ndarray | None = None,
+        labels: mui.Undefined | np.ndarray | None = None,
         size_attenuation: bool = False,
-        size: Optional[float] = None,
-        encode_method: Optional[Union[Literal["none", "int16"],
-                                      mui.Undefined]] = None,
-        encode_scale: Optional[Union[mui.NumberType, mui.Undefined]] = None,
-        attrs: Optional[Union[np.ndarray, mui.Undefined]] = None,
-        attr_fields: Optional[List[str]] = None,
+        size: float | None = None,
+        encode_method: Literal["none", "int16"] | mui.Undefined | None = None,
+        encode_scale: mui.NumberType | mui.Undefined | None = None,
+        attrs: np.ndarray | mui.Undefined | None = None,
+        attr_fields: list[str] | None = None,
     ):
         if encode_method is None:
             encode_method = self.cfg.point.encode_method
@@ -656,13 +653,13 @@ class SimpleCanvas(mui.FlexBox):
             color_map=color_map)
         return point_ui
 
-    async def clear_points(self, clear_keys: Optional[List[str]] = None):
+    async def clear_points(self, clear_keys: list[str] | None = None):
         if clear_keys is None:
             clear_keys = list(self._point_dict.keys())
         for k in clear_keys:
             await self._point_dict[k].clear()
 
-    async def clear_points_except(self, keep_keys: List[str]):
+    async def clear_points_except(self, keep_keys: list[str]):
         for k in self._point_dict:
             if k not in keep_keys:
                 await self._point_dict[k].clear()
@@ -675,8 +672,8 @@ class SimpleCanvas(mui.FlexBox):
                          dims: np.ndarray,
                          locs: np.ndarray,
                          rots: np.ndarray,
-                         color: Union[str, List[str]] = "green",
-                         edge_width: Optional[float] = None):
+                         color: str | list[str] = "green",
+                         edge_width: float | None = None):
         box_dict = {}
         if edge_width is None:
             edge_width = self.cfg.box.edge_width
@@ -708,7 +705,7 @@ class SimpleCanvas(mui.FlexBox):
                          lines: np.ndarray,
                          limit: int,
                          color: str = "green",
-                         colors: Optional[np.ndarray] = None):
+                         colors: np.ndarray | None = None):
         if key not in self._segment_dict:
             ui = three.Segments(limit).prop(color=color)
             self._segment_dict[key] = ui
@@ -793,7 +790,7 @@ class SimpleCanvas(mui.FlexBox):
         for v in self._image_dict.values():
             await v.clear()
 
-    async def show_objects(self, objs: Dict[str, mui.Component]):
+    async def show_objects(self, objs: dict[str, mui.Component]):
         await self._dynamic_custom_objs.update_childs(objs)
 
     async def remove_objects(self, keys: Iterable[str]):

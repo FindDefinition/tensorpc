@@ -4,19 +4,19 @@ from typing import Any, Union
 
 from tensorpc.core.tree_id import UniqueTreeId
 from .parser import parse_expr_string_to_pfl_ast
-from .backends import js 
+from .backends import js
 from .pfl_ast import PFLExpr, PFLName, PFLAttribute, PFLConstant, PFLSlice, PFLSubscript, PFLArray, PFLTuple, PFLDict, PFLBoolOp, BoolOpType, PFLBinOp, PFLCompare, PFLUnaryOp, PFLCall, PFLIfExp, PFLFunc, PFLClass, PFLExprType, is_undefined, PFL_BUILTIN_PROXY_INIT_FN
 from .pfl_reg import STD_REGISTRY, register_pfl_std
 from tensorpc.utils.perfetto_colors import create_slice_name, perfetto_string_to_color
-import json 
-import numpy as np 
+import json
+import numpy as np
 
 @register_pfl_std(mapped_name="getRoot", backend="js")
 def getRoot() -> Any:
     raise NotImplementedError("getRoot isn't supported in backend.")
 
 @register_pfl_std(mapped_name="getItem", backend="js")
-def getItem(obj: Any, idx: Union[str, int]) -> Any:
+def getItem(obj: Any, idx: str | int) -> Any:
     if isinstance(obj, Sequence) and isinstance(idx, int):
         return obj[idx]
     elif isinstance(obj, Mapping) and isinstance(idx, str):
@@ -53,7 +53,7 @@ def matchCase(cond: Any, items: Any) -> Any:
             return None
         if pair[0] == cond:
             return pair[1]
-    return None 
+    return None
 
 @register_pfl_std(mapped_name="matchCaseVarg", backend="js")
 def matchCaseVarg(cond: Any, *items: Any) -> Any:
@@ -62,13 +62,13 @@ def matchCaseVarg(cond: Any, *items: Any) -> Any:
     for i in range(0, len(items), 2):
         if items[i] == cond:
             return items[i + 1]
-    return None 
+    return None
 
 @register_pfl_std(mapped_name="npToList", backend="js")
 def npToList(obj: Any):
     if isinstance(obj, np.ndarray):
         return obj.tolist()
-    return None 
+    return None
 
 @register_pfl_std(mapped_name="npGetSubArray", backend="js")
 def npGetSubArray(obj: Any, index: int) -> Any:
@@ -76,7 +76,7 @@ def npGetSubArray(obj: Any, index: int) -> Any:
         if obj.ndim == 0:
             return None
         return obj[index]
-    return None 
+    return None
 
 @register_pfl_std(mapped_name="npSliceFirstAxis", backend="js")
 def npSliceFirstAxis(obj: Any, start: int, end: int) -> Any:
@@ -84,13 +84,13 @@ def npSliceFirstAxis(obj: Any, start: int, end: int) -> Any:
         if obj.ndim == 0:
             return None
         return obj[start:end]
-    return None 
+    return None
 
 @register_pfl_std(mapped_name="ndarrayGetItem", backend="js")
 def ndarrayGetItem(obj: Any, *index: int) -> Any:
     if isinstance(obj, np.ndarray):
         return obj[index]
-    return None 
+    return None
 
 @register_pfl_std(mapped_name="maximum", backend="js")
 def maximum(x: Any, y: Any) -> Any:
@@ -172,7 +172,7 @@ def _get_default_js_constants():
 
 class PFLPathEvaluator:
     def __init__(self, node: PFLExpr, backend: str):
-        self._node = node 
+        self._node = node
         std_scope: dict[str, Any] = {}
         for k, v in STD_REGISTRY.global_dict.items():
             if v.backend is None or v.backend == backend:
@@ -281,7 +281,7 @@ class PFLPathEvaluator:
                 for key_expr, value_expr in zip(expr.keys, expr.vals):
                     value_value = self._run_expr(value_expr, scope)
                     kwargs[key_expr] = value_value
-            res = func_val(*args, **kwargs) 
+            res = func_val(*args, **kwargs)
         elif isinstance(expr, PFLIfExp):
             test = self._run_expr(expr.test, scope)
             if test:
@@ -309,7 +309,7 @@ def compile_pflpath_to_compact_str(pflpath: str):
     node_dict_str = json.dumps(node_dict, separators=(',', ':'))
     return UniqueTreeId.from_parts([pflpath, node_dict_str]).uid_encoded
 
-def search(expression: Union[str, PFLExpr], data: dict) -> Any:
+def search(expression: str | PFLExpr, data: dict) -> Any:
     if isinstance(expression, str):
         node = compile_pflpath(expression)
     else:

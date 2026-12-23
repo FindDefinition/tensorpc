@@ -1,5 +1,5 @@
 import threading
-import dataclasses 
+import dataclasses
 from typing import Callable, Generic, Optional, TypeVar
 from typing_extensions import ParamSpec
 import asyncio
@@ -12,7 +12,7 @@ class HandlerItem(Generic[_T_func]):
     type: str
     handler: _T_func
     once: bool = False
-    loop: Optional[asyncio.AbstractEventLoop] = None
+    loop: asyncio.AbstractEventLoop | None = None
 
 
 class SimpleRPCHandler(Generic[_T_func]):
@@ -22,13 +22,13 @@ class SimpleRPCHandler(Generic[_T_func]):
         self._msg_single_handlers: dict[str, HandlerItem[_T_func]] = {}
         self._lock = threading.Lock()
 
-    def on(self, event: str, f: _T_func, force_replace: bool = False, once: bool = False, loop: Optional[asyncio.AbstractEventLoop] = None):
+    def on(self, event: str, f: _T_func, force_replace: bool = False, once: bool = False, loop: asyncio.AbstractEventLoop | None = None):
         with self._lock:
             if not force_replace:
                 assert event not in self._msg_single_handlers, f"event {event} already registered."
             self._msg_single_handlers[event] = HandlerItem(event, f, once, loop)
 
-    def once(self, event: str, f: _T_func, force_replace: bool = False, loop: Optional[asyncio.AbstractEventLoop] = None):
+    def once(self, event: str, f: _T_func, force_replace: bool = False, loop: asyncio.AbstractEventLoop | None = None):
         return self.on(event, f, force_replace, True, loop)
 
     def off(self, event: str):

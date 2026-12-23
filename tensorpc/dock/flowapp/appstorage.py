@@ -23,30 +23,46 @@ class AppStorage:
     def __init__(self, master_meta: MasterMeta, is_remote_comp: bool = False):
 
         self.__flowapp_master_meta = master_meta
-        self.__flowapp_storage_cache: Dict[str, StorageDataItem] = {}
+        self.__flowapp_storage_cache: dict[str, StorageDataItem] = {}
         if is_remote_comp:
             self.__flowapp_graph_id = ""
             self.__flowapp_node_id = ""
         else:
-            self.__flowapp_graph_id = master_meta.graph_id
-            self.__flowapp_node_id = master_meta.node_id
+            # raw env ids; properties assert when missing (standalone has none)
+            self.__flowapp_graph_id = master_meta._graph_id or ""
+            self.__flowapp_node_id = master_meta._node_id or ""
 
         self._is_remote_comp = is_remote_comp
 
-        self._remote_grpc_url: Optional[str] = None
+        self._remote_grpc_url: str | None = None
+        self._disabled = False
+        self._disabled_reason = ""
 
-    def set_remote_grpc_url(self, url: Optional[str]):
+    def set_remote_grpc_url(self, url: str | None):
         self._remote_grpc_url = url
 
     def set_graph_node_id(self, graph_id: str, node_id: str):
         self.__flowapp_graph_id = graph_id
         self.__flowapp_node_id = node_id
 
+    def disable(self, reason: str = "App storage is disabled."):
+        """Disable persist calls (standalone / single-app has no master)."""
+        self._disabled = True
+        self._disabled_reason = reason
+
     def is_available(self):
+        if self._disabled:
+            return False
         if not self._is_remote_comp:
-            return True 
+            return True
         else:
             return self._remote_grpc_url is not None
+
+    def _ensure_storage_enabled(self):
+        if self._disabled:
+            raise RuntimeError(self._disabled_reason)
+        if not self._is_remote_comp:
+            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
 
     def _enc_data_to_bytes(self, data: Any, type: StorageType):
         if type == StorageType.RAW:
@@ -85,15 +101,14 @@ class AppStorage:
     async def save_data_storage(self,
                                 key: str,
                                 data: Any,
-                                node_id: Optional[Union[str, Undefined]] = None,
-                                graph_id: Optional[str] = None,
+                                node_id: str | Undefined | None = None,
+                                graph_id: str | None = None,
                                 in_memory_limit: int = 1000,
                                 raise_if_exist: bool = False,
                                 storage_type: StorageType = StorageType.RAW):
         Path(key)  # check key is valid path
         data_enc = self._enc_data_to_bytes(data, storage_type)
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -125,12 +140,11 @@ class AppStorage:
 
     async def data_storage_has_item(self,
                                     key: str,
-                                    node_id: Optional[Union[str, Undefined]] = None,
-                                    graph_id: Optional[str] = None):
+                                    node_id: str | Undefined | None = None,
+                                    graph_id: str | None = None):
         Path(key)  # check key is valid path
         meta = self.__flowapp_master_meta
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -146,13 +160,12 @@ class AppStorage:
 
     async def read_data_storage(self,
                                 key: str,
-                                node_id: Optional[Union[str, Undefined]] = None,
-                                graph_id: Optional[str] = None,
+                                node_id: str | Undefined | None = None,
+                                graph_id: str | None = None,
                                 in_memory_limit: int = 100,
                                 raise_if_not_found: bool = True):
         Path(key)  # check key is valid path
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -162,7 +175,7 @@ class AppStorage:
             node_id = None
         if key in self.__flowapp_storage_cache:
             item_may_invalid = self.__flowapp_storage_cache[key]
-            res: Optional[StorageDataItem] = await self._remote_call(
+            res: StorageDataItem | None = await self._remote_call(
                 serv_names.FLOW_DATA_READ,
                 graph_id,
                 node_id,
@@ -184,7 +197,7 @@ class AppStorage:
                 else:
                     return self._dec_data_from_bytes(res.data, res.storage_type)
         else:
-            res: Optional[StorageDataItem] = await self._remote_call(
+            res: StorageDataItem | None = await self._remote_call(
                 serv_names.FLOW_DATA_READ,
                 graph_id,
                 node_id,
@@ -205,11 +218,10 @@ class AppStorage:
 
     async def glob_read_data_storage(self,
                                                key: str,
-                                               node_id: Optional[Union[str, Undefined]] = None,
-                                               graph_id: Optional[str] = None):
+                                               node_id: str | Undefined | None = None,
+                                               graph_id: str | None = None):
         Path(key)  # check key is valid path
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -217,18 +229,17 @@ class AppStorage:
         elif isinstance(node_id, Undefined):
             # graph storage
             node_id = None
-        res: Dict[str, StorageDataItem] = await self._remote_call(
+        res: dict[str, StorageDataItem] = await self._remote_call(
             serv_names.FLOW_DATA_READ_GLOB_PREFIX, graph_id, node_id, key)
         return {k: StorageDataLoadedItem(self._dec_data_from_bytes(d.data, d.storage_type), d.meta) for k, d in res.items()}
 
     async def remove_data_storage_item(self,
-                                       key: Optional[str],
-                                       node_id: Optional[Union[str, Undefined]] = None,
-                                       graph_id: Optional[str] = None):
+                                       key: str | None,
+                                       node_id: str | Undefined | None = None,
+                                       graph_id: str | None = None):
         if key is not None:
             Path(key)
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -246,11 +257,10 @@ class AppStorage:
 
     async def remove_folder(self,
                             path: str,
-                            node_id: Optional[Union[str, Undefined]] = None,
-                            graph_id: Optional[str] = None):
+                            node_id: str | Undefined | None = None,
+                            graph_id: str | None = None):
         Path(path)
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -268,11 +278,10 @@ class AppStorage:
     async def rename_data_storage_item(self,
                                        key: str,
                                        newname: str,
-                                       node_id: Optional[Union[str, Undefined]] = None,
-                                       graph_id: Optional[str] = None):
+                                       node_id: str | Undefined | None = None,
+                                       graph_id: str | None = None):
         Path(key)
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -288,11 +297,10 @@ class AppStorage:
                 self.__flowapp_storage_cache[newname] = item
 
     async def list_data_storage(self,
-                                node_id: Optional[Union[str, Undefined]] = None,
-                                graph_id: Optional[str] = None,
-                                glob_prefix: Optional[str] = None):
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+                                node_id: str | Undefined | None = None,
+                                graph_id: str | None = None,
+                                glob_prefix: str | None = None):
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -300,27 +308,25 @@ class AppStorage:
         elif isinstance(node_id, Undefined):
             # graph storage
             node_id = None
-        res: List[dict] = await self._remote_call(
+        res: list[dict] = await self._remote_call(
             serv_names.FLOW_DATA_LIST_ITEM_METAS, graph_id, node_id, glob_prefix)
         return [JsonLikeNode(**x) for x in res]
 
     async def list_all_data_storage_nodes(self,
-                                          graph_id: Optional[str] = None):
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+                                          graph_id: str | None = None):
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
-        res: List[str] = await self._remote_call(
+        res: list[str] = await self._remote_call(
             serv_names.FLOW_DATA_QUERY_DATA_NODE_IDS, graph_id)
         return res
 
     async def update_data_storage(self,
                                 key: str,
                                 ops: list[DraftUpdateOp],
-                                node_id: Optional[Union[str, Undefined]] = None,
-                                graph_id: Optional[str] = None) -> bool:
-        if not self._is_remote_comp:
-            assert self.__flowapp_master_meta.is_inside_devflow, "you must call this in devflow apps."
+                                node_id: str | Undefined | None = None,
+                                graph_id: str | None = None) -> bool:
+        self._ensure_storage_enabled()
         if graph_id is None:
             graph_id = self.__flowapp_graph_id
         if node_id is None:
@@ -340,7 +346,7 @@ class AppDraftFileStoreBackend(DraftFileStoreBackendBase):
         self._storage_type = storage_type
         self._node_id = Undefined() if is_flow_storage else None
 
-    async def read(self, path: str) -> Optional[Any]:
+    async def read(self, path: str) -> Any | None:
         return await get_app_storage().read_data_storage(path, raise_if_not_found=False, node_id=self._node_id)
 
     async def write(self, path: str, data: Any) -> None:
@@ -355,6 +361,6 @@ class AppDraftFileStoreBackend(DraftFileStoreBackendBase):
     async def read_all_childs(self, path: str) -> dict[str, Any]:
         res = await get_app_storage().glob_read_data_storage(f"{path}/*", node_id=self._node_id)
         return {k: v.data for k, v in res.items()}
-        
-    async def remove_folder(self, path: str) -> Any: 
+
+    async def remove_folder(self, path: str) -> Any:
         return await get_app_storage().remove_folder(path, node_id=self._node_id)

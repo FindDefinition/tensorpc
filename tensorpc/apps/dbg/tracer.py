@@ -51,11 +51,11 @@ class DebugTracerWrapper:
         self._tracer: Any = None
         self._tracer_type: TracerType = TracerType.VIZTRACER
 
-        self._tracer_proc_name: Optional[str] = None
-        self._trace_cfg: Optional[TracerConfig] = None
-        self._trace_dist_meta: Optional[DebugDistributedInfo] = None
+        self._tracer_proc_name: str | None = None
+        self._trace_cfg: TracerConfig | None = None
+        self._trace_dist_meta: DebugDistributedInfo | None = None
 
-        self._trace_events_external: List[Any] = []
+        self._trace_events_external: list[Any] = []
         self._trace_tid = None
         self._trace_lock = None
 
@@ -65,9 +65,9 @@ class DebugTracerWrapper:
 
         self._tracer_atleast_started_once: bool = False
 
-        self._delayed_trace_event: Optional[BkptLaunchTraceEvent] = None
+        self._delayed_trace_event: BkptLaunchTraceEvent | None = None
 
-    def set_tracer(self, cfg: Optional[TracerConfig], tracer: Any,
+    def set_tracer(self, cfg: TracerConfig | None, tracer: Any,
                    tracer_type: TracerType, proc_name: str,
                    meta: DebugDistributedInfo) -> None:
         self._tracer = tracer
@@ -80,7 +80,7 @@ class DebugTracerWrapper:
         self._tracer_atleast_started_once = False
         self._tracer_running = False
 
-        self._tracer_viz_has_basetime = False 
+        self._tracer_viz_has_basetime = False
         if self._tracer_type == TracerType.VIZTRACER_PYTORCH:
             if hasattr(self._tracer._tracer_viz, "get_base_time"):
                 self._tracer_viz_has_basetime = True
@@ -117,7 +117,7 @@ class DebugTracerWrapper:
                     args: Any = None,
                     scope: str = "p") -> None:
         if self._tracer_type == TracerType.TARGET_TRACER:
-            return 
+            return
 
         is_diff_thread = threading.get_ident() != self._trace_tid
         if self._tracer is not None and self._trace_lock is not None:
@@ -149,16 +149,16 @@ class DebugTracerWrapper:
                         "ph": "i",
                         "ts": ts,
                     })
-    
+
     @contextlib.contextmanager
     def log_duration(self,
                     name: str,
                     args: Any = None,
                     thread_id: int = 0,
-                    cat: Optional[str] = None):
+                    cat: str | None = None):
         if self._tracer_type == TracerType.TARGET_TRACER:
-            yield 
-            return 
+            yield
+            return
 
         if self._tracer is not None and self._trace_lock is not None:
             pid = os.getpid()
@@ -170,7 +170,7 @@ class DebugTracerWrapper:
                     ts = time.monotonic_ns() / 1000  # us
             else:
                 ts = time.time_ns() / 1000  # us
-            yield 
+            yield
             if self._tracer_type == TracerType.VIZTRACER:
                 if self._tracer_viz_has_basetime:
                     ts_end = time.time_ns() - self._tracer.get_base_time()
@@ -206,7 +206,7 @@ class DebugTracerWrapper:
                 self._tracer.start()
             else:
                 raise ValueError(f"Invalid tracer type: {self._tracer_type}")
-            self._tracer_running = True 
+            self._tracer_running = True
 
     def stop(self):
         if self._tracer is not None and self._tracer_running:
@@ -218,15 +218,15 @@ class DebugTracerWrapper:
                 self._tracer.stop()
             else:
                 raise ValueError(f"Invalid tracer type: {self._tracer_type}")
-            self._tracer_running = False 
+            self._tracer_running = False
 
     def _save_pth(
             self,
             tracer_pth: Any,
-            external_events: List[Any],
-            proc_name_for_pth: Optional[str] = None,
+            external_events: list[Any],
+            proc_name_for_pth: str | None = None,
             extract_base_ts: bool = True,
-            suppress_user_anno: bool = False) -> Tuple[bytes, Optional[int]]:
+            suppress_user_anno: bool = False) -> tuple[bytes, int | None]:
         assert self._trace_lock is not None
         MAX_FLOW_ID_NUM_PAD = 6
         fp = tempfile.NamedTemporaryFile("w+t", suffix=".json", delete=False)
@@ -236,7 +236,7 @@ class DebugTracerWrapper:
             data = f.read()
         os.remove(fp.name)
         data_json = None
-        base_ts: Optional[int] = None
+        base_ts: int | None = None
         if extract_base_ts:
             fast_find_segments = [data[-20000:], data[:20000]]
             for fast_find_segment in fast_find_segments:
@@ -262,7 +262,7 @@ class DebugTracerWrapper:
                     if is_first_digit_find:
                         base_ts = int("".join(map(str, digits)))
                         break
-        need_to_read_json = (self._trace_cfg is not None and self._trace_cfg.profile_memory) or base_ts is None  
+        need_to_read_json = (self._trace_cfg is not None and self._trace_cfg.profile_memory) or base_ts is None
 
         # for large json file (> 50MB), load and dump is very slow even with orjson
         # so we use a ugly but fast way to modify events and extract baseTimeNanoseconds
@@ -384,7 +384,7 @@ class DebugTracerWrapper:
                 base_ts = data_json["baseTimeNanoseconds"]
         return data, base_ts
 
-    def _filter_viztracer_data_inplace(self, data: Dict[str, Any]):
+    def _filter_viztracer_data_inplace(self, data: dict[str, Any]):
         if self._trace_cfg is not None:
             if self._trace_cfg.record_filter.exclude_name_prefixes:
                 exclude_name_prefixes = self._trace_cfg.record_filter.exclude_name_prefixes
@@ -405,10 +405,10 @@ class DebugTracerWrapper:
 
     def save(
         self,
-        proc_name_for_pth: Optional[str] = None
-    ) -> Optional[List[TracerSingleResult]]:
+        proc_name_for_pth: str | None = None
+    ) -> list[TracerSingleResult] | None:
         if self._tracer_type == TracerType.TARGET_TRACER:
-            return None 
+            return None
         if self._tracer is not None and self._trace_lock is not None:
             with self._trace_lock:
                 ext_events = copy.deepcopy(self._trace_events_external)

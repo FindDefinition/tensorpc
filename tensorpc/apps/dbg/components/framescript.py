@@ -60,7 +60,7 @@ class FrameScript(mui.FlexBox):
                                                             minWidth=0)
         # monaco key code 3: enter
         self.code_editor.prop(actions=[
-            mui.MonacoEditorAction(id=EditorActions.SaveAndRun.value, 
+            mui.MonacoEditorAction(id=EditorActions.SaveAndRun.value,
                 label="Save And Run", contextMenuOrder=1.5,
                 keybindings=[([mui.MonacoKeyMod.Shift], 3)]),
         ])
@@ -113,17 +113,17 @@ class FrameScript(mui.FlexBox):
         self.scripts.event_select_new_item.on(
             self._on_new_script)
 
-        self._current_frame_id: Optional[str] = None
-        self._current_frame_state: Optional[DebugFrameState] = None
+        self._current_frame_id: str | None = None
+        self._current_frame_state: DebugFrameState | None = None
 
     # @marker.mark_did_mount
     # async def _on_mount(self):
-    #     pass 
+    #     pass
 
     # @marker.mark_did_mount
     # async def _on_mount(self):
     #     appctx.register_app_special_event_handler(AppSpecialEventType.RemoteCompMount, self._on_remote_comp_mount)
-    
+
     # @marker.mark_will_unmount
     # async def _on_unmount(self):
     #     appctx.unregister_app_special_event_handler(AppSpecialEventType.RemoteCompMount, self._on_remote_comp_mount)
@@ -132,7 +132,7 @@ class FrameScript(mui.FlexBox):
         await self._on_editor_ready()
 
     async def mount_frame(self, frame_state: DebugFrameState):
-        assert frame_state.frame is not None 
+        assert frame_state.frame is not None
         if frame_state.frame.f_code.co_filename.startswith("<"):
             return
         if frame_state.frame.f_code.co_name.startswith("<"):
@@ -148,7 +148,7 @@ class FrameScript(mui.FlexBox):
 
     async def unmount_frame(self):
         if self._current_frame_id is not None:
-            self._current_frame_id = None 
+            self._current_frame_id = None
             self._current_frame_state = None
         ev = self.code_editor.update_event(value="", readOnly=True)
         ev += self._header.update_event(value="[wait for breakpoint]")
@@ -161,7 +161,7 @@ class FrameScript(mui.FlexBox):
             item_dict_raw = (await appctx.glob_read_data_storage(f"{TENSORPC_DBG_FRAMESCRIPT_STORAGE_PREFIX}/{frame_id}/*"))
             item_dict_raw_list = list(item_dict_raw.items())
             item_dict_raw_list.sort(key=lambda x: x[1].timestamp, reverse=True)
-            options: List[Dict[str, Any]] = []
+            options: list[dict[str, Any]] = []
             for key, item in item_dict_raw_list:
                 options.append({"label": item.data["label"], "storage_key": key})
             if options:
@@ -179,7 +179,7 @@ class FrameScript(mui.FlexBox):
         # actual run script will be handled in save handler
         await self.code_editor.save({"SaveAndRun": True})
         return
-        
+
     async def _handle_editor_action(self, act_ev: mui.MonacoActionEvent):
         action = act_ev.action
 
@@ -225,7 +225,7 @@ class FrameScript(mui.FlexBox):
             if is_save_and_run:
                 await self._on_run_script()
 
-    async def _on_new_script(self, value, init_str: Optional[str] = None):
+    async def _on_new_script(self, value, init_str: str | None = None):
         frame_id = self._get_current_frame_id()
 
         new_item_name = value["label"]

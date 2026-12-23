@@ -4,10 +4,10 @@ import copy
 from typing import Annotated, Any, Generic, TypeVar, Union, cast, get_origin
 
 from deepdiff.diff import DeepDiff
-import rich 
+import rich
 from tensorpc.core import dataclass_dispatch as dataclasses
 from tensorpc.core.datamodel.draft import (
-    DraftFieldMeta, DraftObject, apply_draft_path_ops, apply_draft_update_ops,
+    DraftFieldMeta, DraftClass, apply_draft_path_ops, apply_draft_update_ops,
     apply_draft_update_ops_with_changed_obj_ids, capture_draft_update, cast_any_draft_to_dataclass,
     create_draft, create_draft_type_only, create_literal_draft, get_draft_anno_path_metas,
     get_draft_anno_type, get_draft_ast_node, insert_assign_draft_op, materialize_any_draft_to_dataclass, rebuild_and_stabilize_draft_expr)
@@ -26,16 +26,16 @@ from tensorpc.core.pfl import pflpath
 
 @dataclasses.dataclass
 class NestedModel:
-    a: int 
+    a: int
     b: float
     c: Annotated[str, "AnnoNestedMeta1"] = ""
 
 @dataclasses.dataclass
 class Model:
-    a: int 
-    b: float 
-    c: bool 
-    d: str 
+    a: int
+    b: float
+    c: bool
+    d: str
     e: "list[int]"
     f: Annotated[dict[str, int], "AnnoMeta1"]
     g: list[dict[str, int]]
@@ -66,7 +66,7 @@ def modify_func(mod: Model):
     })
     mod.f["d"] = 6
     del mod.f["a"]
-    if isinstance(mod, DraftObject):
+    if isinstance(mod, DraftClass):
         mod.e[D.length(mod.e) - 1] = 10
     else:
         mod.e[len(mod.e) - 1] = 10
@@ -82,8 +82,8 @@ def _draft_expr_examples(mod: Model, is_draft: bool):
 
 def _get_test_model():
     model = Model(
-        a=0, b=2.0, c=True, d="test", e=[1, 2, 3], f={"a": 1, "b": 2}, 
-        g=[{"a": 1, "b": 2}, {"a": 3, "b": 4}], h=NestedModel(a=1, b=2.0), 
+        a=0, b=2.0, c=True, d="test", e=[1, 2, 3], f={"a": 1, "b": 2},
+        g=[{"a": 1, "b": 2}, {"a": 3, "b": 4}], h=NestedModel(a=1, b=2.0),
         i=[NestedModel(a=1, b=2.0), NestedModel(a=3, b=4.0)],
         j={"a": NestedModel(a=1, b=2.0), "b": NestedModel(a=3, b=4.0)}
     )
@@ -111,7 +111,7 @@ def test_draft(type_only_draft: bool = True, use_jmes_path: bool = True):
     model_for_jpath = copy.deepcopy(model)
     model_for_jpath_dict = dataclasses.asdict(model_for_jpath)
     apply_draft_update_ops_with_changed_obj_ids(model, ctx._ops)
-    path_ops: list[Union[JMESPathOp, PFLPathOp]]
+    path_ops: list[JMESPathOp | PFLPathOp]
     if use_jmes_path:
         path_ops = [op.to_jmes_path_op() for op in ctx._ops]
     else:
@@ -173,26 +173,26 @@ def test_draft_event():
     events = update_model_with_change_event(model, ctx._ops, [handler1, handler2, handler3, handler4])
     ev_types = [ev.type_dict[""] for ev in events]
     assert ev_types == [
-        DraftEventType.ValueChange, 
-        DraftEventType.ChildObjectChange, 
-        DraftEventType.NoChange, 
+        DraftEventType.ValueChange,
+        DraftEventType.ChildObjectChange,
+        DraftEventType.NoChange,
         DraftEventType.ObjectInplaceChange,
     ]
     assert events[0].new_value_dict == {"": 1}
 
 @dataclasses.dataclass
 class ModelWithAny:
-    a: Any 
+    a: Any
     b: dict[str, Any]
 
 @dataclasses.dataclass
 class ModelWithAnyA:
-    c: int 
-    d: str 
+    c: int
+    d: str
 
 @dataclasses.dataclass
 class ModelWithAnyB:
-    e: str 
+    e: str
 
 
 def test_draft_any_materialize():

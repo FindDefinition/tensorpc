@@ -16,7 +16,7 @@ from .draft import (DraftASTFuncType, DraftASTNode, DraftASTType, DraftBase, Dra
 
 T = TypeVar('T')
 
-def evaluate_draft(draft: T, model: Any) -> Optional[T]:
+def evaluate_draft(draft: T, model: Any) -> T | None:
     assert isinstance(draft, DraftBase)
     return evaluate_draft_ast_noexcept(draft._tensorpc_draft_attr_cur_node, model)
 
@@ -39,7 +39,7 @@ def getitem_path_dynamic(target: Any, path: Any, result_type: Any) -> Any:
                                  target._tensorpc_draft_attr_userdata,
                                  prev_anno_state))
 
-def _simple_expr_func_with_any_res(func_name: str, *args: Any, return_type: Optional[Any] = None) -> Any:
+def _simple_expr_func_with_any_res(func_name: str, *args: Any, return_type: Any | None = None) -> Any:
     nodes: list[DraftASTNode] = []
     draft_exprs: list[DraftBase] = []
     userdata = None
@@ -65,7 +65,7 @@ def not_null(*args: Any):
     """resolve first not null value"""
     return _simple_expr_func_with_any_res("not_null", *args)
 
-def where(cond: Any, x: Any, y: Any, return_type: Optional[Any] = None):
+def where(cond: Any, x: Any, y: Any, return_type: Any | None = None):
     return _simple_expr_func_with_any_res("where", cond, x, y, return_type=return_type)
 
 def array(*args: Any):
@@ -75,7 +75,7 @@ def _logical_op(a: Any, b: Any, op: Literal["&&", "||"]) -> bool:
     assert isinstance(a, DraftBase) and isinstance(b, DraftBase), "logical_and should be used with Draft objects"
     assert get_draft_anno_type_checked(a).is_bool_type() and get_draft_anno_type_checked(b).is_bool_type(), "logical_and should be used with bool type Draft objects"
     return cast(bool, a._tensorpc_draft_logic_op(b, op))
-    
+
 def logical_and(a: Any, b: Any) -> bool:
     return _logical_op(a, b, "&&")
 

@@ -1,7 +1,7 @@
-import abc 
+import abc
 import dataclasses
 from typing import Any, Optional
-from tensorpc.dock.components import mui 
+from tensorpc.dock.components import mui
 
 class TreeExpandFilter(abc.ABC):
 
@@ -27,7 +27,7 @@ class TreeExpandFilter(abc.ABC):
         """
         return True
 
-    def expand_dict(self, obj: Any) -> Optional[dict]:
+    def expand_dict(self, obj: Any) -> dict | None:
         """expand object which is cared type. if None, use default expand.
         """
         return None

@@ -40,7 +40,7 @@ class CustomNode(ComputeNode):
 
     def _init_custom_node(self):
         actions = [
-            mui.MonacoEditorAction(id=CustomNodeEditorActionNames.CreateTemplate, 
+            mui.MonacoEditorAction(id=CustomNodeEditorActionNames.CreateTemplate,
                 label="Make Node Shared", contextMenuGroupId="tensorpc-flow-editor-action", contextMenuOrder=1.5),
             mui.MonacoEditorAction(id=CustomNodeEditorActionNames.DetachFromTemplate,
                 label="Detach From Shared", contextMenuGroupId="tensorpc-flow-editor-action", contextMenuOrder=1.5),
@@ -50,8 +50,8 @@ class CustomNode(ComputeNode):
         ]
         self._code_editor = mui.MonacoEditor(self._base_code, "python",
                                              f"<tensorpc-flow-cflow-{self.id}>").prop(flex=1, actions=actions)
-        self._shared_key: Optional[str] = None
-        self._module: Optional[ModuleWithCode] = None
+        self._shared_key: str | None = None
+        self._module: ModuleWithCode | None = None
 
         self._cnode = self._get_cnode_cls_from_code(self._base_code)
         self._code_editor.event_editor_save.on(self.handle_code_editor_save)
@@ -71,12 +71,12 @@ class CustomNode(ComputeNode):
         else:
             return mui.IconProps(icon=mui.IconType.Code)
 
-    @property 
+    @property
     def init_cfg(self):
         return self._cnode.init_cfg
 
     @property
-    def init_wrapper_config(self) -> Optional[WrapperConfig]:
+    def init_wrapper_config(self) -> WrapperConfig | None:
         return self._cnode.init_wrapper_config
 
     async def init_node_async(self, is_node_mounted: bool):
@@ -118,7 +118,7 @@ class CustomNode(ComputeNode):
         self._module = ModuleWithCode(module, code)
         codeobj = compile(code,  module.__file__, "exec")
         exec(codeobj, module.__dict__)
-        cnode_cls: Optional[Type[ComputeNode]] = None
+        cnode_cls: type[ComputeNode] | None = None
         for v in module.__dict__.values():
             if inspect.isclass(v) and v is not ComputeNode and issubclass(
                     v, ComputeNode):
@@ -196,7 +196,7 @@ class CustomNode(ComputeNode):
         }
         return layouts
 
-    def get_side_layout(self) -> Optional[mui.FlexBox]:
+    def get_side_layout(self) -> mui.FlexBox | None:
         layouts = self._get_side_layouts()
         self._side_container = mui.VBox(layouts).prop(width="100%",
                                       height="100%",
@@ -223,10 +223,10 @@ class CustomNode(ComputeNode):
             if self._side_container.is_mounted():
                 await self._side_container.send_error("Template already created!", self.name)
 
-    def get_node_layout(self) -> Optional[mui.FlexBox]:
+    def get_node_layout(self) -> mui.FlexBox | None:
         return self._cnode.get_node_layout()
 
-    def state_dict(self) -> Dict[str, Any]:
+    def state_dict(self) -> dict[str, Any]:
         res = self._cnode.state_dict()
         this_state_dict = super().state_dict()
         # internal data use this
@@ -242,7 +242,7 @@ class CustomNode(ComputeNode):
         return self._cnode.get_compute_function()
 
     @classmethod
-    async def from_state_dict(cls, data: Dict[str, Any]):
+    async def from_state_dict(cls, data: dict[str, Any]):
         res = ComputeNode.from_state_dict_default(data, cls)
         try:
             res._cnode = res._get_cnode_cls_from_code(data["__custom_node_code"])

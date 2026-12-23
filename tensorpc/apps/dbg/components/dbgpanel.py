@@ -105,7 +105,7 @@ exclude_files:
 """
 
 def list_all_dbg_server_in_machine():
-    res: List[DebugServerProcessInfo] = []
+    res: list[DebugServerProcessInfo] = []
     proc_metas = list_all_tensorpc_server_in_machine(BuiltinServiceProcType.REMOTE_COMP)
     for meta in proc_metas:
         bg_meta = BackgroundProcMeta.from_trpc_proc_meta(meta)
@@ -121,7 +121,7 @@ def adjust_name(info: tarfile.TarInfo, new_name: str) -> tarfile.TarInfo:
 
 def is_nested_child(child_pid: int, parent_pid: int) -> bool:
     """
-    Check if the process with child_pid is a descendant (nested child) 
+    Check if the process with child_pid is a descendant (nested child)
     of the process with parent_pid.
     """
     try:
@@ -155,10 +155,10 @@ class _DebugPerfettoScrollToRange:
 @dataclasses.dataclass
 class MasterDebugPanelSimpleModel:
     infos: list[DebugServerProcessInfo]
-    cur_mounted_info_uid: Optional[str] = None
+    cur_mounted_info_uid: str | None = None
 
 def merge_perfetto_trace_results(
-        all_data_gzipped: list[Optional[tuple[int, TraceResult]]], 
+        all_data_gzipped: list[tuple[int, TraceResult] | None],
         use_perfetto_undoc_zip_of_gzip: bool = True,
         use_zip_instead_of_merge: bool = True,
         logging_key: str = "") -> tuple[bytes, list[int]]:
@@ -239,8 +239,8 @@ def merge_perfetto_trace_results(
 
 class MasterDebugPanel(mui.FlexBox):
 
-    def __init__(self, app_storage_key: str = "MasterDebugPanel", relay_robj: Optional[AsyncRemoteManager] = None, parent_pid: Optional[int] = None,
-            rpc_call_external: Optional[Callable[..., Awaitable[None]]] = None, manual_trace_scope: str = "",
+    def __init__(self, app_storage_key: str = "MasterDebugPanel", relay_robj: AsyncRemoteManager | None = None, parent_pid: int | None = None,
+            rpc_call_external: Callable[..., Awaitable[None]] | None = None, manual_trace_scope: str = "",
             enable_pyspy_viewer: bool = False):
         self._app_storage_key = app_storage_key
         assert not InWindows, "MasterDebugPanel is not supported in Windows due to setproctitle."
@@ -330,7 +330,7 @@ class MasterDebugPanel(mui.FlexBox):
                 self._trace_yaml_cfg_editor
             ]).prop(okLabel="Launch Record", title="Record Launch Config", dividers=True)
         self.path_breadcrumb = mui.Breadcrumbs(["root"])
-        self._record_data_cache: Dict[str, Tuple[List[int], bytes]] = {}
+        self._record_data_cache: dict[str, tuple[list[int], bytes]] = {}
         # self._remote_comp_container = mui.VBox([]).prop(width="100%",
         #                                                 height="100%",
         #                                                 overflow="hidden")
@@ -391,7 +391,7 @@ class MasterDebugPanel(mui.FlexBox):
         self._perfetto_select.prop(size="small", muiMargin="dense")
         self._dist_perfetto = chart.Perfetto().prop(width="100%",
                                                     height="100%")
-        self._dist_trace_data_for_download: Optional[bytes] = None
+        self._dist_trace_data_for_download: bytes | None = None
         self._debug_use_zip_instead_of_merge = True
         self._dist_perfetto_container = mui.VBox([
             mui.HBox([
@@ -455,26 +455,25 @@ class MasterDebugPanel(mui.FlexBox):
 
         super().__init__([dm])
         self.prop(flexDirection="row", overflow="hidden", alignItems="stretch")
-        self._cur_leave_bkpt_cb: Optional[Callable[[], Coroutine[None, None,
-                                                                 Any]]] = None
+        self._cur_leave_bkpt_cb: Callable[[], Coroutine[None, None, Any]] | None = None
 
         self._current_mount_uid = ""
-        self._current_proc_infos: List[DebugServerProcessInfo] = []
+        self._current_proc_infos: list[DebugServerProcessInfo] = []
 
         self._scan_duration = 2  # seconds
 
         self._scan_shutdown_ev = asyncio.Event()
-        self._scan_loop_task: Optional[asyncio.Task] = None
+        self._scan_loop_task: asyncio.Task | None = None
 
         self._serv_list_lock = asyncio.Lock()
         self._vscode_handler_registered = False
         self.event_breakpoint_process_change: mui.EventSlotEmitter[int] = self._create_emitter_event_slot(self._backend_bkpt_proc_change)
 
-    def set_parent_pid(self, pid: Optional[int]):
+    def set_parent_pid(self, pid: int | None):
         self._parent_pid = pid
 
     async def _handle_infos_change(self, ev: DraftChangeEvent):
-        process_infos = ev.new_value 
+        process_infos = ev.new_value
         if process_infos is None:
             process_infos = []
         infos_dict = [as_dict_no_undefined(info) for info in process_infos]
@@ -528,12 +527,12 @@ class MasterDebugPanel(mui.FlexBox):
         if self._dist_trace_data_for_download is not None:
             suffix = ".zip" if self._debug_use_zip_instead_of_merge else ".tar.gz"
             return mui.FileResource(name=f"{self._perfetto_select.value}{suffix}", content=self._dist_trace_data_for_download)
-        return mui.FileResource(name=f"{self._perfetto_select.value}.json", content="{}".encode()) 
+        return mui.FileResource(name=f"{self._perfetto_select.value}.json", content="{}".encode())
 
     async def _mount_remote_server_apps(self, meta: DebugServerProcessInfo):
         if self._relay_robj is not None:
             # use relay
-            url_with_port = self._relay_robj.url 
+            url_with_port = self._relay_robj.url
             url, port = url_with_port.split(":")
             relay_urls = [f"localhost:{meta.port}"]
         else:
@@ -563,7 +562,7 @@ class MasterDebugPanel(mui.FlexBox):
 
         await self._set_selected_remote_list(None)
 
-    async def _set_selected_remote_list(self, selected_meta: Optional[DebugServerProcessInfo] = None):
+    async def _set_selected_remote_list(self, selected_meta: DebugServerProcessInfo | None = None):
         process_infos = self._current_proc_infos
         metas_with_selected = []
         for m in process_infos:
@@ -721,7 +720,7 @@ class MasterDebugPanel(mui.FlexBox):
             for info in self._current_proc_infos:
                 if info.is_paused:
                     bkpt_proc_cnt += 1
-            await self.flow_event_emitter.emit_async(self._backend_bkpt_proc_change, 
+            await self.flow_event_emitter.emit_async(self._backend_bkpt_proc_change,
                 mui.Event(self._backend_bkpt_proc_change, bkpt_proc_cnt))
 
     async def _unmount_remote_comp(self):
@@ -755,7 +754,7 @@ class MasterDebugPanel(mui.FlexBox):
     async def _on_debug_perfetto_select(self, cfg: _DebugPerfettoScrollToRange):
         await self._dist_perfetto.scroll_to_range(cfg.start_us / 1e9, cfg.end_us / 1e9, 0.5)
 
-    async def start_record(self, trace_cfg: Optional[TracerConfig] = None, dist_id: Optional[str] = None):
+    async def start_record(self, trace_cfg: TracerConfig | None = None, dist_id: str | None = None):
         ts = time.time_ns()
         if trace_cfg is None:
             trace_cfg = TracerConfig(enable=True,
@@ -769,9 +768,9 @@ class MasterDebugPanel(mui.FlexBox):
                     if info.dist_info.run_id != dist_id:
                         continue
                 if info.proc_type == BuiltinServiceProcType.SERVER_WITH_DEBUG:
-                    continue 
+                    continue
                 try:
-                    await self._run_rpc_on_process(info, 
+                    await self._run_rpc_on_process(info,
                                                 dbg_serv_names.DBG_LEAVE_BREAKPOINT,
                                                 trace_cfg,
                                                 rpc_timeout=1)
@@ -835,7 +834,7 @@ class MasterDebugPanel(mui.FlexBox):
         _use_perfetto_undoc_zip_of_gzip = True
         LOGGER.warning("Querying record data by key %s", key)
         if key in self._record_data_cache:
-            all_timestamps_with_none: List[Optional[int]] = await self._run_rpc_on_metas_chunk_call(
+            all_timestamps_with_none: list[int | None] = await self._run_rpc_on_metas_chunk_call(
                 self._current_proc_infos,
                 dbg_serv_names.DBG_GET_TRACE_DATA_TIMESTAMP,
                 key,
@@ -845,8 +844,8 @@ class MasterDebugPanel(mui.FlexBox):
             # if cached_timestamps contains all timestamps in all_timestamps, we can use cache
             if all(ts in cached_timestamps for ts in all_timestamps):
                 return cached_data, cached_timestamps
-        
-        all_data_gzipped: List[Optional[Tuple[int, TraceResult]]] = await self._run_rpc_on_metas_chunk_call(
+
+        all_data_gzipped: list[tuple[int, TraceResult] | None] = await self._run_rpc_on_metas_chunk_call(
             self._current_proc_infos,
             dbg_serv_names.DBG_GET_TRACE_DATA,
             key,
@@ -869,7 +868,7 @@ class MasterDebugPanel(mui.FlexBox):
             title = f"{value} ({time_str})"
         await self._dist_perfetto.set_trace_data(data, title)
 
-    async def external_set_perfetto_data(self, data: bytes, all_timestamps: List[int], key: str):
+    async def external_set_perfetto_data(self, data: bytes, all_timestamps: list[int], key: str):
         title = key
         if all_timestamps:
             time_str = datetime.datetime.fromtimestamp(all_timestamps[0] / 1e9).strftime('%m-%d %H:%M:%S')
@@ -910,7 +909,7 @@ class MasterDebugPanel(mui.FlexBox):
                                      rpc_timeout=1)
         if self._rpc_call_external is not None:
             await self._rpc_call_external(dbg_serv_names.DBG_SET_SKIP_BREAKPOINT, False, rpc_timeout=1)
-    
+
     async def run_all_frame_script(self, code: str):
         await self._run_rpc_on_processes(self._current_proc_infos,
                                      dbg_serv_names.DBG_RUN_FRAME_SCRIPT,
@@ -964,7 +963,7 @@ class MasterDebugPanel(mui.FlexBox):
                                          **kwargs)
 
     async def _run_rpc_on_processes(self,
-                                process_infos: List[DebugServerProcessInfo],
+                                process_infos: list[DebugServerProcessInfo],
                                 service_key: str,
                                 *args,
                                 rpc_timeout: int = 1,
@@ -973,7 +972,7 @@ class MasterDebugPanel(mui.FlexBox):
         avail_infos: list[DebugServerProcessInfo] = []
         for info in process_infos:
             if info.proc_type == BuiltinServiceProcType.SERVER_WITH_DEBUG:
-                continue 
+                continue
             avail_infos.append(info)
         if not avail_infos:
             LOGGER.warning(f"No available debug process to run for {service_key}")
@@ -988,7 +987,7 @@ class MasterDebugPanel(mui.FlexBox):
         return await asyncio.gather(*all_tasks)
 
     async def _run_rpc_on_metas_chunk_call(self,
-                                           process_infos: List[DebugServerProcessInfo],
+                                           process_infos: list[DebugServerProcessInfo],
                                            service_key: str,
                                            *args,
                                            rpc_timeout: int = 10):
@@ -996,7 +995,7 @@ class MasterDebugPanel(mui.FlexBox):
         avail_infos: list[DebugServerProcessInfo] = []
         for info in process_infos:
             if info.proc_type == BuiltinServiceProcType.SERVER_WITH_DEBUG:
-                continue 
+                continue
             avail_infos.append(info)
         if not avail_infos:
             LOGGER.warning(f"No available debug process to run for {service_key}")
@@ -1019,7 +1018,7 @@ class MasterDebugPanel(mui.FlexBox):
         cfg.mode = RecordMode.NEXT_BREAKPOINT
         cfg.tracer = TracerType.TARGET_TRACER
         cfg.launch_type = TraceLaunchType.TARGET_VARIABLE
-        target_trace_cfg = TargetTraceConfig(trace_ev.target_filename, 
+        target_trace_cfg = TargetTraceConfig(trace_ev.target_filename,
             trace_ev.target_func_qname,
                 trace_ev.target_expr,
                 trace_ev.is_distributed,
@@ -1039,9 +1038,9 @@ class MasterDebugPanel(mui.FlexBox):
         appctx.register_app_special_event_handler(
             AppSpecialEventType.VscodeBreakpointChange,
             self._handle_vscode_bkpt_change)
-        appctx.register_remote_comp_event_handler(RemoteDebugEventType.DIST_TARGET_VARIABLE_TRACE.value, 
+        appctx.register_remote_comp_event_handler(RemoteDebugEventType.DIST_TARGET_VARIABLE_TRACE.value,
             self._handle_target_trace_from_distributed_group_worker)
-        appctx.register_remote_comp_event_handler(RemoteDebugEventType.DIST_RUN_SCRIPT.value, 
+        appctx.register_remote_comp_event_handler(RemoteDebugEventType.DIST_RUN_SCRIPT.value,
             self._handle_distributed_run_frame_script)
 
         self._vscode_handler_registered = True
@@ -1056,12 +1055,12 @@ class MasterDebugPanel(mui.FlexBox):
         appctx.unregister_app_special_event_handler(
             AppSpecialEventType.VscodeBreakpointChange,
             self._handle_vscode_bkpt_change)
-        appctx.unregister_remote_comp_event_handler(RemoteDebugEventType.DIST_TARGET_VARIABLE_TRACE.value, 
+        appctx.unregister_remote_comp_event_handler(RemoteDebugEventType.DIST_TARGET_VARIABLE_TRACE.value,
             self._handle_target_trace_from_distributed_group_worker)
         appctx.unregister_remote_comp_event_handler(RemoteDebugEventType.DIST_RUN_SCRIPT.value,
             self._handle_distributed_run_frame_script)
-            
-    async def _handle_vscode_bkpt_change(self, bkpts: Dict[str, tuple[list[VscodeBreakpoint], int]]):
+
+    async def _handle_vscode_bkpt_change(self, bkpts: dict[str, tuple[list[VscodeBreakpoint], int]]):
         async with self._serv_list_lock:
             await self._run_rpc_on_processes(self._current_proc_infos,
                                          dbg_serv_names.DBG_SET_VSCODE_BKPTS,
@@ -1083,9 +1082,9 @@ class MasterDebugPanel(mui.FlexBox):
                     code_range = (lineno, col, end_lineno, end_col)
                     for info in self._current_proc_infos:
                         if info.proc_type == BuiltinServiceProcType.SERVER_WITH_DEBUG:
-                            continue 
+                            continue
                         try:
-                            await self._run_rpc_on_process(info, 
+                            await self._run_rpc_on_process(info,
                                                             dbg_serv_names.DBG_HANDLE_CODE_SELECTION_MSG,
                                                             data.selectedCode,
                                                             path,

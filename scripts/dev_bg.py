@@ -1,5 +1,5 @@
 import multiprocessing
-import time 
+import time
 from typing import Tuple, List
 import random
 def process_func(q, ev):
@@ -49,8 +49,8 @@ def process_func2(q, ev):
 
 def multiprocess_main():
     ctx = multiprocessing.get_context("fork")
-    procs: List[Tuple[multiprocessing.Process, multiprocessing.Event]] = []
-    robjs: List["RemoteManager"] = []
+    procs: list[tuple[multiprocessing.Process, multiprocessing.Event]] = []
+    robjs: list["RemoteManager"] = []
     for i in range(2):
         q = ctx.Queue()
         ev = ctx.Event()
@@ -75,7 +75,7 @@ def multiprocess_main():
         print(f"Process {i} stopped")
 
     # BACKGROUND_SERVER.stop()
-    pass 
+    pass
 
 def main():
     from tensorpc.core.bgserver import BACKGROUND_SERVER

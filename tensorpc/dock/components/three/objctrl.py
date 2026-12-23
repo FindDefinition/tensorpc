@@ -2,10 +2,10 @@
 
 from typing_extensions import Annotated, Literal, TypeAlias
 from typing import (Callable, Union, Any, Optional, Coroutine)
-import enum 
-import base64 
+import enum
+import base64
 
-import numpy as np 
+import numpy as np
 from pydantic import field_validator
 
 import tensorpc.core.dataclass_dispatch as dataclasses
@@ -20,22 +20,22 @@ from tensorpc.core.datamodel.typemetas import RangedFloat, RangedInt
 
 from .base import ThreeContainerBase, NumberType, PivotControlsCommonProps, ThreeComponentBase, Object3dContainerBase, Vector3Type, ThreeComponentType, ContainerBaseProps
 
-_CORO_ANY: TypeAlias = Union[Coroutine[Any, None, None], Any]
+_CORO_ANY: TypeAlias = Coroutine[Any, None, None] | Any
 
 @dataclasses.dataclass
 class TransformControlsProps(ContainerBaseProps):
-    enabled: Union[bool, Undefined] = undefined
-    axis: Union[str, Undefined] = undefined
-    mode: Union[str, Undefined] = undefined
-    translationSnap: Union[NumberType, Undefined] = undefined
-    rotationSnap: Union[NumberType, Undefined] = undefined
-    scaleSnap: Union[NumberType, Undefined] = undefined
-    space: Union[str, Undefined] = undefined
-    size: Union[NumberType, Undefined] = undefined
-    showX: Union[bool, Undefined] = undefined
-    showY: Union[bool, Undefined] = undefined
-    showZ: Union[bool, Undefined] = undefined
-    object3dUid: Union[str, Undefined] = undefined
+    enabled: bool | Undefined = undefined
+    axis: str | Undefined = undefined
+    mode: str | Undefined = undefined
+    translationSnap: NumberType | Undefined = undefined
+    rotationSnap: NumberType | Undefined = undefined
+    scaleSnap: NumberType | Undefined = undefined
+    space: str | Undefined = undefined
+    size: NumberType | Undefined = undefined
+    showX: bool | Undefined = undefined
+    showY: bool | Undefined = undefined
+    showZ: bool | Undefined = undefined
+    object3dUid: str | Undefined = undefined
 
 
 class TransformControls(ThreeComponentBase[TransformControlsProps]):
@@ -56,20 +56,19 @@ class TransformControls(ThreeComponentBase[TransformControlsProps]):
 
 @dataclasses.dataclass
 class PivotControlsProps(ContainerBaseProps, PivotControlsCommonProps):
-    offset: Union[Vector3Type, Undefined] = undefined
-    rotation: Union[Vector3Type, Undefined] = undefined
+    offset: Vector3Type | Undefined = undefined
+    rotation: Vector3Type | Undefined = undefined
 
-    matrix: Union[list[float], Undefined] = undefined
-    autoTransform: Union[bool, Undefined] = undefined
+    matrix: list[float] | Undefined = undefined
+    autoTransform: bool | Undefined = undefined
 
 
 class PivotControls(ThreeContainerBase[PivotControlsProps,
                                        ThreeComponentType]):
 
     def __init__(self,
-                 children: Optional[Union[dict[str, ThreeComponentType],
-                                          list[ThreeComponentType]]] = None,
-                 callback: Optional[Callable[[bool], _CORO_ANY]] = None,
+                 children: dict[str, ThreeComponentType] | list[ThreeComponentType] | None = None,
+                 callback: Callable[[bool], _CORO_ANY] | None = None,
                  debounce: float = 100) -> None:
         if children is None:
             children = []

@@ -22,10 +22,10 @@ def from_constant(node):
 
 def get_toplevel_func_node(tree: ast.Module):
     from collections import deque
-    res: List[Tuple[Union[ast.FunctionDef, ast.AsyncFunctionDef],
-                    List[ast.ClassDef]]] = []
-    todo: Deque[Tuple[List[ast.AST],
-                      List[ast.ClassDef]]] = deque([([*tree.body], [])])
+    res: list[tuple[ast.FunctionDef | ast.AsyncFunctionDef,
+                    list[ast.ClassDef]]] = []
+    todo: deque[tuple[list[ast.AST],
+                      list[ast.ClassDef]]] = deque([([*tree.body], [])])
     while todo:
         body, cur_parent_ns = todo.popleft()
         for node in body:
@@ -38,9 +38,9 @@ def get_toplevel_func_node(tree: ast.Module):
 
 def get_toplevel_class_node(tree: ast.Module):
     from collections import deque
-    res: List[Tuple[ast.ClassDef, List[ast.ClassDef]]] = []
-    todo: Deque[Tuple[List[ast.AST],
-                      List[ast.ClassDef]]] = deque([([*tree.body], [])])
+    res: list[tuple[ast.ClassDef, list[ast.ClassDef]]] = []
+    todo: deque[tuple[list[ast.AST],
+                      list[ast.ClassDef]]] = deque([([*tree.body], [])])
     while todo:
         body, cur_parent_ns = todo.popleft()
         for node in body:
@@ -53,8 +53,8 @@ def get_toplevel_class_node(tree: ast.Module):
 def find_toplevel_func_node_by_lineno(tree: ast.Module, lineno: int):
     # TODO should we check try block?
     from collections import deque
-    todo: Deque[Tuple[List[ast.AST],
-                      List[ast.ClassDef]]] = deque([([*tree.body], [])])
+    todo: deque[tuple[list[ast.AST],
+                      list[ast.ClassDef]]] = deque([([*tree.body], [])])
     while todo:
         body, cur_parent_ns = todo.popleft()
         for node in body:
@@ -80,8 +80,8 @@ def find_toplevel_func_node_by_lineno(tree: ast.Module, lineno: int):
 def find_toplevel_func_node_container_by_lineno(tree: ast.Module, lineno: int):
     # TODO should we check try block?
     from collections import deque
-    todo: Deque[Tuple[List[ast.AST],
-                      List[ast.ClassDef]]] = deque([([*tree.body], [])])
+    todo: deque[tuple[list[ast.AST],
+                      list[ast.ClassDef]]] = deque([([*tree.body], [])])
     while todo:
         body, cur_parent_ns = todo.popleft()
         for node in body:
@@ -127,8 +127,7 @@ class NodeFoldingTransformer(ast.NodeTransformer):
     remove all nested func/class/async func def
     """
 
-    def __init__(self, root_func_node: Union[ast.FunctionDef,
-                                             ast.AsyncFunctionDef],
+    def __init__(self, root_func_node: ast.FunctionDef | ast.AsyncFunctionDef,
                  target_identifier: str):
         self._target_identifier = target_identifier
         self._root_func_node = root_func_node
@@ -218,8 +217,7 @@ class NodeFoldingTransformer(ast.NodeTransformer):
         return None
 
 
-def fold_func_node_with_target_identifier(tree: Union[ast.FunctionDef,
-                                                      ast.AsyncFunctionDef],
+def fold_func_node_with_target_identifier(tree: ast.FunctionDef | ast.AsyncFunctionDef,
                                           target_identifier: str):
     tree = copy.deepcopy(tree)
     transformer = NodeFoldingTransformer(tree, target_identifier)
@@ -227,8 +225,7 @@ def fold_func_node_with_target_identifier(tree: Union[ast.FunctionDef,
 
 
 def fold_func_node_with_target_identifier_to_code(
-        tree: Union[ast.FunctionDef,
-                    ast.AsyncFunctionDef], target_identifier: str, with_func: bool = True):
+        tree: ast.FunctionDef | ast.AsyncFunctionDef, target_identifier: str, with_func: bool = True):
     node = fold_func_node_with_target_identifier(tree, target_identifier)
     assert isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
     if not with_func:
@@ -240,7 +237,7 @@ def fold_func_node_with_target_identifier_to_code(
 def split_func_id(
         fid: str,
         path_delimiter: str = ".",
-        local_delimiter: str = "-") -> Tuple[List[str], str, List[str]]:
+        local_delimiter: str = "-") -> tuple[list[str], str, list[str]]:
     relative_path_parts = list(fid.split(path_delimiter))
     filename_local_id = relative_path_parts[-1]
     local_parts = filename_local_id.split(local_delimiter)
@@ -248,24 +245,24 @@ def split_func_id(
     return relative_path_parts[:-1], filename, local_parts[1:]
 
 
-def get_tokens(source: str, toknums: Tuple[int]):
+def get_tokens(source: str, toknums: tuple[int]):
     tokens = tokenize.tokenize(io.BytesIO(source.encode('utf-8')).readline)
     for toknum, tokval, (srow, scol), (erow, ecol), line in tokens:
         if toknum in toknums:
             yield (tokval, (srow, scol), (erow, ecol), line)
 
 
-def get_all_comments(source: str) -> List[Tuple[str, int, int]]:
+def get_all_comments(source: str) -> list[tuple[str, int, int]]:
     res = []
     for tokval, (srow, scol), _, _ in get_tokens(source, (tokenize.COMMENT, )):
         res.append((tokval, srow, scol))
     return res
 
 
-def clean_source_code(lines: List[str],
+def clean_source_code(lines: list[str],
                       remove_comment: bool = True,
                       remove_empty_line: bool = True,
-                      source: Optional[str] = None,
+                      source: str | None = None,
                       rstrip: bool = True):
     if source is None:
         source = "\n".join(lines)
@@ -396,7 +393,7 @@ def find_toplevel_func_node_container_by_lineno(tree: ast.Module, lineno: int):
                 if func_end_lineno is None:
                     in_range = (func_lineno <= lineno)
                 else:
-                    in_range = (func_lineno <= lineno) and (lineno <= func_end_lineno) 
+                    in_range = (func_lineno <= lineno) and (lineno <= func_end_lineno)
                 if in_range:
                     return [*cur_parent_ns, node]
                 else:

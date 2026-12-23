@@ -19,7 +19,7 @@ from tensorpc.dock.core.common import (handle_standard_event)
 from tensorpc.dock.core.uitypes import RTCTrackInfo
 from .core import MUIComponentBase, MUIFlexBoxProps
 from ...core.component import (
-    LOGGER, Component, ContainerBaseProps, DraftOpUserData, 
+    LOGGER, Component, ContainerBaseProps, DraftOpUserData,
     FrontendEventType, NumberType, UIType,
     Undefined, ValueType, undefined)
 from ...core.datamodel import DataModel
@@ -37,14 +37,14 @@ class VideoControlType(enum.IntEnum):
 
 @dataclasses.dataclass
 class _BaseVideoProps:
-    autoPlay: Union[Undefined, bool] = undefined
-    controls: Union[Undefined, bool] = undefined
-    controlsList: Union[Undefined, str] = undefined
-    loop: Union[Undefined, bool] = undefined
-    muted: Union[Undefined, bool] = undefined
-    poster: Union[Undefined, str] = undefined
-    playsInline: Union[Undefined, bool] = undefined
-    src: Union[Undefined, str] = undefined
+    autoPlay: Undefined | bool = undefined
+    controls: Undefined | bool = undefined
+    controlsList: Undefined | str = undefined
+    loop: Undefined | bool = undefined
+    muted: Undefined | bool = undefined
+    poster: Undefined | str = undefined
+    playsInline: Undefined | bool = undefined
+    src: Undefined | str = undefined
 
 @dataclasses.dataclass
 class VideoBasicStreamProps(MUIFlexBoxProps, _BaseVideoProps):
@@ -52,14 +52,14 @@ class VideoBasicStreamProps(MUIFlexBoxProps, _BaseVideoProps):
 
 @dataclasses.dataclass
 class VideoRTCStreamProps(MUIFlexBoxProps, _BaseVideoProps):
-    disableContextMenu: Union[Undefined, bool] = undefined
+    disableContextMenu: Undefined | bool = undefined
 
 
 class VideoBasicStream(MUIComponentBase[VideoBasicStreamProps]):
 
     def __init__(self,
                  mime_codec: str) -> None:
-        super().__init__(UIType.VideoBasicStream, VideoBasicStreamProps, 
+        super().__init__(UIType.VideoBasicStream, VideoBasicStreamProps,
             allowed_events=[FrontendEventType.ComponentReady.value])
         self.event_video_stream_ready = self._create_event_slot_noarg(FrontendEventType.ComponentReady)
 
@@ -114,8 +114,8 @@ def force_codec(pc: RTCPeerConnection, sender: RTCRtpSender, forced_codec: str) 
 
 class VideoRTCStream(MUIComponentBase[VideoRTCStreamProps], Generic[_T]):
 
-    def __init__(self, video_track: _T, force_codec: Optional[str] = None) -> None:
-        super().__init__(UIType.VideoRTCStream, VideoRTCStreamProps, 
+    def __init__(self, video_track: _T, force_codec: str | None = None) -> None:
+        super().__init__(UIType.VideoRTCStream, VideoRTCStreamProps,
             allowed_events=[FrontendEventType.RTCSdpRequest])
         self._video_track = video_track
         self._force_codec = force_codec
@@ -159,7 +159,7 @@ class VideoRTCStream(MUIComponentBase[VideoRTCStreamProps], Generic[_T]):
         propcls = self.propcls
         return self._update_props_base(propcls)
 
-    async def start(self, rtc_config: Optional[Any] = None):
+    async def start(self, rtc_config: Any | None = None):
         msg = {
             "type": int(VideoRTCControlType.StartStream),
         }

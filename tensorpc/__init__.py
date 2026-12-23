@@ -1,3 +1,10 @@
+import os
+
+# Set gRPC log levels before importing grpc
+os.environ["GRPC_VERBOSITY"] = "ERROR"
+
+
+
 from tensorpc.core import get_http_url, get_websocket_url, marker, prim
 from tensorpc.core.asyncclient import (AsyncRemoteManager, AsyncRemoteObject,
                                        shutdown_server_async,

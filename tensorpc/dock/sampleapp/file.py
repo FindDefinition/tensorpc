@@ -23,7 +23,7 @@ from pathlib import Path
 
 class DownloadFromSSH(EditableLayoutApp):
 
-    def app_create_layout(self) -> Dict[str, Component]:
+    def app_create_layout(self) -> dict[str, Component]:
         self.ssh_url = mui.TextField("Url")
         self.ssh_username = mui.TextField("Username")
         self.ssh_password = mui.TextField("Password").prop(type="password")

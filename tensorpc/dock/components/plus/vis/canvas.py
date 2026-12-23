@@ -46,7 +46,7 @@ T = TypeVar("T")
 
 
 def _count_child_type(container: three.ContainerBase,
-                      obj_type: Type[three.Component]):
+                      obj_type: type[three.Component]):
     res = 0
     for v in container._child_comps.values():
         if isinstance(v, obj_type):
@@ -120,14 +120,14 @@ def _try_cast_to_image(obj: Any):
 def find_component_trace_by_uid_with_not_exist_parts(
     comp: Component,
     uid: UniqueTreeId,
-    container_cls: Tuple[Type[ContainerBase], ...] = (ContainerBase, )
-) -> Tuple[List[Component], List[str], List[str]]:
+    container_cls: tuple[type[ContainerBase], ...] = (ContainerBase, )
+) -> tuple[list[Component], list[str], list[str]]:
     # if comp._flow_uid == uid:
     #     return [comp], []
     uid_parts = uid.parts
     # if len(uid_parts) == 0:
     #     return [comp], []
-    res: List[Component] = []
+    res: list[Component] = []
     cur_comp = comp
     for i, part in enumerate(uid_parts):
         # first_part = cur_comp._flow_uid.split(".")[0]
@@ -147,16 +147,16 @@ def find_component_trace_by_uid_with_not_exist_parts(
 
 @dataclasses.dataclass
 class PointCfg:
-    size: Annotated[float, RangedFloat(1, 10, 0.1)] = 3
+    size: Annotated[float, RangedFloat(lo=1, hi=10, step=0.1)] = 3
     encode_method: Literal["none", "int16"] = "none"
-    encode_scale: Annotated[float, RangedFloat(25, 100, 0.1)] = 50
+    encode_scale: Annotated[float, RangedFloat(lo=25, hi=100, step=0.1)] = 50
 
 
 @dataclasses.dataclass
 class BoxCfg:
-    edge_width: Annotated[float, RangedFloat(1, 5, 0.1)] = 1
+    edge_width: Annotated[float, RangedFloat(lo=1, hi=5, step=0.1)] = 1
     add_cross: bool = True
-    opacity: Annotated[float, RangedFloat(0.0, 1.0, 0.01)] = 0.2
+    opacity: Annotated[float, RangedFloat(lo=0.0, hi=1.0, step=0.01)] = 0.2
 
 
 @dataclasses.dataclass
@@ -195,11 +195,11 @@ class CanvasGlobalCfg:
 
 
 def _extrace_all_tree_item_via_accessor(
-        root: Any, accessor: Callable[[Any], Dict[str, Any]],
-        root_key: str) -> Dict[Tuple[str, ...], Any]:
-    res: Dict[Tuple[str, ...], Any] = {}
+        root: Any, accessor: Callable[[Any], dict[str, Any]],
+        root_key: str) -> dict[tuple[str, ...], Any]:
+    res: dict[tuple[str, ...], Any] = {}
 
-    def _dfs(cur_obj: Any, cur_key: Tuple[str, ...]):
+    def _dfs(cur_obj: Any, cur_key: tuple[str, ...]):
         if cur_obj is None:
             return
         res[cur_key] = cur_obj
@@ -213,7 +213,7 @@ def _extrace_all_tree_item_via_accessor(
 
 _EXAMPLE_SCRIPT = f"""
 from tensorpc.dock import V
-import numpy as np 
+import numpy as np
 with V.group("example"):
     V.text("hello world!!!").prop(color="red")
     points = np.random.uniform(-5, 5, size=[1000, 3]).astype(np.float32)
@@ -226,12 +226,11 @@ class ComplexCanvasView(three.View):
 
     def __init__(self,
                  key: str,
-                 childs: Optional[three.ThreeLayoutType] = None,
+                 childs: three.ThreeLayoutType | None = None,
                  transparent_canvas: bool = False,
-                 custom_effect: Optional[three.EffectComposer] = None,
-                 camera: Optional[Union[three.PerspectiveCamera,
-                                        three.OrthographicCamera]] = None,
-                 control: Optional[three.CameraControl] = None,
+                 custom_effect: three.EffectComposer | None = None,
+                 camera: three.PerspectiveCamera | three.OrthographicCamera | None = None,
+                 control: three.CameraControl | None = None,
                  enable_gizmo: bool = True):
         if camera is None:
             camera = three.PerspectiveCamera(fov=75, near=0.1, far=1000)
@@ -315,16 +314,14 @@ class ComplexCanvas(mui.FlexBox):
 
     def __init__(
         self,
-        init_canvas_childs: Optional[three.ThreeLayoutType] = None,
+        init_canvas_childs: three.ThreeLayoutType | None = None,
         transparent_canvas: bool = False,
-        init_tree_root: Optional[Any] = None,
-        init_tree_child_accessor: Optional[Callable[[Any], Dict[str,
-                                                                Any]]] = None,
+        init_tree_root: Any | None = None,
+        init_tree_child_accessor: Callable[[Any], dict[str, Any]] | None = None,
         key: str = "canvas",
-        custom_effect: Optional[three.EffectComposer] = None,
+        custom_effect: three.EffectComposer | None = None,
         init_enable_grid: bool = True,
-        camera: Optional[Union[three.PerspectiveCamera,
-                               three.OrthographicCamera]] = None):
+        camera: three.PerspectiveCamera | three.OrthographicCamera | None = None):
 
         super().__init__()
         self.component_tree = three.Fragment([])
@@ -347,16 +344,16 @@ class ComplexCanvas(mui.FlexBox):
         self._cfg_container = mui.Fragment([])
         self._is_transparent = transparent_canvas
         self._gizmo_helper = three.GizmoHelper().prop(alignment="bottom-right")
-        self._cur_detail_layout_uid: Optional[UniqueTreeId] = None
-        self._cur_detail_layout_object_id: Optional[UniqueTreeId] = None
+        self._cur_detail_layout_uid: UniqueTreeId | None = None
+        self._cur_detail_layout_object_id: UniqueTreeId | None = None
 
-        self._cur_table_uid: Optional[UniqueTreeId] = None
-        self._cur_table_object_id: Optional[UniqueTreeId] = None
-        self._dnd_trees: Set[str] = set()
+        self._cur_table_uid: UniqueTreeId | None = None
+        self._cur_table_object_id: UniqueTreeId | None = None
+        self._dnd_trees: set[str] = set()
 
-        self._user_obj_tree_item_to_meta: Dict[int, CanvasUserTreeItem] = {}
+        self._user_obj_tree_item_to_meta: dict[int, CanvasUserTreeItem] = {}
 
-        self._random_colors: Dict[str, str] = {}
+        self._random_colors: dict[str, str] = {}
         self._user_obj_tree_group = three.Group([])
         # self.gv_tree_layout: mui.FlexBox = mui.HBox([
         #         mui.Markdown("## Unused")
@@ -377,7 +374,7 @@ class ComplexCanvas(mui.FlexBox):
                            width="100%",
                            overflow="auto")
         self.array_table = NumpyArrayGridTable()
-        self.flatted_tree_nodes: Dict[Tuple[str, ...], Any] = {}
+        self.flatted_tree_nodes: dict[tuple[str, ...], Any] = {}
         if init_tree_root is not None and init_tree_child_accessor is not None:
             flatted_tree_nodes = _extrace_all_tree_item_via_accessor(
                 init_tree_root, init_tree_child_accessor, "root")
@@ -661,7 +658,7 @@ class ComplexCanvas(mui.FlexBox):
             await self.clear()
 
     async def set_new_tree_root(self, tree_root: T,
-                                tree_child_accessor: Callable[[T], Dict[str,
+                                tree_child_accessor: Callable[[T], dict[str,
                                                                         Any]]):
         flatted_tree_nodes = _extrace_all_tree_item_via_accessor(
             tree_root, tree_child_accessor, "root")
@@ -676,7 +673,7 @@ class ComplexCanvas(mui.FlexBox):
         })
 
     async def set_new_grid_items(self,
-                                 items: Dict[str, Any],
+                                 items: dict[str, Any],
                                  is_local: bool = False):
         if is_local:
             await self.gv_locals_layout.set_new_items(items)
@@ -684,7 +681,7 @@ class ComplexCanvas(mui.FlexBox):
             await self.gv_custom_layout.set_new_items(items)
 
     async def update_grid_items(self,
-                                items: Dict[str, Any],
+                                items: dict[str, Any],
                                 is_local: bool = False):
         if is_local:
             await self.gv_locals_layout.update_items(items)
@@ -692,7 +689,7 @@ class ComplexCanvas(mui.FlexBox):
             await self.gv_custom_layout.update_items(items)
 
     async def delete_grid_items(self,
-                                items: List[str],
+                                items: list[str],
                                 is_local: bool = False):
         if is_local:
             await self.gv_locals_layout.delete_items(items)
@@ -761,14 +758,14 @@ class ComplexCanvas(mui.FlexBox):
             # TODO sync tree visible state
             await group.send_and_wait(group.update_event(visible=checked))
 
-    def _get_tree_cards_and_groups(self, flatted_tree: Dict[Tuple[str, ...],
+    def _get_tree_cards_and_groups(self, flatted_tree: dict[tuple[str, ...],
                                                             Any]):
         # TODO implement real mui card, we use flexbox currently
         flatted_tree_items = list(flatted_tree.items())
         flatted_tree_items.sort(key=lambda x: x[0])
         # 1. get flatted group for each item
-        groups: Dict[str, three.Group] = {}
-        obj_to_item_meta: Dict[int, CanvasUserTreeItem] = {}
+        groups: dict[str, three.Group] = {}
+        obj_to_item_meta: dict[int, CanvasUserTreeItem] = {}
         for k, v in flatted_tree_items:
             k_str = UNKNOWN_KEY_SPLIT.join(k)
             group = three.Group([])
@@ -911,7 +908,7 @@ class ComplexCanvas(mui.FlexBox):
             iconFontSize="13px")
         btn.event_click.on_standard(
             partial(self._on_group_select_object, group=group)).configure(True)
-        column_defs: List[mui.DataGrid.ColumnDef] = [
+        column_defs: list[mui.DataGrid.ColumnDef] = [
             mui.DataGrid.ColumnDef(id="__tensorpc_vis", cell=btn, width=30)
         ]
         # key_to_typo: Dict[str, mui.Typography] = {}
@@ -1198,7 +1195,7 @@ class ComplexCanvas(mui.FlexBox):
                 tree = find_component_by_uid(
                     data.source_comp_uid)
                 if isinstance(tree, RemoteComponentBase):
-                    return 
+                    return
                 assert isinstance(tree, BasicObjectTree)
                 if tree is not None:
                     tree._register_dnd_uid(UniqueTreeIdForTree(data.tree_id),
@@ -1212,7 +1209,7 @@ class ComplexCanvas(mui.FlexBox):
             self,
             handler: Callable[[Any], mui.CORO_NONE],
             throttle: int = 100,
-            debounce: Optional[int] = None):
+            debounce: int | None = None):
         self.ctrl.event_change.on(handler).configure(throttle=throttle,
                                                      debounce=debounce)
         await self.ctrl.sync_used_events()
@@ -1248,7 +1245,7 @@ class ComplexCanvas(mui.FlexBox):
         del frame
         del cur_frame
         new_local_vars = {}
-        local_var_arrays: Dict[str, np.ndarray] = {}
+        local_var_arrays: dict[str, np.ndarray] = {}
         for k, v in local_vars.items():
             arr = try_cast_to_np_array(v)
             if arr is not None:
@@ -1264,7 +1261,7 @@ class ComplexCanvas(mui.FlexBox):
     def update_locals_sync(self,
                            *,
                            _frame_cnt: int = 1,
-                           loop: Optional[asyncio.AbstractEventLoop] = None,
+                           loop: asyncio.AbstractEventLoop | None = None,
                            exclude_self: bool = False):
         """update locals in sync manner, usually used on non-sync code via appctx.
         """
@@ -1285,7 +1282,7 @@ class ComplexCanvas(mui.FlexBox):
         del frame
         del cur_frame
         new_local_vars = {}
-        local_var_arrays: Dict[str, np.ndarray] = {}
+        local_var_arrays: dict[str, np.ndarray] = {}
         for k, v in local_vars.items():
             arr = try_cast_to_np_array(v)
             if arr is not None:

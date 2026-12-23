@@ -27,19 +27,13 @@ from tensorpc.dock.core.component import (AppEditorFrontendEvent,
                                         _get_obj_def_path)
 from tensorpc.dock.core.coretypes import TreeDragTarget
 
-FlexLayoutInitType: TypeAlias = Union[List[Union[mui.FlexLayout.Row,
-                                                 mui.FlexLayout.TabSet]],
-                                      mui.FlexLayout.Row,
-                                      mui.FlexLayout.TabSet,
-                                      mui.FlexLayout.Tab, mui.FlexLayout.HBox,
-                                      mui.FlexLayout.VBox,
-                                      mui.MUIComponentType]
+FlexLayoutInitType: TypeAlias = list[mui.FlexLayout.Row | mui.FlexLayout.TabSet] | mui.FlexLayout.Row | mui.FlexLayout.TabSet | mui.FlexLayout.Tab | mui.FlexLayout.HBox | mui.FlexLayout.VBox | mui.MUIComponentType
 
 
 class AnyFlexLayout(mui.FlexLayout):
 
     def __init__(self,
-                 children: Optional[FlexLayoutInitType] = None,
+                 children: FlexLayoutInitType | None = None,
                  use_app_editor: bool = True) -> None:
         if children is None:
             children = []
@@ -61,7 +55,7 @@ class AnyFlexLayout(mui.FlexLayout):
         # self._layout_to_watchdog: Dict[str, Tuple[]]
         self._current_bind_code_id = None
         self.prop(font=mui.FlexLayoutFontProps(size="14px"))
-        self._type_to_handler_object: Dict[Type[Any], ObjectLayoutHandler] = {}
+        self._type_to_handler_object: dict[type[Any], ObjectLayoutHandler] = {}
 
         self._cached_obj_layout_handler = ObjectLayoutHandleManager()
 
@@ -94,7 +88,7 @@ class AnyFlexLayout(mui.FlexLayout):
             eapp._flowapp_observe(
                 layout, partial(self._handle_reload_layout, name=name))
 
-    async def _on_drop(self, target: Optional[TreeDragTarget]):
+    async def _on_drop(self, target: TreeDragTarget | None):
         if target is not None:
             obj = target.obj
             uid = target.tab_id if target.tab_id else target.tree_id
@@ -115,7 +109,7 @@ class AnyFlexLayout(mui.FlexLayout):
                         if handler is not None:
                             wrapped_obj = handler.create_layout(obj)
                         else:
-                            return 
+                            return
                 else:
                     wrapped_obj = obj
             wrapped_obj.set_flow_event_context_creator(target.context_creator)

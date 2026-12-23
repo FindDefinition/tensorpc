@@ -24,7 +24,7 @@ class DataHandleManager:
     def get_node_inputs(self, node_id: str) -> dict[str, DataHandle]: ...
 
     @overload
-    def get_node_inputs(self, node_id: str, default: _T) -> Union[dict[str, DataHandle], _T]: ...
+    def get_node_inputs(self, node_id: str, default: _T) -> dict[str, DataHandle] | _T: ...
 
     def get_node_inputs(self, node_id: str, default=None):
         return self._node_id_to_input_handles.get(node_id, default)
@@ -81,7 +81,7 @@ class DataHandleManager:
         self._node_id_to_input_handles = node_handles
         await self._release_handles(handle_to_release)
 
-    async def merge_new_inputs(self, node_inputs: dict[str, dict[str, Any]], handle_to_release: Optional[list[DataHandle]] = None):
+    async def merge_new_inputs(self, node_inputs: dict[str, dict[str, Any]], handle_to_release: list[DataHandle] | None = None):
         node_handles = self._node_inputs_to_handle(node_inputs)
         if handle_to_release is None:
             handle_to_release = []
@@ -101,7 +101,7 @@ class DataHandleManager:
                     handle_id_to_add.add(v.id)
                 self._node_id_to_input_handles[node_id] = node_inp_dict
         await self._release_handles(handle_to_release)
-              
+
 
     async def remove_and_merge(self, node_id_to_remove: list[str], node_inputs: dict[str, dict[str, Any]]):
         # remove finished node inputs first, then merge new inputs.
@@ -113,7 +113,7 @@ class DataHandleManager:
                 handle_to_release.append(v)
             self._node_id_to_input_handles.pop(node_id)
         return await self.merge_new_inputs(node_inputs, handle_to_release)
-            
+
     def force_add_new_inputs(self, node_inputs: dict[str, dict[str, Any]]):
         node_handles = self._node_inputs_to_handle(node_inputs)
         for node_id, node_inp_dict in node_handles.items():

@@ -29,10 +29,10 @@ def _delta_shortcut(string: str):
     return string
 
 
-def parse_frame_result_to_trace_item(frame_results: List[FrameResult],
+def parse_frame_result_to_trace_item(frame_results: list[FrameResult],
                                      use_return_locals: bool = False):
-    fr_stack: List[Tuple[FrameResult, TraceTreeItem]] = []
-    res: List[TraceTreeItem] = []
+    fr_stack: list[tuple[FrameResult, TraceTreeItem]] = []
+    res: list[TraceTreeItem] = []
     # print([(x.qualname, x.type, x.depth) for x in frame_results])
     for fr in frame_results:
         if fr.type == TraceEventType.Call:
@@ -61,10 +61,10 @@ class TraceTreeItem(TreeItem):
         super().__init__()
         self.set_return_frame_result(frame_res)
         self.depth = frame_res.depth
-        self.call_var_names: List[str] = list(frame_res.local_vars.keys())
+        self.call_var_names: list[str] = list(frame_res.local_vars.keys())
         self.start_ts = frame_res.timestamp
         self.end_ts = -1
-        self.child_trace_res: List[TraceTreeItem] = []
+        self.child_trace_res: list[TraceTreeItem] = []
         self.parent_cls_name: str = ""
 
     def set_return_frame_result(self, frame_res: FrameResult):
@@ -89,8 +89,8 @@ class TraceTreeItem(TreeItem):
             return self.qname
 
     async def get_child_desps(
-            self, parent_ns: UniqueTreeIdForTree) -> Dict[str, JsonLikeNode]:
-        res: Dict[str, JsonLikeNode] = {}
+            self, parent_ns: UniqueTreeIdForTree) -> dict[str, JsonLikeNode]:
+        res: dict[str, JsonLikeNode] = {}
         for v in self.child_trace_res:
             id = parent_ns.append_part(v.get_uid())
             node = v.get_json_like_node(id)

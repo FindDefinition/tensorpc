@@ -11,7 +11,7 @@ from pydantic_core import PydanticUndefined, core_schema
 from pydantic import BaseModel, PlainSerializer, PydanticUndefinedAnnotation
 
 CustomStr = Annotated[
-    List, PlainSerializer(lambda x: ' '.join(x), return_type=PydanticUndefined)
+    list, PlainSerializer(lambda x: ' '.join(x), return_type=PydanticUndefined)
 ]
 
 class StudentModel(BaseModel):

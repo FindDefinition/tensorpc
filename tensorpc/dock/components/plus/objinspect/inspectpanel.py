@@ -9,7 +9,7 @@ class InspectPanel(mui.FlexBox):
 
     def __init__(self,
                  obj: Any,
-                 init_layout: Optional[FlexLayoutInitType] = None,
+                 init_layout: FlexLayoutInitType | None = None,
                  use_fast_tree: bool = False,
                  fixed_size: bool = False):
         self.anylayout = AnyFlexLayout(init_layout)

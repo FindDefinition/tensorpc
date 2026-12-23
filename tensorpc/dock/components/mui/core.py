@@ -22,6 +22,7 @@ import copy
 from functools import partial
 from typing_extensions import override
 
+from tensorpc.autossh.core import SSHConnDesc, enter_ssh_jumped_addr
 from tensorpc.core.annolib import DataclassType, is_undefined
 from tensorpc.core.asyncclient import AsyncRemoteManager
 from tensorpc.core.client import simple_chunk_call
@@ -45,7 +46,7 @@ from PIL import Image as PILImage
 from typing_extensions import Literal, TypeAlias, TypedDict, Self
 from pydantic import field_validator, model_validator
 
-from tensorpc.core.datamodel.draft import DraftASTNode, DraftBase, DraftObject, JMESPathOp, DraftUpdateOp, apply_draft_update_ops, apply_draft_update_ops_to_json, capture_draft_update, create_draft, create_draft_type_only, enter_op_process_ctx, get_draft_ast_node, insert_assign_draft_op
+from tensorpc.core.datamodel.draft import DraftASTNode, DraftBase, DraftClass, JMESPathOp, DraftUpdateOp, apply_draft_update_ops, apply_draft_update_ops_to_json, capture_draft_update, create_draft, create_draft_type_only, enter_op_process_ctx, get_draft_ast_node, insert_assign_draft_op
 from tensorpc.core.tree_id import UniqueTreeId, UniqueTreeIdForComp, UniqueTreeIdForTree
 from tensorpc.dock import marker
 from tensorpc.dock.components.mui.event import KeyboardEvent, PointerEvent, KeyboardHoldEvent
@@ -76,9 +77,9 @@ from tensorpc.dock.constants import TENSORPC_ANYLAYOUT_FUNC_NAME
 if TYPE_CHECKING:
     from ..three import Canvas
 
-_CORO_NONE = Union[Coroutine[None, None, None], None]
-CORO_NONE = Union[Coroutine[None, None, None], None]
-CORO_ANY = Union[Coroutine[None, None, Any], None]
+_CORO_NONE = Coroutine[None, None, None] | None
+CORO_NONE = Coroutine[None, None, None] | None
+CORO_ANY = Coroutine[None, None, Any] | None
 
 _PIL_FORMAT_TO_SUFFIX = {"JPEG": "jpg", "PNG": "png"}
 
@@ -109,89 +110,81 @@ PointerEventsProperties: TypeAlias = Literal["auto", "none", "visiblePainted",
 
 @dataclasses.dataclass
 class FlexComponentBaseProps(BasicProps):
-    """all props must have a default value, 
+    """all props must have a default value,
     manage state by your self.
     """
-    display: Union[Literal["flex", "none", "block", "inline", "grid", "table",
-                           "inline-block", "inline-flex"],
-                   Undefined] = undefined
-    cursor: Union[str, Undefined] = undefined
-    position: Union[Literal["absolute", "relative", "fixed"],
-                    Undefined] = undefined
-    top: Union[ValueType, Undefined] = undefined
-    bottom: Union[ValueType, Undefined] = undefined
-    left: Union[ValueType, Undefined] = undefined
-    right: Union[ValueType, Undefined] = undefined
-    zIndex: Union[ValueType, Undefined] = undefined
-    textAlign: Union[Literal["start", "end", "inherit", "left", "right",
-                             "center", "justify"], Undefined] = undefined
-    flex: Union[ValueType, Undefined] = undefined
-    alignSelf: Union[Literal["auto", "flex-start", "flex-end", "center",
-                             "baseline", "stretch"], Undefined] = undefined
-    flexGrow: Union[ValueType, Undefined] = undefined
-    flexShrink: Union[ValueType, Undefined] = undefined
-    flexBasis: Union[ValueType, Undefined] = undefined
+    display: Literal["flex", "none", "block", "inline", "grid", "table", "inline-block", "inline-flex"] | Undefined = undefined
+    cursor: str | Undefined = undefined
+    position: Literal["absolute", "relative", "fixed"] | Undefined = undefined
+    top: ValueType | Undefined = undefined
+    bottom: ValueType | Undefined = undefined
+    left: ValueType | Undefined = undefined
+    right: ValueType | Undefined = undefined
+    zIndex: ValueType | Undefined = undefined
+    textAlign: Literal["start", "end", "inherit", "left", "right", "center", "justify"] | Undefined = undefined
+    flex: ValueType | Undefined = undefined
+    alignSelf: Literal["auto", "flex-start", "flex-end", "center", "baseline", "stretch"] | Undefined = undefined
+    flexGrow: ValueType | Undefined = undefined
+    flexShrink: ValueType | Undefined = undefined
+    flexBasis: ValueType | Undefined = undefined
 
-    height: Union[ValueType, Undefined] = undefined
-    width: Union[ValueType, Undefined] = undefined
-    maxHeight: Union[ValueType, Undefined] = undefined
-    maxWidth: Union[ValueType, Undefined] = undefined
-    minHeight: Union[ValueType, Undefined] = undefined
-    minWidth: Union[ValueType, Undefined] = undefined
-    padding: Union[ValueType, Undefined] = undefined
-    paddingTop: Union[ValueType, Undefined] = undefined
-    paddingBottom: Union[ValueType, Undefined] = undefined
-    paddingLeft: Union[ValueType, Undefined] = undefined
-    paddingRight: Union[ValueType, Undefined] = undefined
-    margin: Union[ValueType, Undefined] = undefined
-    marginTop: Union[ValueType, Undefined] = undefined
-    marginLeft: Union[ValueType, Undefined] = undefined
-    marginRight: Union[ValueType, Undefined] = undefined
-    marginBottom: Union[ValueType, Undefined] = undefined
+    height: ValueType | Undefined = undefined
+    width: ValueType | Undefined = undefined
+    maxHeight: ValueType | Undefined = undefined
+    maxWidth: ValueType | Undefined = undefined
+    minHeight: ValueType | Undefined = undefined
+    minWidth: ValueType | Undefined = undefined
+    padding: ValueType | Undefined = undefined
+    paddingTop: ValueType | Undefined = undefined
+    paddingBottom: ValueType | Undefined = undefined
+    paddingLeft: ValueType | Undefined = undefined
+    paddingRight: ValueType | Undefined = undefined
+    margin: ValueType | Undefined = undefined
+    marginTop: ValueType | Undefined = undefined
+    marginLeft: ValueType | Undefined = undefined
+    marginRight: ValueType | Undefined = undefined
+    marginBottom: ValueType | Undefined = undefined
 
-    overflow: Union[OverflowType, Undefined] = undefined
-    overflowY: Union[OverflowType, Undefined] = undefined
-    overflowX: Union[OverflowType, Undefined] = undefined
+    overflow: OverflowType | Undefined = undefined
+    overflowY: OverflowType | Undefined = undefined
+    overflowX: OverflowType | Undefined = undefined
 
-    color: Union[ValueType, Undefined] = undefined
-    backgroundColor: Union[ValueType, Undefined] = undefined
-    fontSize: Union[ValueType, Undefined] = undefined
-    fontFamily: Union[str, Undefined] = undefined
-    border: Union[str, Undefined] = undefined
-    borderWidth: Union[ValueType, Undefined] = undefined
-    borderTop: Union[ValueType, Undefined] = undefined
-    borderLeft: Union[ValueType, Undefined] = undefined
-    borderRight: Union[ValueType, Undefined] = undefined
-    borderBottom: Union[ValueType, Undefined] = undefined
-    borderStyle: Union[str, Undefined] = undefined
-    borderColor: Union[str, Undefined] = undefined
-    borderRadius: Union[ValueType, Undefined] = undefined
-    borderImage: Union[str, Undefined] = undefined
+    color: ValueType | Undefined = undefined
+    backgroundColor: ValueType | Undefined = undefined
+    fontSize: ValueType | Undefined = undefined
+    fontFamily: str | Undefined = undefined
+    border: str | Undefined = undefined
+    borderWidth: ValueType | Undefined = undefined
+    borderTop: ValueType | Undefined = undefined
+    borderLeft: ValueType | Undefined = undefined
+    borderRight: ValueType | Undefined = undefined
+    borderBottom: ValueType | Undefined = undefined
+    borderStyle: str | Undefined = undefined
+    borderColor: str | Undefined = undefined
+    borderRadius: ValueType | Undefined = undefined
+    borderImage: str | Undefined = undefined
 
-    outline: Union[str, Undefined] = undefined
-    outlineWidth: Union[ValueType, Undefined] = undefined
-    outlineStyle: Union[str, Undefined] = undefined
-    outlineColor: Union[str, Undefined] = undefined
-    outlineOffset: Union[ValueType, Undefined] = undefined
+    outline: str | Undefined = undefined
+    outlineWidth: ValueType | Undefined = undefined
+    outlineStyle: str | Undefined = undefined
+    outlineColor: str | Undefined = undefined
+    outlineOffset: ValueType | Undefined = undefined
 
-    animation: Union[str, Undefined] = undefined
-    animationComposition: Union[str, Undefined] = undefined
-    animationDelay: Union[str, Undefined] = undefined
-    animationDuration: Union[str, Undefined] = undefined
-    animationIterationCount: Union[ValueType, Undefined] = undefined
-    animationFillMode: Union[str, Undefined] = undefined
-    animationDirection: Union[str, Undefined] = undefined
+    animation: str | Undefined = undefined
+    animationComposition: str | Undefined = undefined
+    animationDelay: str | Undefined = undefined
+    animationDuration: str | Undefined = undefined
+    animationIterationCount: ValueType | Undefined = undefined
+    animationFillMode: str | Undefined = undefined
+    animationDirection: str | Undefined = undefined
 
-    whiteSpace: Union[Literal["normal", "pre", "nowrap", "pre-wrap",
-                              "pre-line", "break-spaces"],
-                      Undefined] = undefined
-    wordBreak: Union[Literal["normal", "break-all", "keep-all", "break-word"],
-                     Undefined] = undefined
-    textOverflow: Union[Literal["clip", "ellipsis"], Undefined] = undefined
-    pointerEvents: Union[PointerEventsProperties, Undefined] = undefined
-    transform: Union[str, Undefined] = undefined
+    whiteSpace: Literal["normal", "pre", "nowrap", "pre-wrap", "pre-line", "break-spaces"] | Undefined = undefined
+    wordBreak: Literal["normal", "break-all", "keep-all", "break-word"] | Undefined = undefined
+    textOverflow: Literal["clip", "ellipsis"] | Undefined = undefined
+    pointerEvents: PointerEventsProperties | Undefined = undefined
+    transform: str | Undefined = undefined
 
-    boxShadow: Union[ValueType, Undefined] = undefined
+    boxShadow: ValueType | Undefined = undefined
 
 
 @dataclasses.dataclass
@@ -210,21 +203,15 @@ class MUIContainerBase(ContainerBase[T_container_props, T_child]):
 @dataclasses.dataclass
 class FlexBoxProps(FlexComponentBaseProps):
     # element id only available in container
-    elementId: Union[str, Undefined] = undefined
-    alignContent: Union[Literal["flex-start", "flex-end", "center",
-                                "space-between", "space-around", "stretch"],
-                        Undefined] = undefined
-    alignItems: Union[Literal["flex-start", "flex-end", "center", "baseline",
-                              "stretch"], Undefined] = undefined
-    justifyContent: Union[Literal["flex-start", "flex-end", "center",
-                                  "space-between", "space-around",
-                                  "space-evenly"], Undefined] = undefined
-    flexDirection: Union[Literal["row", "row-reverse", "column",
-                                 "column-reverse"], Undefined] = undefined
-    flexWrap: Union[Literal["nowrap", "wrap", "wrap-reverse"],
-                    Undefined] = undefined
-    flexFlow: Union[str, Undefined] = undefined
-    className: Union[str, Undefined] = undefined
+    elementId: str | Undefined = undefined
+    alignContent: Literal["flex-start", "flex-end", "center", "space-between", "space-around", "stretch"] | Undefined = undefined
+    alignItems: Literal["flex-start", "flex-end", "center", "baseline", "stretch"] | Undefined = undefined
+    justifyContent: Literal["flex-start", "flex-end", "center", "space-between", "space-around", "space-evenly"] | Undefined = undefined
+    flexDirection: Literal["row", "row-reverse", "column", "column-reverse"] | Undefined = undefined
+    flexWrap: Literal["nowrap", "wrap", "wrap-reverse"] | Undefined = undefined
+    flexFlow: str | Undefined = undefined
+    gap: ValueType | Undefined = undefined
+    className: str | Undefined = undefined
 
 
 # we can't let mui use three component.
@@ -235,18 +222,18 @@ class MUIFlexBoxProps(FlexBoxProps, ContainerBaseProps):
 
 @dataclasses.dataclass
 class MUIFlexBoxWithDndProps(MUIFlexBoxProps):
-    draggable: Union[bool, Undefined] = undefined
-    droppable: Union[bool, Undefined] = undefined
-    allowedDndTypes: Union[List[str], Undefined] = undefined
-    sxOverDrop: Union[Dict[str, Any], Undefined] = undefined
-    allowFile: Union[bool, Undefined] = undefined
-    dragType: Union[str, Undefined] = undefined
-    dragData: Union[Dict[str, Any], Undefined] = undefined
-    dragInChild: Union[bool, Undefined] = undefined
-    takeDragRef: Union[bool, Undefined] = undefined
+    draggable: bool | Undefined = undefined
+    droppable: bool | Undefined = undefined
+    allowedDndTypes: list[str] | Undefined = undefined
+    sxOverDrop: dict[str, Any] | Undefined = undefined
+    allowFile: bool | Undefined = undefined
+    dragType: str | Undefined = undefined
+    dragData: dict[str, Any] | Undefined = undefined
+    dragInChild: bool | Undefined = undefined
+    takeDragRef: bool | Undefined = undefined
 
     @field_validator('sxOverDrop')
-    def sx_over_drop_validator(cls, v: Union[Dict[str, Any], Undefined]):
+    def sx_over_drop_validator(cls, v: dict[str, Any] | Undefined):
         if isinstance(v, Undefined):
             return v
         # avoid nested check
@@ -271,12 +258,9 @@ _IconColorNoDefault: TypeAlias = Literal['primary', 'secondary', 'error',
                                          'info', 'success', 'warning',
                                          "action", "disabled"]
 
-MUIComponentType: TypeAlias = Union[MUIComponentBase, MUIContainerBase,
-                                    Fragment, MatchCase, RemoteComponentBase,
-                                    DataModel, DataSubQuery, DataPortal]
+MUIComponentType: TypeAlias = MUIComponentBase | MUIContainerBase | Fragment | MatchCase | RemoteComponentBase | DataModel | DataSubQuery | DataPortal
 
-LayoutType: TypeAlias = Union[Sequence[MUIComponentType],
-                              Mapping[str, MUIComponentType]]
+LayoutType: TypeAlias = Sequence[MUIComponentType] | Mapping[str, MUIComponentType]
 
 
 def layout_unify(layout: LayoutType):
@@ -287,9 +271,9 @@ def layout_unify(layout: LayoutType):
 
 @dataclasses.dataclass
 class ImageProps(MUIComponentBaseProps):
-    image: Union[Undefined, str, bytes] = undefined
+    image: Undefined | str | bytes = undefined
     alt: str = ""
-    enableZoom: Union[bool, Undefined] = undefined
+    enableZoom: bool | Undefined = undefined
 
 
 class Image(MUIComponentBase[ImageProps]):
@@ -318,7 +302,7 @@ class Image(MUIComponentBase[ImageProps]):
         self.event_pointer_context_menu = self._create_event_slot(
             FrontendEventType.ContextMenu)
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["image"] = self.props.image
         return res
@@ -391,10 +375,9 @@ _SEVERITY_TYPES: TypeAlias = Literal["error", "warning", "success", "info"]
 class AlertProps(MUIComponentBaseProps):
     value: str = ""
     severity: _SEVERITY_TYPES = "info"
-    title: Union[str, Undefined] = undefined
-    muiColor: Union[_SEVERITY_TYPES, Undefined] = undefined
-    variant: Union[Literal["filled", "outlined", "standard"],
-                   Undefined] = undefined
+    title: str | Undefined = undefined
+    muiColor: _SEVERITY_TYPES | Undefined = undefined
+    variant: Literal["filled", "outlined", "standard"] | Undefined = undefined
 
 
 class Alert(MUIComponentBase[AlertProps]):
@@ -412,7 +395,7 @@ class Alert(MUIComponentBase[AlertProps]):
         self.props.value = content
         await self.put_app_event(self.update_event(value=content))
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         return res
@@ -434,16 +417,14 @@ class Alert(MUIComponentBase[AlertProps]):
 
 @dataclasses.dataclass
 class DividerProps(MUIComponentBaseProps):
-    orientation: Union[Literal["horizontal", "vertical"],
-                       Undefined] = undefined
+    orientation: Literal["horizontal", "vertical"] | Undefined = undefined
 
 
 class Divider(MUIComponentBase[DividerProps]):
 
     def __init__(
         self,
-        orientation: Union[Literal["horizontal"],
-                           Literal["vertical"]] = "horizontal"
+        orientation: Literal["horizontal"] | Literal["vertical"] = "horizontal"
     ) -> None:
         super().__init__(UIType.Divider, DividerProps)
         self.props.orientation = orientation
@@ -483,23 +464,22 @@ _TooltipPlacement: TypeAlias = Literal['top', 'right', 'left', 'bottom',
 @dataclasses.dataclass
 class ButtonProps(MUIComponentBaseProps):
     name: str = ""
-    muiColor: Union[_BtnGroupColor, Undefined] = undefined
-    disabled: Union[bool, Undefined] = undefined
-    fullWidth: Union[bool, Undefined] = undefined
-    size: Union[Literal["small", "medium", "large"], Undefined] = undefined
-    variant: Union[Literal["contained", "outlined", "text"],
-                   Undefined] = undefined
-    loading: Union[Undefined, bool] = undefined
-    loadingIndicator: Union[Undefined, str] = undefined
-    href: Union[str, Undefined] = undefined
-    target: Union[str, Undefined] = undefined
+    muiColor: _BtnGroupColor | Undefined = undefined
+    disabled: bool | Undefined = undefined
+    fullWidth: bool | Undefined = undefined
+    size: Literal["small", "medium", "large"] | Undefined = undefined
+    variant: Literal["contained", "outlined", "text"] | Undefined = undefined
+    loading: Undefined | bool = undefined
+    loadingIndicator: Undefined | str = undefined
+    href: str | Undefined = undefined
+    target: str | Undefined = undefined
 
 
 class Button(MUIComponentBase[ButtonProps]):
 
     def __init__(self,
                  name: str,
-                 callback: Optional[Callable[[], _CORO_NONE]] = None) -> None:
+                 callback: Callable[[], _CORO_NONE] | None = None) -> None:
         super().__init__(UIType.Button, ButtonProps,
                          [FrontendEventType.Click.value])
         self.props.name = name
@@ -534,20 +514,19 @@ class Button(MUIComponentBase[ButtonProps]):
 
 @dataclasses.dataclass
 class TooltipBaseProps:
-    tooltipMultiline: Union[Undefined, bool] = undefined
-    tooltipPlacement: Union[_TooltipPlacement, Undefined] = undefined
-    tooltipEnterDelay: Union[Undefined, NumberType] = undefined
-    tooltipEnterNextDelay: Union[Undefined, NumberType] = undefined
-    tooltipLeaveDelay: Union[Undefined, NumberType] = undefined
+    tooltipMultiline: Undefined | bool = undefined
+    tooltipPlacement: _TooltipPlacement | Undefined = undefined
+    tooltipEnterDelay: Undefined | NumberType = undefined
+    tooltipEnterNextDelay: Undefined | NumberType = undefined
+    tooltipLeaveDelay: Undefined | NumberType = undefined
 
 
 @dataclasses.dataclass
 class IconBaseProps:
-    icon: Union[IconType, str] = IconType.RestartAlt
-    iconSize: Union[Literal["small", "medium", "large", "inherit"],
-                    Undefined] = undefined
-    iconFontSize: Union[ValueType, Undefined] = undefined
-    color: Union[str, Undefined] = undefined
+    icon: IconType | str = IconType.RestartAlt
+    iconSize: Literal["small", "medium", "large", "inherit"] | Undefined = undefined
+    iconFontSize: ValueType | Undefined = undefined
+    color: str | Undefined = undefined
     @field_validator('icon')
     def svg_validator(cls, v):
         if isinstance(v, Undefined):
@@ -561,11 +540,10 @@ class IconBaseProps:
 
 @dataclasses.dataclass
 class IconOptionalBaseProps:
-    icon: Union[IconType, str, Undefined] = undefined
-    iconSize: Union[Literal["small", "medium", "large", "inherit"],
-                    Undefined] = undefined
-    iconFontSize: Union[ValueType, Undefined] = undefined
-    color: Union[str, Undefined] = undefined
+    icon: IconType | str | Undefined = undefined
+    iconSize: Literal["small", "medium", "large", "inherit"] | Undefined = undefined
+    iconFontSize: ValueType | Undefined = undefined
+    color: str | Undefined = undefined
 
     @field_validator('icon')
     def svg_validator(cls, v):
@@ -580,15 +558,15 @@ class IconOptionalBaseProps:
 
 @dataclasses.dataclass
 class IconProps(BasicProps, IconOptionalBaseProps, TooltipBaseProps):
-    show: Union[bool, Undefined] = undefined
-    takeDragRef: Union[Undefined, bool] = undefined
-    tooltip: Union[str, Undefined] = undefined
-    muiColor: Union[_IconColorNoDefault, Undefined] = undefined
+    show: bool | Undefined = undefined
+    takeDragRef: Undefined | bool = undefined
+    tooltip: str | Undefined = undefined
+    muiColor: _IconColorNoDefault | Undefined = undefined
 
 
 class Icon(MUIComponentBase[IconProps]):
 
-    def __init__(self, icon: Union[IconType, str, Undefined] = undefined) -> None:
+    def __init__(self, icon: IconType | str | Undefined = undefined) -> None:
         super().__init__(UIType.Icon, IconProps)
         if isinstance(icon, IconType):
             self.prop(icon=icon)
@@ -617,41 +595,41 @@ class Icon(MUIComponentBase[IconProps]):
 @dataclasses.dataclass
 class IconButtonBaseProps(IconBaseProps, TooltipBaseProps):
     """For internal use only, e.g. iconbutton in other components"""
-    muiColor: Union[_BtnGroupColor, Undefined] = undefined
-    disabled: Union[bool, Undefined] = undefined
-    size: Union[Literal["small", "medium", "large"], Undefined] = undefined
-    edge: Union[Literal["start", "end"], Undefined] = undefined
-    tooltip: Union[str, Undefined] = undefined
+    muiColor: _BtnGroupColor | Undefined = undefined
+    disabled: bool | Undefined = undefined
+    size: Literal["small", "medium", "large"] | Undefined = undefined
+    edge: Literal["start", "end"] | Undefined = undefined
+    tooltip: str | Undefined = undefined
     # if defined, will show a confirm dialog before executing the callback
-    confirmMessage: Union[str, Undefined] = undefined
-    confirmTitle: Union[str, Undefined] = undefined
+    confirmMessage: str | Undefined = undefined
+    confirmTitle: str | Undefined = undefined
     # unique key in button list.
-    name: Union[str, Undefined] = undefined
+    name: str | Undefined = undefined
 
 
 @dataclasses.dataclass
 class IconButtonProps(MUIComponentBaseProps, IconBaseProps, TooltipBaseProps):
 
-    muiColor: Union[_BtnGroupColor, Undefined] = undefined
-    disabled: Union[bool, Undefined] = undefined
-    size: Union[Literal["small", "medium", "large"], Undefined] = undefined
-    edge: Union[Literal["start", "end"], Undefined] = undefined
+    muiColor: _BtnGroupColor | Undefined = undefined
+    disabled: bool | Undefined = undefined
+    size: Literal["small", "medium", "large"] | Undefined = undefined
+    edge: Literal["start", "end"] | Undefined = undefined
 
-    tooltip: Union[str, Undefined] = undefined
-    progressColor: Union[_BtnGroupColor, Undefined] = undefined
-    progressSize: Union[NumberType, Undefined] = undefined
+    tooltip: str | Undefined = undefined
+    progressColor: _BtnGroupColor | Undefined = undefined
+    progressSize: NumberType | Undefined = undefined
     # if defined, will show a confirm dialog before executing the callback
-    confirmMessage: Union[str, Undefined] = undefined
-    confirmTitle: Union[str, Undefined] = undefined
-    href: Union[str, Undefined] = undefined
-    target: Union[str, Undefined] = undefined
+    confirmMessage: str | Undefined = undefined
+    confirmTitle: str | Undefined = undefined
+    href: str | Undefined = undefined
+    target: str | Undefined = undefined
 
 
 class IconButton(MUIComponentBase[IconButtonProps]):
 
     def __init__(self,
-                 icon: Union[str, IconType],
-                 callback: Optional[Callable[[], _CORO_NONE]] = None) -> None:
+                 icon: str | IconType,
+                 callback: Callable[[], _CORO_NONE] | None = None) -> None:
         super().__init__(UIType.IconButton, IconButtonProps,
                          [FrontendEventType.Click.value])
         if isinstance(icon, IconType):
@@ -693,15 +671,14 @@ class IconButton(MUIComponentBase[IconButtonProps]):
 
 @dataclasses.dataclass
 class ListItemIconProps(MUIComponentBaseProps):
-    icon: Union[int, str] = 0
-    iconSize: Union[Literal["small", "medium", "large", "inherit"],
-                    Undefined] = undefined
-    iconFontSize: Union[ValueType, Undefined] = undefined
+    icon: int | str = 0
+    iconSize: Literal["small", "medium", "large", "inherit"] | Undefined = undefined
+    iconFontSize: ValueType | Undefined = undefined
 
 
 class ListItemIcon(MUIComponentBase[ListItemIconProps]):
 
-    def __init__(self, icon: Union[IconType, str]) -> None:
+    def __init__(self, icon: IconType | str) -> None:
         super().__init__(UIType.ListItemIcon, ListItemIconProps)
         if isinstance(icon, IconType):
             self.props.icon = icon
@@ -722,23 +699,22 @@ class ListItemIcon(MUIComponentBase[ListItemIconProps]):
 @dataclasses.dataclass
 class DialogProps(MUIFlexBoxProps):
     open: bool = False
-    title: Union[str, Undefined] = undefined
-    fullScreen: Union[bool, Undefined] = undefined
-    fullWidth: Union[bool, Undefined] = undefined
-    dialogMaxWidth: Union[Literal['xs', 'sm', "md", "lg", "xl", False],
-                          Undefined] = undefined
-    scroll: Union[Literal["body", "paper"], Undefined] = undefined
-    includeFormControl: Union[bool, Undefined] = undefined
-    cancelLabel: Union[str, Undefined] = undefined
-    okLabel: Union[str, Undefined] = undefined
-    userData: Union[Any, Undefined] = undefined
-    dividers: Union[bool, Undefined] = undefined
+    title: str | Undefined = undefined
+    fullScreen: bool | Undefined = undefined
+    fullWidth: bool | Undefined = undefined
+    dialogMaxWidth: Literal['xs', 'sm', "md", "lg", "xl", False] | Undefined = undefined
+    scroll: Literal["body", "paper"] | Undefined = undefined
+    includeFormControl: bool | Undefined = undefined
+    cancelLabel: str | Undefined = undefined
+    okLabel: str | Undefined = undefined
+    userData: Any | Undefined = undefined
+    dividers: bool | Undefined = undefined
 
 
 @dataclasses.dataclass
 class DialogCloseEvent:
     ok: bool
-    userData: Union[Any, Undefined] = undefined
+    userData: Any | Undefined = undefined
 
 
 class Dialog(MUIContainerBase[DialogProps, MUIComponentType]):
@@ -746,7 +722,7 @@ class Dialog(MUIContainerBase[DialogProps, MUIComponentType]):
     def __init__(
         self,
         children: LayoutType,
-        callback: Optional[Callable[[DialogCloseEvent], _CORO_NONE]] = None
+        callback: Callable[[DialogCloseEvent], _CORO_NONE] | None = None
     ) -> None:
         if isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
@@ -774,7 +750,7 @@ class Dialog(MUIContainerBase[DialogProps, MUIComponentType]):
                                            sync_status_first=True,
                                            is_sync=is_sync)
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["open"] = self.props.open
         return res
@@ -801,12 +777,10 @@ class Dialog(MUIContainerBase[DialogProps, MUIComponentType]):
 @dataclasses.dataclass
 class DrawerProps(MUIFlexBoxProps):
     open: bool = False
-    anchor: Union[Literal["left", "top", "right", "bottom"],
-                  Undefined] = undefined
-    variant: Union[Literal["permanent", "persistent", "temporary"],
-                   Undefined] = undefined
-    keepMounted: Union[bool, Undefined] = undefined
-    containerId: Union[str, Undefined] = undefined
+    anchor: Literal["left", "top", "right", "bottom"] | Undefined = undefined
+    variant: Literal["permanent", "persistent", "temporary"] | Undefined = undefined
+    keepMounted: bool | Undefined = undefined
+    containerId: str | Undefined = undefined
 
 
 class Drawer(MUIContainerBase[DrawerProps, MUIComponentType]):
@@ -814,7 +788,7 @@ class Drawer(MUIContainerBase[DrawerProps, MUIComponentType]):
     def __init__(
             self,
             children: LayoutType,
-            callback: Optional[Callable[[bool], _CORO_NONE]] = None) -> None:
+            callback: Callable[[bool], _CORO_NONE] | None = None) -> None:
         if isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
 
@@ -835,7 +809,7 @@ class Drawer(MUIContainerBase[DrawerProps, MUIComponentType]):
                                            sync_status_first=True,
                                            is_sync=is_sync)
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["open"] = self.props.open
         return res
@@ -861,20 +835,17 @@ class Drawer(MUIContainerBase[DrawerProps, MUIComponentType]):
 
 @dataclasses.dataclass
 class ButtonGroupProps(MUIFlexBoxProps):
-    orientation: Union[Literal["horizontal", "vertical"],
-                       Undefined] = undefined
-    muiColor: Union[_BtnGroupColor, Undefined] = undefined
-    disabled: Union[bool, Undefined] = undefined
-    fullWidth: Union[bool, Undefined] = undefined
-    size: Union[Literal["small", "medium", "large"], Undefined] = undefined
-    variant: Union[Literal["contained", "outlined", "text"],
-                   Undefined] = undefined
+    orientation: Literal["horizontal", "vertical"] | Undefined = undefined
+    muiColor: _BtnGroupColor | Undefined = undefined
+    disabled: bool | Undefined = undefined
+    fullWidth: bool | Undefined = undefined
+    size: Literal["small", "medium", "large"] | Undefined = undefined
+    variant: Literal["contained", "outlined", "text"] | Undefined = undefined
 
 
 class ButtonGroup(MUIContainerBase[ButtonGroupProps, Button]):
 
-    def __init__(self, children: Union[List[Button], Dict[str,
-                                                          Button]]) -> None:
+    def __init__(self, children: list[Button] | dict[str, Button]) -> None:
         if isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
         super().__init__(UIType.ButtonGroup, ButtonGroupProps, children)
@@ -899,12 +870,12 @@ class ToggleButtonProps(MUIComponentBaseProps, IconBaseProps):
     value: ValueType = ""
     name: str = ""
     selected: bool = False
-    tooltip: Union[str, Undefined] = undefined
-    tooltipPlacement: Union[_TooltipPlacement, Undefined] = undefined
-    muiColor: Union[_BtnGroupColor, Undefined] = undefined
-    disabled: Union[bool, Undefined] = undefined
-    fullWidth: Union[bool, Undefined] = undefined
-    size: Union[Literal["small", "medium", "large"], Undefined] = undefined
+    tooltip: str | Undefined = undefined
+    tooltipPlacement: _TooltipPlacement | Undefined = undefined
+    muiColor: _BtnGroupColor | Undefined = undefined
+    disabled: bool | Undefined = undefined
+    fullWidth: bool | Undefined = undefined
+    size: Literal["small", "medium", "large"] | Undefined = undefined
 
 
 class ToggleButton(MUIComponentBase[ToggleButtonProps]):
@@ -912,8 +883,8 @@ class ToggleButton(MUIComponentBase[ToggleButtonProps]):
     def __init__(self,
                  *,
                  name: str = "",
-                 icon: Union[IconType, str, Undefined] = undefined,
-                 callback: Optional[Callable[[bool], _CORO_NONE]] = None,
+                 icon: IconType | str | Undefined = undefined,
+                 callback: Callable[[bool], _CORO_NONE] | None = None,
                  init_value: bool = False) -> None:
         super().__init__(UIType.ToggleButton,
                          ToggleButtonProps,
@@ -935,7 +906,7 @@ class ToggleButton(MUIComponentBase[ToggleButtonProps]):
     def value(self):
         return self.props.selected
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["selected"] = self.props.selected
         return res
@@ -973,44 +944,41 @@ class ToggleButton(MUIComponentBase[ToggleButtonProps]):
 class GroupToggleButtonDef:
     value: ValueType
     name: str = ""
-    icon: Union[IconType, str, Undefined] = undefined
-    disabled: Union[bool, Undefined] = undefined
+    icon: IconType | str | Undefined = undefined
+    disabled: bool | Undefined = undefined
 
 
 @dataclasses.dataclass
 class ToggleButtonGroupProps(MUIFlexBoxProps):
-    buttons: List["GroupToggleButtonDef"] = dataclasses.field(
+    buttons: list["GroupToggleButtonDef"] = dataclasses.field(
         default_factory=list)
-    value: Optional[Union[ValueType, List[ValueType]]] = None
-    orientation: Union[Literal["horizontal", "vertical"],
-                       Undefined] = undefined
-    muiColor: Union[_BtnGroupColor, Undefined] = undefined
-    disabled: Union[bool, Undefined] = undefined
-    fullWidth: Union[bool, Undefined] = undefined
-    exclusive: Union[bool, Undefined] = undefined
-    size: Union[Literal["small", "medium", "large"], Undefined] = undefined
-    nameOrIcons: List[Tuple[bool, ValueType]] = dataclasses.field(
+    value: ValueType | list[ValueType] | None = None
+    orientation: Literal["horizontal", "vertical"] | Undefined = undefined
+    muiColor: _BtnGroupColor | Undefined = undefined
+    disabled: bool | Undefined = undefined
+    fullWidth: bool | Undefined = undefined
+    exclusive: bool | Undefined = undefined
+    size: Literal["small", "medium", "large"] | Undefined = undefined
+    nameOrIcons: list[tuple[bool, ValueType]] = dataclasses.field(
         default_factory=list)
-    iconSize: Union[Literal["small", "medium", "large"], Undefined] = undefined
-    iconFontSize: Union[ValueType, Undefined] = undefined
-    enforceValueSet: Union[bool, Undefined] = undefined
+    iconSize: Literal["small", "medium", "large"] | Undefined = undefined
+    iconFontSize: ValueType | Undefined = undefined
+    enforceValueSet: bool | Undefined = undefined
 
 
 class ToggleButtonGroup(MUIComponentBase[ToggleButtonGroupProps]):
 
     def __init__(
             self,
-            button_defs: List[GroupToggleButtonDef],
+            button_defs: list[GroupToggleButtonDef],
             exclusive: bool = True,
-            callback: Optional[
-                Callable[[Optional[Union[ValueType, List[ValueType]]]],
-                         _CORO_NONE]] = None,
-            value: Optional[Union[ValueType, List[ValueType]]] = None) -> None:
+            callback: Callable[[ValueType | list[ValueType] | None], _CORO_NONE] | None = None,
+            value: ValueType | list[ValueType] | None = None) -> None:
         super().__init__(UIType.ToggleButtonGroup,
                          ToggleButtonGroupProps,
                          allowed_events=[FrontendEventType.Change.value])
-        values: List[ValueType] = []
-        values_set: Set[ValueType] = set()
+        values: list[ValueType] = []
+        values_set: set[ValueType] = set()
         for v in button_defs:
             assert isinstance(v, GroupToggleButtonDef
                               ), "all childs must be GroupToggleButtonDef"
@@ -1041,11 +1009,10 @@ class ToggleButtonGroup(MUIComponentBase[ToggleButtonGroupProps]):
         return self.props.value
 
     async def update_items(self,
-                           btns: List[GroupToggleButtonDef],
-                           value: Optional[Union[ValueType,
-                                                 List[ValueType]]] = None):
+                           btns: list[GroupToggleButtonDef],
+                           value: ValueType | list[ValueType] | None = None):
         values = []
-        values_set: Set[ValueType] = set()
+        values_set: set[ValueType] = set()
         for v in btns:
             assert isinstance(v, GroupToggleButtonDef
                               ), "all childs must be GroupToggleButtonDef"
@@ -1069,25 +1036,24 @@ class ToggleButtonGroup(MUIComponentBase[ToggleButtonGroupProps]):
         propcls = self.propcls
         return self._update_props_base(propcls)
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         return res
 
-    async def set_value(self, value: Optional[Union[ValueType,
-                                                    List[ValueType]]]):
+    async def set_value(self, value: ValueType | list[ValueType] | None):
         await self.send_and_wait(self.update_event(value=value))
 
     def state_change_callback(
             self,
-            value: Union[ValueType, List[ValueType]],
+            value: ValueType | list[ValueType],
             type: ValueType = FrontendEventType.Change.value):
         self.props.value = value
 
     async def handle_event(self, ev: Event, is_sync: bool = False):
         return await handle_standard_event(self, ev, is_sync=is_sync)
 
-    def bind_draft_change(self, draft: Union[Any, list[Any]]):
+    def bind_draft_change(self, draft: Any | list[Any]):
         if self.props.exclusive == True:
             assert isinstance(draft, DraftBase)
             assert not isinstance(self.value,
@@ -1142,19 +1108,18 @@ class AccordionSummary(MUIContainerBase[AccordionSummaryProps,
 
 @dataclasses.dataclass
 class AccordionProps(MUIFlexBoxProps):
-    disabled: Union[Undefined, bool] = undefined
+    disabled: Undefined | bool = undefined
     expanded: bool = False
-    square: Union[Undefined, bool] = undefined
-    disableGutters: Union[Undefined, bool] = undefined
+    square: Undefined | bool = undefined
+    disableGutters: Undefined | bool = undefined
 
 
-class Accordion(MUIContainerBase[AccordionProps, Union[AccordionDetails,
-                                                       AccordionSummary]]):
+class Accordion(MUIContainerBase[AccordionProps, AccordionDetails | AccordionSummary]):
 
     def __init__(self,
                  summary: AccordionSummary,
-                 details: Optional[AccordionDetails] = None) -> None:
-        children: Dict[str, Union[AccordionDetails, AccordionSummary]] = {
+                 details: AccordionDetails | None = None) -> None:
+        children: dict[str, AccordionDetails | AccordionSummary] = {
             "summary": summary
         }
         if details is not None:
@@ -1165,7 +1130,7 @@ class Accordion(MUIContainerBase[AccordionProps, Union[AccordionDetails,
                     AccordionDetails)), "all childs must be summary or detail"
         super().__init__(UIType.Accordion, AccordionProps, children)
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["expanded"] = self.props.expanded
         return res
@@ -1192,20 +1157,20 @@ class Accordion(MUIContainerBase[AccordionProps, Union[AccordionDetails,
 
 @dataclasses.dataclass
 class ListItemButtonProps(MUIFlexBoxProps):
-    alignItems: Union[Undefined, Literal["center", "flex-start"]] = undefined
-    dense: Union[Undefined, bool] = undefined
-    disabled: Union[Undefined, bool] = undefined
-    disableGutters: Union[Undefined, bool] = undefined
-    divider: Union[Undefined, bool] = undefined
-    autoFocus: Union[Undefined, bool] = undefined
-    selected: Union[Undefined, bool] = undefined
+    alignItems: Undefined | Literal["center", "flex-start"] = undefined
+    dense: Undefined | bool = undefined
+    disabled: Undefined | bool = undefined
+    disableGutters: Undefined | bool = undefined
+    divider: Undefined | bool = undefined
+    autoFocus: Undefined | bool = undefined
+    selected: Undefined | bool = undefined
 
 
 class ListItemButton(MUIContainerBase[ListItemButtonProps, MUIComponentType]):
 
     def __init__(self,
                  children: LayoutType,
-                 callback: Optional[Callable[[], _CORO_NONE]] = None) -> None:
+                 callback: Callable[[], _CORO_NONE] | None = None) -> None:
         if children is not None and isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
 
@@ -1242,20 +1207,20 @@ class ListItemButton(MUIContainerBase[ListItemButtonProps, MUIComponentType]):
 
 @dataclasses.dataclass
 class MUIFlexBoxWithDndPropsAnimated(MUIFlexBoxWithDndProps):
-    animatedProps: Union[Dict[str, Any], Undefined] = undefined
+    animatedProps: dict[str, Any] | Undefined = undefined
     # when duration is 0, disable loop. can be used to implement
     # frequency animation.
-    animatedDuration: Union[NumberType, Undefined] = undefined
+    animatedDuration: NumberType | Undefined = undefined
 
 
 class FlexBox(MUIContainerBase[MUIFlexBoxWithDndPropsAnimated, MUIComponentType]):
 
     def __init__(self,
-                 children: Optional[LayoutType] = None,
+                 children: LayoutType | None = None,
                  base_type: UIType = UIType.FlexBox,
-                 uid: Optional[UniqueTreeIdForComp] = None,
-                 app_comp_core: Optional[AppComponentCore] = None,
-                 wrapped_obj: Optional[Any] = None) -> None:
+                 uid: UniqueTreeIdForComp | None = None,
+                 app_comp_core: AppComponentCore | None = None,
+                 wrapped_obj: Any | None = None) -> None:
         if children is not None and isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
         super().__init__(base_type,
@@ -1356,7 +1321,7 @@ class FlexBox(MUIContainerBase[MUIFlexBoxWithDndPropsAnimated, MUIComponentType]
                                            sync_status_first=False,
                                            is_sync=is_sync)
 
-    async def request_pointer_lock(self, unadjusted_movement: Optional[bool] = None):
+    async def request_pointer_lock(self, unadjusted_movement: bool | None = None):
         """Request pointer lock for this component.
         see https://developer.mozilla.org/en-US/docs/Web/API/Pointer_Lock_API
         """
@@ -1374,13 +1339,16 @@ class FlexBox(MUIContainerBase[MUIFlexBoxWithDndPropsAnimated, MUIComponentType]
 
 class RemoteBoxGrpc(RemoteComponentBase[MUIFlexBoxProps, MUIComponentType]):
 
-    def __init__(self, url: str, port: int, key: str, fail_callback: Optional[Callable[[], Coroutine[None, None, Any]]] = None, 
-                 enable_fallback_layout: bool = True, relay_urls: Optional[list[str]] = None,
-                 fastrpc_timeout: int = 5) -> None:
+    def __init__(self, url: str, port: int, key: str, fail_callback: Callable[[], Coroutine[None, None, Any]] | None = None,
+                 enable_fallback_layout: bool = True, relay_urls: list[str] | None = None,
+                 fastrpc_timeout: int = 5,
+                 ssh_jumps: list[SSHConnDesc] | None = None) -> None:
         super().__init__(url, port, key, UIType.FlexBox, MUIFlexBoxProps, fail_callback, enable_fallback_layout,
             fastrpc_timeout=fastrpc_timeout)
-        self._robj: Optional[AsyncRemoteManager] = None
+        self._robj: AsyncRemoteManager | None = None
         self._relay_urls = relay_urls
+        self._ssh_jumps = ssh_jumps
+
 
     def _get_addr(self):
         return f"{self._url}:{self._port}"
@@ -1394,11 +1362,24 @@ class RemoteBoxGrpc(RemoteComponentBase[MUIFlexBoxProps, MUIComponentType]):
             await self._robj.close(close_channel=True)
             self._robj = None
 
-    async def health_check(self, timeout: Optional[int] = None):
+    @contextlib.asynccontextmanager
+    async def enter_remote_object_ctx(self) -> AsyncGenerator[None, None]:
+        async with enter_ssh_jumped_addr(self._get_addr(), self._ssh_jumps) as (addr, _):
+            async with AsyncRemoteManager(addr) as robj:
+                try:
+                    await robj.wait_for_channel_ready(4)
+                    self._robj = robj
+                    yield
+                finally:
+                    if self._robj is not None:
+                        await self._robj.close(close_channel=True)
+                        self._robj = None
+
+    async def health_check(self, timeout: int | None = None):
         assert self._robj is not None
         await self._robj.health_check(timeout=timeout)
 
-    async def remote_call(self, service_key: str, timeout: Optional[int], /,
+    async def remote_call(self, service_key: str, timeout: int | None, /,
                           *args, **kwargs):
         assert self._robj is not None
         return await self._robj.chunked_remote_call(service_key,
@@ -1407,7 +1388,7 @@ class RemoteBoxGrpc(RemoteComponentBase[MUIFlexBoxProps, MUIComponentType]):
                                                     rpc_relay_urls=self._relay_urls,
                                                     **kwargs)
 
-    def remote_call_sync(self, service_key: str, timeout: Optional[int], *args,
+    def remote_call_sync(self, service_key: str, timeout: int | None, *args,
                          **kwargs):
         return simple_chunk_call(self._get_addr(),
                                  service_key,
@@ -1416,7 +1397,7 @@ class RemoteBoxGrpc(RemoteComponentBase[MUIFlexBoxProps, MUIComponentType]):
                                  rpc_relay_urls=self._relay_urls,
                                  **kwargs)
 
-    async def remote_generator(self, service_key: str, timeout: Optional[int],
+    async def remote_generator(self, service_key: str, timeout: int | None,
                                /, *args,
                                **kwargs) -> AsyncGenerator[Any, None]:
         assert self._robj is not None
@@ -1455,7 +1436,7 @@ class DragHandleFlexBox(FlexBox):
 
     def __init__(
         self,
-        children: Optional[LayoutType] = None,
+        children: LayoutType | None = None,
     ) -> None:
         if children is not None and isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
@@ -1465,14 +1446,14 @@ class DragHandleFlexBox(FlexBox):
 @dataclasses.dataclass
 class MUIListProps(MUIFlexBoxProps):
     subheader: str = ""
-    disablePadding: Union[Undefined, bool] = undefined
-    dense: Union[Undefined, bool] = undefined
+    disablePadding: Undefined | bool = undefined
+    dense: Undefined | bool = undefined
 
 
 class MUIList(MUIContainerBase[MUIListProps, MUIComponentType]):
 
     def __init__(self,
-                 children: Optional[LayoutType] = None,
+                 children: LayoutType | None = None,
                  subheader: str = "") -> None:
         if children is not None and isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
@@ -1512,8 +1493,8 @@ def VList(layout: LayoutType, subheader: str = ""):
 
 @dataclasses.dataclass
 class RadioGroupProps(MUIComponentBaseProps):
-    names: List[str] = dataclasses.field(default_factory=list)
-    row: Union[Undefined, bool] = undefined
+    names: list[str] = dataclasses.field(default_factory=list)
+    row: Undefined | bool = undefined
     value: str = ""
 
 
@@ -1521,9 +1502,8 @@ class RadioGroup(MUIComponentBase[RadioGroupProps]):
 
     def __init__(
         self,
-        names: List[str],
-        callback: Optional[Callable[[str], Coroutine[None, None,
-                                                     None]]] = None,
+        names: list[str],
+        callback: Callable[[str], Coroutine[None, None, None]] | None = None,
         row: bool = True,
     ) -> None:
         super().__init__(UIType.RadioGroup, RadioGroupProps,
@@ -1543,12 +1523,12 @@ class RadioGroup(MUIComponentBase[RadioGroupProps]):
             type: ValueType = FrontendEventType.Change.value):
         self.props.value = value
 
-    def validate_props(self, props: Dict[str, Any]):
+    def validate_props(self, props: dict[str, Any]):
         if "names" in props:
             return props["names"] == self.props.names
         return False
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         return res
@@ -1590,20 +1570,20 @@ _HTMLInputType: TypeAlias = Literal["button", "checkbox", "color", "date",
 
 @dataclasses.dataclass
 class InputBaseProps(MUIComponentBaseProps):
-    multiline: Union[bool, Undefined] = undefined
-    value: Union[Undefined, str] = undefined
-    defaultValue: Union[Undefined, str] = undefined
-    disabled: Union[bool, Undefined] = undefined
-    error: Union[bool, Undefined] = undefined
-    fullWidth: Union[bool, Undefined] = undefined
-    rows: Union[NumberType, str, Undefined] = undefined
-    type: Union[Undefined, _HTMLInputType] = undefined
-    debounce: Union[Undefined, NumberType] = undefined
-    required: Union[Undefined, bool] = undefined
+    multiline: bool | Undefined = undefined
+    value: Undefined | str = undefined
+    defaultValue: Undefined | str = undefined
+    disabled: bool | Undefined = undefined
+    error: bool | Undefined = undefined
+    fullWidth: bool | Undefined = undefined
+    rows: NumberType | str | Undefined = undefined
+    type: Undefined | _HTMLInputType = undefined
+    debounce: Undefined | NumberType = undefined
+    required: Undefined | bool = undefined
     # change a prop in another component according to the value change of this component
     # without send event to backend. e.g. filter a list or data grid
     # format: (component, prop_name)
-    valueChangeTarget: Union[Undefined, Tuple[Component, str]] = undefined
+    valueChangeTarget: Undefined | tuple[Component, str] = undefined
 
 
 T_input_base_props = TypeVar("T_input_base_props", bound=InputBaseProps)
@@ -1613,10 +1593,10 @@ class _InputBaseComponent(MUIComponentBase[T_input_base_props]):
 
     def __init__(
         self,
-        callback: Optional[Callable[[str], _CORO_NONE]],
+        callback: Callable[[str], _CORO_NONE] | None,
         type: UIType,
-        prop_cls: Type[T_input_base_props],
-        allowed_events: Optional[Iterable[EventDataType]] = None,
+        prop_cls: type[T_input_base_props],
+        allowed_events: Iterable[EventDataType] | None = None,
     ) -> None:
         super().__init__(type, prop_cls, allowed_events)
         self.callback = callback
@@ -1625,7 +1605,7 @@ class _InputBaseComponent(MUIComponentBase[T_input_base_props]):
                                         callback)
         self.event_change = self._create_event_slot(FrontendEventType.Change)
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         return res
@@ -1690,39 +1670,38 @@ class _InputBaseComponent(MUIComponentBase[T_input_base_props]):
         propcls = self.propcls
         return self._update_props_base(propcls)
 
-    def bind_fields(self, **kwargs: Union[str, tuple["Component", Union[str, DraftBase]], DraftBase]):
+    def bind_fields(self, **kwargs: "str | tuple[Component, str | DraftBase] | DraftBase"):
         if "value" in kwargs:
             raise NotImplementedError("you can't bind value field of input.")
         return super().bind_fields(**kwargs)
 
     def bind_draft_change_uncontrolled(self, draft: Any):
-        """all input/textfield components require change value in frontend immediately, 
+        """all input/textfield components require change value in frontend immediately,
         so it can't be controlled when you use a datamodel to control it.
         """
         # TODO validate type
         assert isinstance(draft, DraftBase)
         # assert not isinstance(self.value,
         #                       Undefined), "must be controlled component"
-        return self._bind_field_with_change_event("value", draft, uncontrolled=True, 
+        return self._bind_field_with_change_event("value", draft, uncontrolled=True,
             uncontrolled_prep=lambda x: "" if x is None else str(x))
 
 
 @dataclasses.dataclass
 class TextFieldProps(InputBaseProps):
-    label: Union[str, Undefined] = undefined
-    muiColor: Union[StdColorNoDefault, Undefined] = undefined
-    size: Union[Undefined, Literal["small", "medium"]] = undefined
-    muiMargin: Union[Undefined, Literal["dense", "none", "normal"]] = "dense"
-    variant: Union[Undefined, Literal["filled", "outlined",
-                                      "standard"]] = undefined
+    label: str | Undefined = undefined
+    muiColor: StdColorNoDefault | Undefined = undefined
+    size: Undefined | Literal["small", "medium"] = undefined
+    muiMargin: Undefined | Literal["dense", "none", "normal"] = "dense"
+    variant: Undefined | Literal["filled", "outlined", "standard"] = undefined
 
 
 class TextField(_InputBaseComponent[TextFieldProps]):
 
     def __init__(self,
                  label: str,
-                 callback: Optional[Callable[[str], _CORO_NONE]] = None,
-                 init: Union[Undefined, str] = ""):
+                 callback: Callable[[str], _CORO_NONE] | None = None,
+                 init: Undefined | str = ""):
         super().__init__(callback, UIType.TextField, TextFieldProps,
                          [FrontendEventType.Change.value])
         self.props.label = label
@@ -1742,17 +1721,17 @@ class TextField(_InputBaseComponent[TextFieldProps]):
 @dataclasses.dataclass
 class InputProps(InputBaseProps):
     placeholder: str = ""
-    muiColor: Union[Literal["primary", "secondary"], Undefined] = undefined
-    muiMargin: Union[Undefined, Literal["dense", "none"]] = "dense"
-    disableUnderline: Union[bool, Undefined] = undefined
+    muiColor: Literal["primary", "secondary"] | Undefined = undefined
+    muiMargin: Undefined | Literal["dense", "none"] = "dense"
+    disableUnderline: bool | Undefined = undefined
 
 
 class Input(_InputBaseComponent[InputProps]):
 
     def __init__(self,
                  placeholder: str,
-                 callback: Optional[Callable[[str], _CORO_NONE]] = None,
-                 init: Union[Undefined, str] = "") -> None:
+                 callback: Callable[[str], _CORO_NONE] | None = None,
+                 init: Undefined | str = "") -> None:
         super().__init__(callback, UIType.Input, InputProps,
                          [FrontendEventType.Change.value])
         self.props.placeholder = placeholder
@@ -1772,18 +1751,17 @@ class Input(_InputBaseComponent[InputProps]):
 @dataclasses.dataclass
 class SimpleCodeEditorProps(MUIComponentBaseProps):
     value: str = ""
-    language: Union[Literal["cpp", "python", "json", "yaml", "bash"],
-                    Undefined] = undefined
-    debounce: Union[NumberType, Undefined] = undefined
-    tabSize: Union[NumberType, Undefined] = undefined
-    insertSpaces: Union[bool, Undefined] = undefined
-    ignoreTabKey: Union[bool, Undefined] = undefined
-    editorPadding: Union[NumberType, Undefined] = undefined
-    textareaId: Union[str, Undefined] = undefined
-    textareaClassName: Union[str, Undefined] = undefined
-    preClassName: Union[str, Undefined] = undefined
-    editorFontSize: Union[ValueType, Undefined] = undefined
-    editorFontFamily: Union[str, Undefined] = undefined
+    language: Literal["cpp", "python", "json", "yaml", "bash"] | Undefined = undefined
+    debounce: NumberType | Undefined = undefined
+    tabSize: NumberType | Undefined = undefined
+    insertSpaces: bool | Undefined = undefined
+    ignoreTabKey: bool | Undefined = undefined
+    editorPadding: NumberType | Undefined = undefined
+    textareaId: str | Undefined = undefined
+    textareaClassName: str | Undefined = undefined
+    preClassName: str | Undefined = undefined
+    editorFontSize: ValueType | Undefined = undefined
+    editorFontFamily: str | Undefined = undefined
 
 
 class SimpleCodeEditor(MUIComponentBase[SimpleCodeEditorProps]):
@@ -1798,7 +1776,7 @@ class SimpleCodeEditor(MUIComponentBase[SimpleCodeEditorProps]):
         self.view_state = None
         self.event_change = self._create_event_slot(FrontendEventType.Change)
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         return res
@@ -1828,7 +1806,7 @@ class SimpleCodeEditor(MUIComponentBase[SimpleCodeEditorProps]):
         return self._update_props_base(propcls)
 
     def bind_draft_change_uncontrolled(self, draft: Any):
-        """all input/textfield components require change value in frontend immediately, 
+        """all input/textfield components require change value in frontend immediately,
         so it can't be controlled when you use a datamodel to control it.
         """
         # TODO validate type
@@ -1838,21 +1816,20 @@ class SimpleCodeEditor(MUIComponentBase[SimpleCodeEditorProps]):
 
 @dataclasses.dataclass
 class SwitchProps(MUIComponentBaseProps):
-    label: Union[str, Undefined] = undefined
+    label: str | Undefined = undefined
     checked: bool = False
-    disabled: Union[bool, Undefined] = undefined
-    size: Union[Literal["small", "medium"], Undefined] = undefined
-    muiColor: Union[_BtnGroupColor, Undefined] = undefined
-    labelPlacement: Union[Literal["top", "start", "bottom", "end"],
-                          Undefined] = undefined
+    disabled: bool | Undefined = undefined
+    size: Literal["small", "medium"] | Undefined = undefined
+    muiColor: _BtnGroupColor | Undefined = undefined
+    labelPlacement: Literal["top", "start", "bottom", "end"] | Undefined = undefined
 
 
 class SwitchBase(MUIComponentBase[SwitchProps]):
 
     def __init__(self,
-                 label: Union[str, Undefined],
+                 label: str | Undefined,
                  base_type: UIType,
-                 callback: Optional[Callable[[bool], _CORO_NONE]] = None,
+                 callback: Callable[[bool], _CORO_NONE] | None = None,
                  init_value: bool = False) -> None:
         super().__init__(base_type, SwitchProps,
                          [FrontendEventType.Change.value])
@@ -1864,7 +1841,7 @@ class SwitchBase(MUIComponentBase[SwitchProps]):
                                         callback)
         self.event_change = self._create_event_slot(FrontendEventType.Change)
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["checked"] = self.props.checked
         return res
@@ -1916,8 +1893,8 @@ class SwitchBase(MUIComponentBase[SwitchProps]):
 class Switch(SwitchBase):
 
     def __init__(self,
-                 label: Union[str, Undefined] = undefined,
-                 callback: Optional[Callable[[bool], _CORO_NONE]] = None,
+                 label: str | Undefined = undefined,
+                 callback: Callable[[bool], _CORO_NONE] | None = None,
                  init_value: bool = False) -> None:
         super().__init__(label, UIType.Switch, callback, init_value)
 
@@ -1925,8 +1902,8 @@ class Switch(SwitchBase):
 class Checkbox(SwitchBase):
 
     def __init__(self,
-                 label: Union[str, Undefined] = undefined,
-                 callback: Optional[Callable[[bool], _CORO_NONE]] = None,
+                 label: str | Undefined = undefined,
+                 callback: Callable[[bool], _CORO_NONE] | None = None,
                  init_value: bool = False) -> None:
         super().__init__(label, UIType.Checkbox, callback, init_value)
 
@@ -1943,29 +1920,28 @@ class Checkbox(SwitchBase):
 # TODO refine this
 @dataclasses.dataclass
 class SelectBaseProps:
-    size: Union[Undefined, Literal["small", "medium"]] = undefined
-    variant: Union[Undefined, Literal["filled", "outlined",
-                                      "standard"]] = undefined
-    itemVariant: Union[Undefined, Literal["checkbox", "none"]] = undefined
+    size: Undefined | Literal["small", "medium"] = undefined
+    variant: Undefined | Literal["filled", "outlined", "standard"] = undefined
+    itemVariant: Undefined | Literal["checkbox", "none"] = undefined
     label: str = ""
 
 
 @dataclasses.dataclass
 class SelectProps(MUIComponentBaseProps, SelectBaseProps):
-    muiMargin: Union[Undefined, Literal["dense", "none", "normal"]] = undefined
-    items: Sequence[Tuple[str,
+    muiMargin: Undefined | Literal["dense", "none", "normal"] = undefined
+    items: Sequence[tuple[str,
                           ValueType]] = dataclasses.field(default_factory=list)
     value: ValueType = ""
-    autoWidth: Union[Undefined, bool] = undefined
+    autoWidth: Undefined | bool = undefined
 
 
 class Select(MUIComponentBase[SelectProps]):
 
     def __init__(self,
                  label: str,
-                 items: Sequence[Tuple[str, ValueType]],
-                 callback: Optional[Callable[[ValueType], _CORO_NONE]] = None,
-                 init_value: Optional[ValueType] = None) -> None:
+                 items: Sequence[tuple[str, ValueType]],
+                 callback: Callable[[ValueType], _CORO_NONE] | None = None,
+                 init_value: ValueType | None = None) -> None:
         super().__init__(UIType.Select, SelectProps,
                          [FrontendEventType.Change.value])
         if init_value is not None:
@@ -1989,7 +1965,7 @@ class Select(MUIComponentBase[SelectProps]):
     def value(self):
         return self.props.value
 
-    def validate_props(self, props: Dict[str, Any]):
+    def validate_props(self, props: dict[str, Any]):
         if "items" in props:
             if len(self.props.items) == 0:
                 # if user init a empty select, use previous state
@@ -1999,15 +1975,15 @@ class Select(MUIComponentBase[SelectProps]):
             return value in [x[1] for x in self.props.items]
         return False
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         res["items"] = self.props.items
         return res
 
     async def update_items(self,
-                           items: List[Tuple[str, ValueType]],
-                           selected: Optional[int] = None):
+                           items: list[tuple[str, ValueType]],
+                           selected: int | None = None):
         if selected is None:
             # check if the selected value is still in the new items
             if self.props.value not in [x[1] for x in items]:
@@ -2061,9 +2037,9 @@ class Select(MUIComponentBase[SelectProps]):
 
 @dataclasses.dataclass
 class MultipleSelectProps(MUIComponentBaseProps, SelectBaseProps):
-    items: List[Tuple[str,
+    items: list[tuple[str,
                       ValueType]] = dataclasses.field(default_factory=list)
-    values: List[ValueType] = dataclasses.field(default_factory=list)
+    values: list[ValueType] = dataclasses.field(default_factory=list)
 
 
 class MultipleSelect(MUIComponentBase[MultipleSelectProps]):
@@ -2071,8 +2047,8 @@ class MultipleSelect(MUIComponentBase[MultipleSelectProps]):
     def __init__(
         self,
         label: str,
-        items: List[Tuple[str, ValueType]],
-        callback: Optional[Callable[[List[ValueType]], _CORO_NONE]] = None
+        items: list[tuple[str, ValueType]],
+        callback: Callable[[list[ValueType]], _CORO_NONE] | None = None
     ) -> None:
         super().__init__(UIType.MultipleSelect, MultipleSelectProps,
                          [FrontendEventType.Change.value])
@@ -2091,20 +2067,20 @@ class MultipleSelect(MUIComponentBase[MultipleSelectProps]):
     def values(self):
         return self.props.values
 
-    def validate_props(self, props: Dict[str, Any]):
+    def validate_props(self, props: dict[str, Any]):
         if "value" in props:
             value = props["value"]
             return value in [x[1] for x in self.props.items]
         return False
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["values"] = self.props.values
         return res
 
     async def update_items(self,
-                           items: List[Tuple[str, Any]],
-                           selected: Optional[List[int]] = None):
+                           items: list[tuple[str, Any]],
+                           selected: list[int] | None = None):
         if selected is None:
             selected = []
         await self.put_app_event(
@@ -2115,24 +2091,24 @@ class MultipleSelect(MUIComponentBase[MultipleSelectProps]):
         self.props.items = items
         self.props.values = [items[s][1] for s in selected]
 
-    async def update_value(self, values: List[ValueType]):
+    async def update_value(self, values: list[ValueType]):
         for v in values:
             assert v in [x[1] for x in self.props.items]
         await self.put_app_event(self.create_update_event({"values": values}))
         self.props.values = values
 
-    def update_value_no_sync(self, values: List[ValueType]):
+    def update_value_no_sync(self, values: list[ValueType]):
         for v in values:
             assert v in [x[1] for x in self.props.items]
         self.props.values = values
 
     def state_change_callback(
             self,
-            value: List[ValueType],
+            value: list[ValueType],
             type: ValueType = FrontendEventType.Change.value):
         self.props.values = value
 
-    async def headless_select(self, values: List[ValueType]):
+    async def headless_select(self, values: list[ValueType]):
         uiev = UIEvent(
             {self._flow_uid_encoded: (FrontendEventType.Change.value, values)})
         return await self.put_app_event(
@@ -2155,36 +2131,36 @@ class MultipleSelect(MUIComponentBase[MultipleSelectProps]):
 @dataclasses.dataclass
 class AutocompletePropsBase(MUIComponentBaseProps, SelectBaseProps):
     # input_value: str = ""
-    options: Sequence[Union[Dict[str, Any], Any]] = dataclasses.field(default_factory=list)
+    options: Sequence[dict[str, Any] | Any] = dataclasses.field(default_factory=list)
 
-    disableClearable: Union[Undefined, bool] = undefined
-    disableCloseOnSelect: Union[Undefined, bool] = undefined
-    clearOnEscape: Union[Undefined, bool] = undefined
-    includeInputInList: Union[Undefined, bool] = undefined
-    disableListWrap: Union[Undefined, bool] = undefined
-    openOnFocus: Union[Undefined, bool] = undefined
-    autoHighlight: Union[Undefined, bool] = undefined
-    autoSelect: Union[Undefined, bool] = undefined
-    disabled: Union[Undefined, bool] = undefined
-    disablePortal: Union[Undefined, bool] = undefined
-    blurOnSelect: Union[Undefined, bool] = undefined
-    clearOnBlur: Union[Undefined, bool] = undefined
-    selectOnFocus: Union[Undefined, bool] = undefined
-    readOnly: Union[Undefined, bool] = undefined
-    freeSolo: Union[Undefined, bool] = undefined
-    handleHomeEndKeys: Union[Undefined, bool] = undefined
-    groupByKey: Union[Undefined, str] = undefined
-    limitTags: Union[Undefined, int] = undefined
-    addOption: Union[Undefined, bool] = undefined
-    textFieldProps: Union[Undefined, TextFieldProps] = undefined
-    labelKey: Union[Undefined, str] = undefined
-    newValueKey: Union[Undefined, str] = undefined
-    optionKey: Union[Undefined, str] = undefined
+    disableClearable: Undefined | bool = undefined
+    disableCloseOnSelect: Undefined | bool = undefined
+    clearOnEscape: Undefined | bool = undefined
+    includeInputInList: Undefined | bool = undefined
+    disableListWrap: Undefined | bool = undefined
+    openOnFocus: Undefined | bool = undefined
+    autoHighlight: Undefined | bool = undefined
+    autoSelect: Undefined | bool = undefined
+    disabled: Undefined | bool = undefined
+    disablePortal: Undefined | bool = undefined
+    blurOnSelect: Undefined | bool = undefined
+    clearOnBlur: Undefined | bool = undefined
+    selectOnFocus: Undefined | bool = undefined
+    readOnly: Undefined | bool = undefined
+    freeSolo: Undefined | bool = undefined
+    handleHomeEndKeys: Undefined | bool = undefined
+    groupByKey: Undefined | str = undefined
+    limitTags: Undefined | int = undefined
+    addOption: Undefined | bool = undefined
+    textFieldProps: Undefined | TextFieldProps = undefined
+    labelKey: Undefined | str = undefined
+    newValueKey: Undefined | str = undefined
+    optionKey: Undefined | str = undefined
 
 
 @dataclasses.dataclass
 class AutocompleteProps(AutocompletePropsBase):
-    value: Optional[Dict[str, Any]] = None
+    value: dict[str, Any] | None = None
 
     @model_validator(mode="after")
     def _check_options(self):
@@ -2194,7 +2170,7 @@ class AutocompleteProps(AutocompletePropsBase):
             label_key = self.labelKey
         for op in self.options:
             assert label_key in op, f"each option must contains {label_key} as unique id."
-
+        return self
 
 class Autocomplete(MUIComponentBase[AutocompleteProps]):
 
@@ -2209,9 +2185,8 @@ class Autocomplete(MUIComponentBase[AutocompleteProps]):
     def __init__(
         self,
         label: str,
-        options: Sequence[Union[Dict[str, Any], DataclassType]],
-        callback: Optional[Callable[[Dict[str, Any]],
-                                    _CORO_NONE]] = None) -> None:
+        options: Sequence[dict[str, Any] | DataclassType],
+        callback: Callable[[dict[str, Any]], _CORO_NONE] | None = None) -> None:
         super().__init__(UIType.AutoComplete, AutocompleteProps, [
             FrontendEventType.Change.value,
             FrontendEventType.SelectNewItem.value
@@ -2229,23 +2204,23 @@ class Autocomplete(MUIComponentBase[AutocompleteProps]):
     def value(self):
         return self.props.value
 
-    def validate_props(self, props: Dict[str, Any]):
+    def validate_props(self, props: dict[str, Any]):
         return False
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         res["options"] = self.props.options
         return res
 
-    async def update_options(self, options: List[Dict[str, Any]],
-                             selected: Optional[int]):
+    async def update_options(self, options: list[dict[str, Any]],
+                             selected: int | None):
         # await self.send_and_wait(
         #     self.create_update_event({
         #         "options": options,
         #         "value": options[selected]
         #     }))
-        value: Optional[Dict[str, Any]] = None
+        value: dict[str, Any] | None = None
         if selected is not None:
             value = options[selected]
         await self.send_and_wait(
@@ -2254,16 +2229,16 @@ class Autocomplete(MUIComponentBase[AutocompleteProps]):
         self.props.options = options
         self.props.value = value
 
-    async def update_value(self, value: Optional[Dict[str, Any]]):
+    async def update_value(self, value: dict[str, Any] | None):
         await self.put_app_event(self.create_update_event({"value": value}))
         self.props.value = value
 
-    def update_value_no_sync(self, value: Optional[Dict[str, Any]]):
+    def update_value_no_sync(self, value: dict[str, Any] | None):
         self.props.value = value
 
     def state_change_callback(
             self,
-            value: Union[str, Optional[Dict[str, Any]]],
+            value: str | dict[str, Any] | None,
             type: ValueType = FrontendEventType.Change.value):
         # TODO handle str
         if type == FrontendEventType.Change.value:
@@ -2312,7 +2287,7 @@ class Autocomplete(MUIComponentBase[AutocompleteProps]):
 
 @dataclasses.dataclass
 class MultipleAutocompleteProps(AutocompletePropsBase):
-    value: Sequence[Dict[str, Any]] = dataclasses.field(default_factory=list)
+    value: Sequence[dict[str, Any]] = dataclasses.field(default_factory=list)
 
 
 class MultipleAutocomplete(MUIComponentBase[MultipleAutocompleteProps]):
@@ -2320,9 +2295,8 @@ class MultipleAutocomplete(MUIComponentBase[MultipleAutocompleteProps]):
     def __init__(
         self,
         label: str,
-        options: Sequence[Union[Dict[str, Any], DataclassType]],
-        callback: Optional[Callable[[Dict[str, Any]],
-                                    _CORO_NONE]] = None) -> None:
+        options: Sequence[dict[str, Any] | DataclassType],
+        callback: Callable[[dict[str, Any]], _CORO_NONE] | None = None) -> None:
         super().__init__(UIType.MultipleAutoComplete,
                          MultipleAutocompleteProps,
                          [FrontendEventType.Change.value])
@@ -2344,18 +2318,18 @@ class MultipleAutocomplete(MUIComponentBase[MultipleAutocompleteProps]):
     def value(self):
         return self.props.value
 
-    def validate_props(self, props: Dict[str, Any]):
+    def validate_props(self, props: dict[str, Any]):
         return False
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         res["options"] = self.props.options
         return res
 
     async def update_options(self,
-                             options: List[Dict[str, Any]],
-                             selected: Optional[List[int]] = None):
+                             options: list[dict[str, Any]],
+                             selected: list[int] | None = None):
         if selected is None:
             selected = []
         await self.put_app_event(
@@ -2366,16 +2340,16 @@ class MultipleAutocomplete(MUIComponentBase[MultipleAutocompleteProps]):
         self.props.options = options
         self.props.value = [options[s] for s in selected]
 
-    async def update_value(self, value: List[Dict[str, Any]]):
+    async def update_value(self, value: list[dict[str, Any]]):
         await self.put_app_event(self.create_update_event({"value": value}))
         self.props.value = value
 
-    def update_value_no_sync(self, value: List[Dict[str, Any]]):
+    def update_value_no_sync(self, value: list[dict[str, Any]]):
         self.props.value = value
 
     def state_change_callback(
             self,
-            value: Union[str, List[Dict[str, Any]]],
+            value: str | list[dict[str, Any]],
             type: ValueType = FrontendEventType.Change.value):
         if type == FrontendEventType.Change.value:
             assert isinstance(value, list)
@@ -2384,7 +2358,7 @@ class MultipleAutocomplete(MUIComponentBase[MultipleAutocompleteProps]):
         #     assert isinstance(value, str)
         #     self.props.input_value = value
 
-    async def headless_select(self, value: List[Dict[str, Any]]):
+    async def headless_select(self, value: list[dict[str, Any]]):
         uiev = UIEvent(
             {self._flow_uid_encoded: (FrontendEventType.Change.value, value)})
         return await self.put_app_event(
@@ -2403,29 +2377,29 @@ class MultipleAutocomplete(MUIComponentBase[MultipleAutocompleteProps]):
         propcls = self.propcls
         return self._update_props_base(propcls)
 
-_T_slider_base_value = TypeVar("_T_slider_base_value", NumberType, Tuple[NumberType, NumberType])
+_T_slider_base_value = TypeVar("_T_slider_base_value", NumberType, tuple[NumberType, NumberType])
 
 @dataclasses.dataclass
 class _SliderBaseProps(MUIComponentBaseProps, Generic[_T_slider_base_value]):
     # TODO remove ranges
-    ranges: Union[tuple[NumberType, NumberType, NumberType], Undefined] = undefined 
-    min: Union[Undefined, NumberType] = undefined
-    max: Union[Undefined, NumberType] = undefined
-    step: Union[Undefined, NumberType] = undefined
-    value: Union[Undefined, _T_slider_base_value] = undefined
-    defaultValue: Union[Undefined, _T_slider_base_value] = undefined
+    ranges: tuple[NumberType, NumberType, NumberType] | Undefined = undefined
+    min: Undefined | NumberType = undefined
+    max: Undefined | NumberType = undefined
+    step: Undefined | NumberType = undefined
+    value: Undefined | _T_slider_base_value = undefined
+    defaultValue: Undefined | _T_slider_base_value = undefined
 
 @dataclasses.dataclass
 class _MUISliderBaseProps(_SliderBaseProps[_T_slider_base_value]):
-    label: Union[Undefined, str] = undefined
-    vertical: Union[Undefined, bool] = undefined
-    valueInput: Union[Undefined, bool] = undefined
-    size: Union[Undefined, Literal["small", "medium"]] = undefined
-    muiColor: Union[Undefined, Literal["primary", "secondary"]] = undefined
+    label: Undefined | str = undefined
+    vertical: Undefined | bool = undefined
+    valueInput: Undefined | bool = undefined
+    size: Undefined | Literal["small", "medium"] = undefined
+    muiColor: Undefined | Literal["primary", "secondary"] = undefined
 
 @dataclasses.dataclass
 class SliderProps(_MUISliderBaseProps[NumberType]):
-    marks: Union[Undefined, bool] = undefined
+    marks: Undefined | bool = undefined
 
 
 _T_slider_base_props = TypeVar("_T_slider_base_props",
@@ -2437,9 +2411,9 @@ class _SliderBase(MUIComponentBase[_T_slider_base_props], Generic[_T_slider_base
                  base_type: UIType,
                  begin: NumberType,
                  end: NumberType,
-                 step: Optional[NumberType],
-                 prop_cls: Type[_T_slider_base_props],
-                 init_value: Optional[_T_slider_base_value] = None) -> None:
+                 step: NumberType | None,
+                 prop_cls: type[_T_slider_base_props],
+                 init_value: _T_slider_base_value | None = None) -> None:
         super().__init__(base_type, prop_cls,
                          [FrontendEventType.Change.value])
         if isinstance(begin, int) and isinstance(end, int):
@@ -2486,18 +2460,18 @@ class _SliderBase(MUIComponentBase[_T_slider_base_props], Generic[_T_slider_base
                     and value < ranges[1])
 
 
-    def validate_props(self, props: Dict[str, Any]):
+    def validate_props(self, props: dict[str, Any]):
         ranges = self._get_ranges_with_default()
         if "value" in props:
             value = props["value"]
             return self.validate_value(value)
         return False
 
-    @property 
+    @property
     def is_inf_slider(self) -> bool:
         return False
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         return res
@@ -2505,14 +2479,14 @@ class _SliderBase(MUIComponentBase[_T_slider_base_props], Generic[_T_slider_base
     async def update_ranges(self,
                             begin: NumberType,
                             end: NumberType,
-                            step: Optional[NumberType] = None,
-                            value: Optional[_T_slider_base_value] = None):
+                            step: NumberType | None = None,
+                            value: _T_slider_base_value | None = None):
         ranges = self._get_ranges_with_default()
 
         if step is None:
             step = ranges[2]
         self.props.ranges = (begin, end, step)
-        self.props.min = begin 
+        self.props.min = begin
         self.props.max = end
         self.props.step = step
         assert end >= begin and step != 0
@@ -2544,10 +2518,10 @@ class Slider(_SliderBase[SliderProps, NumberType]):
     def __init__(self,
                  begin: NumberType,
                  end: NumberType,
-                 step: Optional[NumberType] = None,
-                 callback: Optional[Callable[[NumberType], _CORO_NONE]] = None,
-                 label: Union[Undefined, str] = undefined,
-                 init_value: Optional[NumberType] = None) -> None:
+                 step: NumberType | None = None,
+                 callback: Callable[[NumberType], _CORO_NONE] | None = None,
+                 label: Undefined | str = undefined,
+                 init_value: NumberType | None = None) -> None:
         super().__init__(UIType.Slider, begin, end, step, SliderProps,
                          init_value)
         self.props.label = label
@@ -2594,7 +2568,7 @@ class Slider(_SliderBase[SliderProps, NumberType]):
 
 @dataclasses.dataclass
 class RangeSliderProps(_MUISliderBaseProps[tuple[NumberType, NumberType]]):
-    pass 
+    pass
 
 class RangeSlider(_SliderBase[RangeSliderProps, tuple[NumberType, NumberType]]):
 
@@ -2602,11 +2576,10 @@ class RangeSlider(_SliderBase[RangeSliderProps, tuple[NumberType, NumberType]]):
             self,
             begin: NumberType,
             end: NumberType,
-            step: Optional[NumberType] = None,
-            callback: Optional[Callable[[NumberType], _CORO_NONE]] = None,
-            label: Union[Undefined, str] = undefined,
-            init_value: Optional[Tuple[NumberType,
-                                       NumberType]] = None) -> None:
+            step: NumberType | None = None,
+            callback: Callable[[NumberType], _CORO_NONE] | None = None,
+            label: Undefined | str = undefined,
+            init_value: tuple[NumberType, NumberType] | None = None) -> None:
         super().__init__(UIType.Slider, begin, end, step, RangeSliderProps,
                          init_value)
         self.props.label = label
@@ -2622,7 +2595,7 @@ class RangeSlider(_SliderBase[RangeSliderProps, tuple[NumberType, NumberType]]):
 
     def state_change_callback(
             self,
-            value: Tuple[NumberType, NumberType],
+            value: tuple[NumberType, NumberType],
             type: ValueType = FrontendEventType.Change.value):
         self.props.value = value
 
@@ -2648,42 +2621,43 @@ class RangeSlider(_SliderBase[RangeSliderProps, tuple[NumberType, NumberType]]):
 
 @dataclasses.dataclass
 class BlenderSliderProps(_SliderBaseProps[NumberType]):
-    dragSpeed: Union[Undefined, NumberType] = undefined
-    debounce: Union[Undefined, NumberType] = undefined
-    infSlider: Union[Undefined, bool] = undefined
-    showControlButton: Union[Undefined, bool] = undefined
-    idleColor: Union[Undefined, str] = undefined
-    hoverColor: Union[Undefined, str] = undefined
-    clickColor: Union[Undefined, str] = undefined
-    indicatorColor: Union[Undefined, str] = undefined
-    iconColor: Union[Undefined, str] = undefined
-    fractionDigits: Union[Undefined, int] = undefined
-    isInteger: Union[Undefined, bool] = undefined
-    showTotal: Union[Undefined, bool] = undefined
-    showStep: Union[Undefined, bool] = undefined
-    forwardOnly: Union[Undefined, bool] = undefined
-    disabled: Union[Undefined, bool] = undefined
+    dragSpeed: Undefined | NumberType = undefined
+    debounce: Undefined | NumberType = undefined
+    infSlider: Undefined | bool = undefined
+    showControlButton: Undefined | bool = undefined
+    idleColor: Undefined | str = undefined
+    hoverColor: Undefined | str = undefined
+    clickColor: Undefined | str = undefined
+    indicatorColor: Undefined | str = undefined
+    iconColor: Undefined | str = undefined
+    fractionDigits: Undefined | int = undefined
+    isInteger: Undefined | bool = undefined
+    showTotal: Undefined | bool = undefined
+    showStep: Undefined | bool = undefined
+    forwardOnly: Undefined | bool = undefined
+    disabled: Undefined | bool = undefined
     # for inline component in monaco editor.
-    alwaysShowButton: Union[Undefined, bool] = undefined
+    alwaysShowButton: Undefined | bool = undefined
 
 
 class BlenderSlider(_SliderBase[BlenderSliderProps, NumberType]):
 
     def __init__(self,
-                 begin: Optional[NumberType] = None,
-                 end: Optional[NumberType] = None,
-                 step: Optional[NumberType] = None,
-                 callback: Optional[Callable[[NumberType], _CORO_NONE]] = None,
-                 init_value: Optional[NumberType] = None) -> None:
+                 begin: NumberType | None = None,
+                 end: NumberType | None = None,
+                 step: NumberType | None = None,
+                 callback: Callable[[NumberType], _CORO_NONE] | None = None,
+                 init_value: NumberType | None = None) -> None:
         is_inf_slider = begin is None or end is None
         if is_inf_slider:
-            self.props.infSlider = True
-            begin = 0 
+            begin = 0
             end = 0
         else:
             assert begin is not None and end is not None
         super().__init__(UIType.BlenderSlider, begin, end, step, BlenderSliderProps,
                          init_value)
+        if is_inf_slider:
+            self.props.infSlider = True
 
         self.callback = callback
         if callback is not None:
@@ -2705,7 +2679,7 @@ class BlenderSlider(_SliderBase[BlenderSliderProps, NumberType]):
 
 
 
-    @property 
+    @property
     def is_inf_slider(self) -> bool:
         return not is_undefined(self.props.infSlider) and self.props.infSlider == True
 
@@ -2741,6 +2715,65 @@ class BlenderSlider(_SliderBase[BlenderSliderProps, NumberType]):
                               Undefined), "must be controlled component"
         return self._bind_field_with_change_event("value", draft)
 
+@dataclasses.dataclass
+class NumberFieldProps(_SliderBaseProps[NumberType]):
+    size: Undefined | Literal["small", "medium"] = undefined
+    disabled: Undefined | bool = undefined
+    error: Undefined | bool = undefined
+    debounce: Undefined | NumberType = undefined
+    label: Undefined | str = undefined
+
+
+class NumberField(_SliderBase[NumberFieldProps, NumberType]):
+
+    def __init__(self,
+                 begin: NumberType,
+                 end: NumberType,
+                 step: NumberType | None = None,
+                 callback: Callable[[NumberType], _CORO_NONE] | None = None,
+                 init_value: NumberType | None = None) -> None:
+        super().__init__(UIType.NumberField, begin, end, step, NumberFieldProps,
+                         init_value)
+        self.callback = callback
+        self.event_change = self._create_event_slot(FrontendEventType.Change)
+        if callback is not None:
+            self.event_change.on(callback)
+
+    @property
+    def value(self):
+        return self.props.value
+
+    def state_change_callback(
+            self,
+            value: NumberType,
+            type: ValueType = FrontendEventType.Change.value):
+        self.props.value = value
+
+    async def headless_change(self, value: NumberType):
+        uiev = UIEvent(
+            {self._flow_uid_encoded: (FrontendEventType.Change.value, value)})
+        return await self.put_app_event(
+            AppEvent("", [(AppEventType.UIEvent, uiev)]))
+
+    async def handle_event(self, ev: Event, is_sync: bool = False):
+        return await handle_standard_event(self, ev, is_sync=is_sync)
+
+    @property
+    def prop(self):
+        propcls = self.propcls
+        return self._prop_base(propcls, self)
+
+    @property
+    def update_event(self):
+        propcls = self.propcls
+        return self._update_props_base(propcls)
+
+    def bind_draft_change(self, draft: Any):
+        # TODO validate type
+        assert isinstance(draft, DraftBase)
+        assert not isinstance(self.value,
+                              Undefined), "must be controlled component"
+        return self._bind_field_with_change_event("value", draft)
 
 _T = TypeVar("_T")
 
@@ -2748,9 +2781,9 @@ _T = TypeVar("_T")
 @dataclasses.dataclass
 class TaskLoopProps(MUIComponentBaseProps):
     label: str = ""
-    progresses: List[float] = dataclasses.field(default_factory=list)
-    linear: Union[Undefined, bool] = undefined
-    taskStatus: Union[Undefined, int] = undefined
+    progresses: list[float] = dataclasses.field(default_factory=list)
+    linear: Undefined | bool = undefined
+    taskStatus: Undefined | int = undefined
 
 
 class TaskLoop(MUIComponentBase[TaskLoopProps]):
@@ -2759,7 +2792,7 @@ class TaskLoop(MUIComponentBase[TaskLoopProps]):
 
     def __init__(self,
                  label: str,
-                 loop_callbcak: Optional[Callable[[], _CORO_NONE]] = None,
+                 loop_callbcak: Callable[[], _CORO_NONE] | None = None,
                  update_period: float = 0.2,
                  raw_update: bool = False) -> None:
         super().__init__(UIType.TaskLoop, TaskLoopProps)
@@ -2779,7 +2812,7 @@ class TaskLoop(MUIComponentBase[TaskLoopProps]):
         self._raw_update = raw_update
 
     async def task_loop(self,
-                        it: Union[Iterable[_T], AsyncIterable[_T]],
+                        it: Iterable[_T] | AsyncIterable[_T],
                         total: int = -1,
                         start: int = -1) -> AsyncGenerator[_T, None]:
         if self._raw_update:
@@ -2975,35 +3008,34 @@ class RawTaskLoop(MUIComponentBase[TaskLoopProps]):
 
 @dataclasses.dataclass
 class TypographyProps(MUIComponentBaseProps):
-    align: Union[Literal["center", "inherit", "justify", "left", "right"],
-                 Undefined] = undefined
-    gutterBottom: Union[bool, Undefined] = undefined
-    noWrap: Union[bool, Undefined] = undefined
-    variant: Union[_TypographyVarient, Undefined] = undefined
-    muiColor: Union[StdColorNoDefault, Undefined] = undefined
-    value: Union[str, NumberType] = ""
+    align: Literal["center", "inherit", "justify", "left", "right"] | Undefined = undefined
+    gutterBottom: bool | Undefined = undefined
+    noWrap: bool | Undefined = undefined
+    variant: _TypographyVarient | Undefined = undefined
+    muiColor: StdColorNoDefault | Undefined = undefined
+    value: str | NumberType = ""
     # if value is number, will apply this to number
     # we check fixed first, then precision
-    fixedDigits: Union[Undefined, int] = undefined
-    precisionDigits: Union[Undefined, int] = undefined
-    enableTooltipWhenOverflow: Union[Undefined, bool] = undefined
-    tooltipPlacement: Union[_TooltipPlacement, Undefined] = undefined
-    tooltipEnterDelay: Union[Undefined, NumberType] = undefined
-    tooltipEnterNextDelay: Union[Undefined, NumberType] = undefined
-    tooltipLeaveDelay: Union[Undefined, NumberType] = undefined
-    className: Union[Undefined, str] = undefined
+    fixedDigits: Undefined | int = undefined
+    precisionDigits: Undefined | int = undefined
+    enableTooltipWhenOverflow: Undefined | bool = undefined
+    tooltipPlacement: _TooltipPlacement | Undefined = undefined
+    tooltipEnterDelay: Undefined | NumberType = undefined
+    tooltipEnterNextDelay: Undefined | NumberType = undefined
+    tooltipLeaveDelay: Undefined | NumberType = undefined
+    className: Undefined | str = undefined
 
 
 @dataclasses.dataclass
 class ListItemTextProps(MUIComponentBaseProps):
     value: str = ""
-    disableTypography: Union[bool, Undefined] = undefined
-    inset: Union[bool, Undefined] = undefined
-    secondary: Union[Undefined, str] = undefined
-    primaryTypographyProps: Union[TypographyProps, Undefined] = undefined
-    secondaryTypographyProps: Union[TypographyProps, Undefined] = undefined
-    primaryColor: Union[StdColorNoDefault, Undefined] = undefined
-    secondaryColor: Union[StdColorNoDefault, Undefined] = undefined
+    disableTypography: bool | Undefined = undefined
+    inset: bool | Undefined = undefined
+    secondary: Undefined | str = undefined
+    primaryTypographyProps: TypographyProps | Undefined = undefined
+    secondaryTypographyProps: TypographyProps | Undefined = undefined
+    primaryColor: StdColorNoDefault | Undefined = undefined
+    secondaryColor: StdColorNoDefault | Undefined = undefined
 
 
 class ListItemText(MUIComponentBase[ListItemTextProps]):
@@ -3012,7 +3044,7 @@ class ListItemText(MUIComponentBase[ListItemTextProps]):
         super().__init__(UIType.ListItemText, ListItemTextProps)
         self.props.value = init
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         return res
@@ -3035,15 +3067,15 @@ class ListItemText(MUIComponentBase[ListItemTextProps]):
 @dataclasses.dataclass
 class LinkProps(MUIComponentBaseProps):
     value: str = ""
-    href: Union[Undefined, str] = undefined
-    underline: Union[Undefined, Literal["always", "hover", "none"]] = undefined
-    variant: Union[Undefined, _TypographyVarient] = undefined
-    muiColor: Union[Undefined, StdColorNoDefault] = undefined
-    rel: Union[Undefined, str] = undefined
-    target: Union[Undefined, str] = undefined
-    download: Union[Undefined, str] = undefined
-    isTensoRPCUri: Union[Undefined, bool] = undefined
-    isButton: Union[Undefined, bool] = undefined
+    href: Undefined | str = undefined
+    underline: Undefined | Literal["always", "hover", "none"] = undefined
+    variant: Undefined | _TypographyVarient = undefined
+    muiColor: Undefined | StdColorNoDefault = undefined
+    rel: Undefined | str = undefined
+    target: Undefined | str = undefined
+    download: Undefined | str = undefined
+    isTensoRPCUri: Undefined | bool = undefined
+    isButton: Undefined | bool = undefined
 
 
 class Link(MUIComponentBase[LinkProps]):
@@ -3097,17 +3129,17 @@ class Link(MUIComponentBase[LinkProps]):
 
 class Typography(MUIComponentBase[TypographyProps]):
 
-    def __init__(self, init: Union[str, NumberType] = "") -> None:
+    def __init__(self, init: str | NumberType = "") -> None:
         super().__init__(UIType.Typography, TypographyProps)
         self.props.value = init
 
-    async def write(self, content: Union[str, NumberType]):
+    async def write(self, content: str | NumberType):
         assert isinstance(content, (str, int, float))
         self.props.value = content
         await self.put_app_event(
             self.create_update_event({"value": self.props.value}))
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         return res
@@ -3124,11 +3156,11 @@ class Typography(MUIComponentBase[TypographyProps]):
 
 
 @dataclasses.dataclass
-class MarkdownProps(ContainerBaseProps):
-    katex: Union[bool, Undefined] = undefined
-    codeHighlight: Union[bool, Undefined] = undefined
-    emoji: Union[bool, Undefined] = undefined
-    codeLangAlias: Union[Undefined, Dict[str, str]] = undefined
+class MarkdownProps(MUIFlexBoxProps):
+    katex: bool | Undefined = undefined
+    codeHighlight: bool | Undefined = undefined
+    emoji: bool | Undefined = undefined
+    codeLangAlias: Undefined | dict[str, str] = undefined
     value: str = ""
 
 
@@ -3145,11 +3177,11 @@ class Markdown(MUIContainerBase[MarkdownProps, MUIComponentType]):
     * Emoji: :EMOJICODE:. see https://github.com/ikatyang/emoji-cheat-sheet
 
     * Nested Component: firstly you need to provide all childs via `comp_map` (Markdown.ChildDef), then use `:component{#key_in_comp_map}` to render inline component
-        or use block syntax `:::component{#key_in_comp_map}\n:::` to render inside block. 
+        or use block syntax `:::component{#key_in_comp_map}\n:::` to render inside block.
         **the start and the end of the block must be in different line**.
         see https://github.com/remarkjs/remark-directive for grammar.
 
-    WARNING: When you use nested component, styles inside github markdown css can affect some nested component, 
+    WARNING: When you use nested component, styles inside github markdown css can affect some nested component,
         so you may need to provide your own css to fix this.
 
     Examples:
@@ -3159,12 +3191,12 @@ class Markdown(MUIContainerBase[MarkdownProps, MUIComponentType]):
 
     @dataclasses.dataclass
     class ChildDef:
-        componentMap: Union[Dict[str, MUIComponentType], Undefined] = undefined
+        componentMap: dict[str, MUIComponentType] | Undefined = undefined
 
     def __init__(
         self,
         init: str = "",
-        comp_map: Union[Dict[str, MUIComponentType], Undefined] = undefined
+        comp_map: dict[str, MUIComponentType] | Undefined = undefined
     ) -> None:
         super().__init__(UIType.Markdown, MarkdownProps,
                          Markdown.ChildDef(comp_map))
@@ -3176,7 +3208,7 @@ class Markdown(MUIContainerBase[MarkdownProps, MUIComponentType]):
         await self.put_app_event(
             self.create_update_event({"value": self.props.value}))
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         return res
@@ -3191,24 +3223,44 @@ class Markdown(MUIContainerBase[MarkdownProps, MUIComponentType]):
         propcls = self.propcls
         return self._update_props_base(propcls)
 
-    async def set_new_component_map(self, comp_map: Dict[str,
+    async def set_new_component_map(self, comp_map: dict[str,
                                                          MUIComponentType]):
         await self.set_new_layout(Markdown.ChildDef(comp_map))
 
 
 @dataclasses.dataclass
 class PaperProps(MUIFlexBoxProps):
-    elevation: Union[int, Undefined] = undefined
-    square: Union[bool, Undefined] = undefined
-    variant: Union[Literal["elevation", "outlined"], Undefined] = undefined
+    elevation: int | Undefined = undefined
+    square: bool | Undefined = undefined
+    variant: Literal["elevation", "outlined"] | Undefined = undefined
 
 
 class Paper(MUIContainerBase[PaperProps, MUIComponentType]):
 
-    def __init__(self, children: Optional[LayoutType] = None) -> None:
+    def __init__(self, children: LayoutType | None = None) -> None:
         if children is not None and isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
-        super().__init__(UIType.Paper, PaperProps, children)
+        super().__init__(UIType.Paper, PaperProps, children, allowed_events=list(ALL_POINTER_EVENTS))
+        self.event_click = self._create_event_slot_noarg(
+            FrontendEventType.Click)
+        self.event_double_click = self._create_event_slot(
+            FrontendEventType.DoubleClick)
+        self.event_pointer_enter = self._create_event_slot(
+            FrontendEventType.Enter, lambda x: PointerEvent(**x))
+        self.event_pointer_leave = self._create_event_slot(
+            FrontendEventType.Leave, lambda x: PointerEvent(**x))
+        self.event_pointer_down = self._create_event_slot(
+            FrontendEventType.Down, lambda x: PointerEvent(**x))
+        self.event_pointer_up = self._create_event_slot(
+            FrontendEventType.Up, lambda x: PointerEvent(**x))
+        self.event_pointer_move = self._create_event_slot(
+            FrontendEventType.Move, lambda x: PointerEvent(**x))
+        self.event_pointer_over = self._create_event_slot(
+            FrontendEventType.Over, lambda x: PointerEvent(**x))
+        self.event_pointer_out = self._create_event_slot(
+            FrontendEventType.Out, lambda x: PointerEvent(**x))
+        self.event_pointer_context_menu = self._create_event_slot(
+            FrontendEventType.ContextMenu)
 
     @property
     def prop(self):
@@ -3220,16 +3272,21 @@ class Paper(MUIContainerBase[PaperProps, MUIComponentType]):
         propcls = self.propcls
         return self._update_props_base(propcls)
 
+    async def handle_event(self, ev: Event, is_sync: bool = False):
+        return await handle_standard_event(self,
+                                           ev,
+                                           sync_status_first=False,
+                                           is_sync=is_sync)
 
 @dataclasses.dataclass
 class FormControlProps(MUIFlexBoxProps):
-    size: Union[Undefined, Literal["small", "medium"]] = undefined
-    muiMargin: Union[Undefined, Literal["dense", "none", "normal"]] = undefined
+    size: Undefined | Literal["small", "medium"] = undefined
+    muiMargin: Undefined | Literal["dense", "none", "normal"] = undefined
 
 
 class FormControl(MUIContainerBase[FormControlProps, MUIComponentType]):
 
-    def __init__(self, children: Dict[str, MUIComponentType]) -> None:
+    def __init__(self, children: dict[str, MUIComponentType]) -> None:
         super().__init__(UIType.Paper, FormControlProps, children)
 
     @property
@@ -3245,18 +3302,17 @@ class FormControl(MUIContainerBase[FormControlProps, MUIComponentType]):
 
 @dataclasses.dataclass
 class CollapseProps(MUIFlexBoxProps):
-    triggered: Union[bool, Undefined] = undefined
+    triggered: bool | Undefined = undefined
 
-    orientation: Union[Literal["horizontal", "vertical"],
-                       Undefined] = undefined
-    timeout: Union[NumberType, Undefined, Literal["auto"]] = undefined
-    collapsedSize: Union[NumberType, Undefined] = undefined
-    unmountOnExit: Union[bool, Undefined] = undefined
+    orientation: Literal["horizontal", "vertical"] | Undefined = undefined
+    timeout: NumberType | Undefined | Literal["auto"] = undefined
+    collapsedSize: NumberType | Undefined = undefined
+    unmountOnExit: bool | Undefined = undefined
 
 
 class Collapse(MUIContainerBase[CollapseProps, MUIComponentType]):
 
-    def __init__(self, children: Optional[LayoutType] = None) -> None:
+    def __init__(self, children: LayoutType | None = None) -> None:
         if children is not None and isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
         super().__init__(UIType.Collapse, CollapseProps, children)
@@ -3292,26 +3348,47 @@ class Collapse(MUIContainerBase[CollapseProps, MUIComponentType]):
 #     def prop(self):
 #         propcls = self.propcls
 #         return self._prop_base(propcls, self)
+@dataclasses.dataclass
+class ChipGroupItem:
+    id: str | Undefined = undefined
+    clickable: bool | Undefined = undefined
+    deletable: bool | Undefined = undefined
+    muiColor: _StdColor | str | Undefined = undefined
+    label: str | Undefined = undefined
+    deleteIcon: IconType | Undefined = undefined
+    icon: IconType | Undefined = undefined
 
+    @model_validator(mode="after")
+    def validate(self):
+        # id or label is required
+        if is_undefined(self.id) and is_undefined(self.label):
+            raise ValueError("id or label is required for ChipGroupItem")
+        return self
 
 @dataclasses.dataclass
-class ChipProps(MUIComponentBaseProps, IconBaseProps):
-    muiColor: Union[_StdColor, str, Undefined] = undefined
-    clickable: Union[bool, Undefined] = undefined
-    deletable: Union[bool, Undefined] = undefined
-    size: Union[Literal["small", "medium"], Undefined] = undefined
-    variant: Union[Literal["filled", "outlined"], Undefined] = undefined
+class ChipProps(MUIComponentBaseProps):
+    muiColor: _StdColor | str | Undefined = undefined
+    clickable: bool | Undefined = undefined
+    deletable: bool | Undefined = undefined
+    size: Literal["small", "medium"] | Undefined = undefined
+    variant: Literal["filled", "outlined"] | Undefined = undefined
     label: str = ""
-    deleteIcon: Union[IconType, Undefined] = undefined
-
+    deleteIcon: IconType | Undefined = undefined
+    # if items is provided, this component will render as a chip group, and label will be ignored.
+    # otherwise it will render as a single chip.
+    items: list[ChipGroupItem] | Undefined = undefined
+    containerProps: FlexBoxProps | Undefined = undefined
+    icon: IconType | Undefined = undefined
+    iconSize: Literal["small", "medium", "large", "inherit"] | Undefined = undefined
+    iconFontSize: ValueType | Undefined = undefined
 
 class Chip(MUIComponentBase[ChipProps]):
 
     def __init__(
         self,
-        label: Optional[str] = None,
-        callback: Optional[Callable[[], _CORO_NONE]] = None,
-        delete_callback: Optional[Callable[[], _CORO_NONE]] = None,
+        label: str | None = None,
+        callback: Callable[[], _CORO_NONE] | None = None,
+        delete_callback: Callable[[], _CORO_NONE] | None = None,
     ) -> None:
         super().__init__(
             UIType.Chip, ChipProps,
@@ -3353,8 +3430,7 @@ class Chip(MUIComponentBase[ChipProps]):
         return self._update_props_base(propcls)
 
 
-def get_control_value(comp: Union[Input, Switch, RadioGroup, Select,
-                                  MultipleSelect, Slider, BlenderSlider]):
+def get_control_value(comp: Input | Switch | RadioGroup | Select | MultipleSelect | Slider | BlenderSlider):
     if isinstance(comp, Input):
         return comp.value
     elif isinstance(comp, Switch):
@@ -3395,16 +3471,16 @@ class AppTerminal(MUIComponentBase[AppTerminalProps]):
 @dataclasses.dataclass
 class Theme:
     # TODO add detailed annotations
-    components: Union[Dict[str, Any], Undefined] = undefined
-    palette: Union[Dict[str, Any], Undefined] = undefined
-    typography: Union[Dict[str, Any], Undefined] = undefined
-    spacing: Union[Dict[str, Any], Undefined] = undefined
-    breakpoints: Union[Dict[str, Any], Undefined] = undefined
-    shadows: Union[Dict[str, Any], Undefined] = undefined
-    transitions: Union[Dict[str, Any], Undefined] = undefined
-    zIndex: Union[Dict[str, Any], Undefined] = undefined
-    mixins: Union[Dict[str, Any], Undefined] = undefined
-    shape: Union[Dict[str, Any], Undefined] = undefined
+    components: dict[str, Any] | Undefined = undefined
+    palette: dict[str, Any] | Undefined = undefined
+    typography: dict[str, Any] | Undefined = undefined
+    spacing: dict[str, Any] | Undefined = undefined
+    breakpoints: dict[str, Any] | Undefined = undefined
+    shadows: dict[str, Any] | Undefined = undefined
+    transitions: dict[str, Any] | Undefined = undefined
+    zIndex: dict[str, Any] | Undefined = undefined
+    mixins: dict[str, Any] | Undefined = undefined
+    shape: dict[str, Any] | Undefined = undefined
 
 
 @dataclasses.dataclass
@@ -3437,25 +3513,21 @@ class ThemeProvider(MUIContainerBase[ThemeProviderProps, MUIComponentType]):
 @dataclasses.dataclass
 class TabsProps(MUIFlexBoxProps):
     value: str = ""
-    textColor: Union[Literal["inherit", "primary", "secondary"],
-                     Undefined] = undefined
-    indicatorColor: Union[Literal["primary", "secondary"],
-                          Undefined] = undefined
-    orientation: Union[Literal["horizontal", "vertical"],
-                       Undefined] = undefined
-    variant: Union[Literal["scrollable", "vertical", "fullWidth"],
-                   Undefined] = undefined
-    visibleScrollbar: Union[Undefined, bool] = undefined
-    centered: Union[Undefined, bool] = undefined
-    scrollButtons: Union[Literal["auto"], bool, Undefined] = undefined
-    selectionFollowsFocus: Union[Undefined, bool] = undefined
-    panelProps: Union[FlexBoxProps, Undefined] = undefined
-    tooltipPlacement: Union[_TooltipPlacement, Undefined] = undefined
-    tooltipMultiline: Union[bool, Undefined] = undefined
+    textColor: Literal["inherit", "primary", "secondary"] | Undefined = undefined
+    indicatorColor: Literal["primary", "secondary"] | Undefined = undefined
+    orientation: Literal["horizontal", "vertical"] | Undefined = undefined
+    variant: Literal["scrollable", "vertical", "fullWidth"] | Undefined = undefined
+    visibleScrollbar: Undefined | bool = undefined
+    centered: Undefined | bool = undefined
+    scrollButtons: Literal["auto"] | bool | Undefined = undefined
+    selectionFollowsFocus: Undefined | bool = undefined
+    panelProps: FlexBoxProps | Undefined = undefined
+    tooltipPlacement: _TooltipPlacement | Undefined = undefined
+    tooltipMultiline: bool | Undefined = undefined
     # 300 by default
-    tooltipEnterDelay: Union[NumberType, Undefined] = undefined
-    tooltipLeaveDelay: Union[NumberType, Undefined] = undefined
-    tooltipEnterNextDelay: Union[NumberType, Undefined] = undefined
+    tooltipEnterDelay: NumberType | Undefined = undefined
+    tooltipLeaveDelay: NumberType | Undefined = undefined
+    tooltipEnterNextDelay: NumberType | Undefined = undefined
 
 
 @dataclasses.dataclass
@@ -3463,39 +3535,37 @@ class TabDef:
     label: str
     value: str
     component: Component
-    wrapped: Union[Undefined, bool] = undefined
-    disabled: Union[Undefined, bool] = undefined
-    icon: Union[IconType, str, Undefined] = undefined
-    iconPosition: Union[Literal["start", "end", "bottom", "top"],
-                        Undefined] = undefined
-    disableFocusRipple: Union[Undefined, bool] = undefined
-    disableRipple: Union[Undefined, bool] = undefined
-    iconSize: Union[Literal["small", "medium", "large", "inherit"],
-                    Undefined] = undefined
-    iconFontSize: Union[ValueType, Undefined] = undefined
-    tooltip: Union[str, Undefined] = undefined
-    tooltipPlacement: Union[_TooltipPlacement, Undefined] = undefined
-    tooltipMultiline: Union[bool, Undefined] = undefined
-    tooltipEnterDelay: Union[NumberType, Undefined] = undefined
-    tooltipLeaveDelay: Union[NumberType, Undefined] = undefined
-    labelComponent: Union[Component, Undefined] = undefined
+    wrapped: Undefined | bool = undefined
+    disabled: Undefined | bool = undefined
+    icon: IconType | str | Undefined = undefined
+    iconPosition: Literal["start", "end", "bottom", "top"] | Undefined = undefined
+    disableFocusRipple: Undefined | bool = undefined
+    disableRipple: Undefined | bool = undefined
+    iconSize: Literal["small", "medium", "large", "inherit"] | Undefined = undefined
+    iconFontSize: ValueType | Undefined = undefined
+    tooltip: str | Undefined = undefined
+    tooltipPlacement: _TooltipPlacement | Undefined = undefined
+    tooltipMultiline: bool | Undefined = undefined
+    tooltipEnterDelay: NumberType | Undefined = undefined
+    tooltipLeaveDelay: NumberType | Undefined = undefined
+    labelComponent: Component | Undefined = undefined
 
 
 class Tabs(MUIContainerBase[TabsProps, MUIComponentType]):
 
     @dataclasses.dataclass
     class ChildDef:
-        tabDefs: List["TabDef"]
+        tabDefs: list["TabDef"]
         # components before tab list
-        before: Union[Undefined, List[Component]] = undefined
+        before: Undefined | list[Component] = undefined
         # components after tab list
-        after: Union[Undefined, List[Component]] = undefined
+        after: Undefined | list[Component] = undefined
 
     def __init__(self,
-                 tab_defs: List["TabDef"],
-                 init_value: Optional[str] = None,
-                 before: Optional[List[Component]] = None,
-                 after: Optional[List[Component]] = None) -> None:
+                 tab_defs: list["TabDef"],
+                 init_value: str | None = None,
+                 before: list[Component] | None = None,
+                 after: list[Component] | None = None) -> None:
         all_values = [x.value for x in tab_defs]
         cdef = Tabs.ChildDef(tab_defs)
         if before is not None:
@@ -3517,7 +3587,7 @@ class Tabs(MUIContainerBase[TabsProps, MUIComponentType]):
 
         self.event_change = self._create_event_slot(FrontendEventType.Change)
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         return res
@@ -3550,7 +3620,7 @@ class Tabs(MUIContainerBase[TabsProps, MUIComponentType]):
         assert isinstance(self._child_structure, Tabs.ChildDef)
         return self._child_structure
 
-    async def update_tab_props(self, index: int, props: Dict[str, Any]):
+    async def update_tab_props(self, index: int, props: dict[str, Any]):
         # do validation
         if "label" not in props:
             props["label"] = self.childs_complex.tabDefs[index].label
@@ -3569,14 +3639,14 @@ class Tabs(MUIContainerBase[TabsProps, MUIComponentType]):
 
 @dataclasses.dataclass
 class AllotmentProps(ContainerBaseProps):
-    defaultSizes: Union[List[NumberType], Undefined] = undefined
-    maxSize: Union[NumberType, Undefined] = undefined
-    minSize: Union[NumberType, Undefined] = undefined
-    proportionalLayout: Union[bool, Undefined] = undefined
-    separator: Union[bool, Undefined] = undefined
-    snap: Union[bool, Undefined] = undefined
-    vertical: Union[bool, Undefined] = undefined
-    visibles: Union[List[bool], Undefined] = undefined
+    defaultSizes: list[NumberType] | Undefined = undefined
+    maxSize: NumberType | Undefined = undefined
+    minSize: NumberType | Undefined = undefined
+    proportionalLayout: bool | Undefined = undefined
+    separator: bool | Undefined = undefined
+    snap: bool | Undefined = undefined
+    vertical: bool | Undefined = undefined
+    visibles: list[bool] | Undefined = undefined
 
 
 class Allotment(MUIContainerBase[AllotmentProps, MUIComponentType]):
@@ -3584,19 +3654,18 @@ class Allotment(MUIContainerBase[AllotmentProps, MUIComponentType]):
     @dataclasses.dataclass
     class Pane:
         component: Component
-        maxSize: Union[NumberType, Undefined] = undefined
-        minSize: Union[NumberType, Undefined] = undefined
-        priority: Union[NumberType, Undefined] = undefined
-        preferredSize: Union[ValueType, Undefined] = undefined
-        snap: Union[bool, Undefined] = undefined
-        visible: Union[bool, Undefined] = undefined
+        maxSize: NumberType | Undefined = undefined
+        minSize: NumberType | Undefined = undefined
+        priority: NumberType | Undefined = undefined
+        preferredSize: ValueType | Undefined = undefined
+        snap: bool | Undefined = undefined
+        visible: bool | Undefined = undefined
 
     @dataclasses.dataclass
     class ChildDef:
-        paneDefs: List["Allotment.Pane"]
+        paneDefs: list["Allotment.Pane"]
 
-    def __init__(self, children: Union[LayoutType,
-                                       "Allotment.ChildDef"]) -> None:
+    def __init__(self, children: "LayoutType | Allotment.ChildDef") -> None:
         if not isinstance(children, Allotment.ChildDef):
             if isinstance(children, Sequence):
                 children = {str(i): v for i, v in enumerate(children)}
@@ -3617,7 +3686,7 @@ class Allotment(MUIContainerBase[AllotmentProps, MUIComponentType]):
         assert isinstance(self._child_structure, Allotment.ChildDef)
         return self._child_structure
 
-    def update_pane_props_event(self, index: int, props: Dict[str, Any]):
+    def update_pane_props_event(self, index: int, props: dict[str, Any]):
         # do validation
         props["component"] = self.childs_complex.paneDefs[index].component
         Allotment.Pane(**props)
@@ -3625,11 +3694,11 @@ class Allotment(MUIContainerBase[AllotmentProps, MUIComponentType]):
             setattr(self.childs_complex.paneDefs[index], k, v)
         return self.update_childs_complex_event()
 
-    async def update_pane_props(self, index: int, props: Dict[str, Any]):
+    async def update_pane_props(self, index: int, props: dict[str, Any]):
         return await self.send_and_wait(
             self.update_pane_props_event(index, props))
 
-    async def update_panes_props(self, index_to_props: Dict[int, Dict[str,
+    async def update_panes_props(self, index_to_props: dict[int, dict[str,
                                                                       Any]]):
         for index, props in index_to_props.items():
             props["component"] = self.childs_complex.paneDefs[index].component
@@ -3641,18 +3710,20 @@ class Allotment(MUIContainerBase[AllotmentProps, MUIComponentType]):
 
 @dataclasses.dataclass
 class FlexLayoutFontProps:
-    size: Union[str, Undefined] = undefined
-    family: Union[str, Undefined] = undefined
-    style: Union[str, Undefined] = undefined
-    weight: Union[str, Undefined] = undefined
+    size: str | Undefined = undefined
+    family: str | Undefined = undefined
+    style: str | Undefined = undefined
+    weight: str | Undefined = undefined
 
 
 @dataclasses.dataclass
 class FlexLayoutProps(ContainerBaseProps):
-    modelJson: Union[Any, Undefined] = undefined
+    modelJson: Any | Undefined = undefined
     # model change save debounce.
-    debounce: Union[NumberType, Undefined] = undefined
-    font: Union[FlexLayoutFontProps, Undefined] = undefined
+    debounce: NumberType | Undefined = undefined
+    font: FlexLayoutFontProps | Undefined = undefined
+    allowedDndTypes: list[str] | Undefined = undefined
+    tabNameKey: str | Undefined = undefined
 
 
 class FlexLayout(MUIContainerBase[FlexLayoutProps, MUIComponentType]):
@@ -3672,12 +3743,9 @@ class FlexLayout(MUIContainerBase[FlexLayoutProps, MUIComponentType]):
     class Row:
 
         def __init__(self,
-                     children: List[Union["FlexLayout.Row",
-                                          "FlexLayout.TabSet",
-                                          "FlexLayout.Tab"]],
+                     children: list["FlexLayout.Row | FlexLayout.TabSet | FlexLayout.Tab"],
                      weight: NumberType = 100) -> None:
-            new_children: List[Union["FlexLayout.Row",
-                                     "FlexLayout.TabSet"]] = []
+            new_children: list["FlexLayout.Row" | "FlexLayout.TabSet"] = []
             for c in children:
                 if isinstance(c, FlexLayout.Tab):
                     new_children.append(FlexLayout.TabSet([c]))
@@ -3691,7 +3759,7 @@ class FlexLayout(MUIContainerBase[FlexLayoutProps, MUIComponentType]):
             self.weight = weight
 
         def get_components(self):
-            res: List[MUIComponentType] = []
+            res: list[MUIComponentType] = []
             for c in self.children:
                 res.extend(c.get_components())
             return res
@@ -3706,9 +3774,9 @@ class FlexLayout(MUIContainerBase[FlexLayoutProps, MUIComponentType]):
     class TabSet:
 
         def __init__(self,
-                     children: List[Union[MUIComponentType, "FlexLayout.Tab"]],
+                     children: list["MUIComponentType | FlexLayout.Tab"],
                      weight: NumberType = 100) -> None:
-            new_children: List[FlexLayout.Tab] = []
+            new_children: list[FlexLayout.Tab] = []
             for c in children:
                 if isinstance(c, FlexLayout.Tab):
                     new_children.append(c)
@@ -3725,7 +3793,7 @@ class FlexLayout(MUIContainerBase[FlexLayoutProps, MUIComponentType]):
             }
 
         def get_components(self):
-            res: List[MUIComponentType] = []
+            res: list[MUIComponentType] = []
             for c in self.children:
                 res.append(c.comp)
             return res
@@ -3734,7 +3802,7 @@ class FlexLayout(MUIContainerBase[FlexLayoutProps, MUIComponentType]):
 
         def __init__(self,
                      comp: MUIComponentType,
-                     name: Optional[str] = None) -> None:
+                     name: str | None = None) -> None:
             self.comp = comp
             if name is None:
                 name = type(comp).__name__
@@ -3758,11 +3826,7 @@ class FlexLayout(MUIContainerBase[FlexLayoutProps, MUIComponentType]):
         """
 
         def __init__(self,
-                     children: List[Union["FlexLayout.Row",
-                                          "FlexLayout.TabSet",
-                                          "FlexLayout.Tab", "FlexLayout.HBox",
-                                          "FlexLayout.VBox",
-                                          "MUIComponentType"]],
+                     children: list["FlexLayout.Row | FlexLayout.TabSet | FlexLayout.Tab | FlexLayout.HBox | FlexLayout.VBox | MUIComponentType"],
                      weight: NumberType = 100) -> None:
             self.children = children
             self.weight = weight
@@ -3772,20 +3836,14 @@ class FlexLayout(MUIContainerBase[FlexLayoutProps, MUIComponentType]):
         """
 
         def __init__(self,
-                     children: List[Union["FlexLayout.Row",
-                                          "FlexLayout.TabSet",
-                                          "FlexLayout.Tab", "FlexLayout.HBox",
-                                          "FlexLayout.VBox",
-                                          "MUIComponentType"]],
+                     children: list["FlexLayout.Row | FlexLayout.TabSet | FlexLayout.Tab | FlexLayout.HBox | FlexLayout.VBox | MUIComponentType"],
                      weight: NumberType = 100) -> None:
             self.children = children
             self.weight = weight
 
     @staticmethod
     def _parse_init_children_recursive(
-            children: Union[MUIComponentType, "FlexLayout.HBox",
-                            "FlexLayout.VBox", "FlexLayout.Row",
-                            "FlexLayout.TabSet", "FlexLayout.Tab"],
+            children: "MUIComponentType | FlexLayout.HBox | FlexLayout.VBox | FlexLayout.Row | FlexLayout.TabSet | FlexLayout.Tab",
             level: int = 0):
         if not isinstance(children, (FlexLayout.HBox, FlexLayout.VBox)):
             return children
@@ -3825,8 +3883,7 @@ class FlexLayout(MUIContainerBase[FlexLayoutProps, MUIComponentType]):
                                       children.weight)
 
     @staticmethod
-    def _parse_init_children(children: Union["FlexLayout.HBox",
-                                             "FlexLayout.VBox"],
+    def _parse_init_children(children: "FlexLayout.HBox | FlexLayout.VBox",
                              level: int = 0):
         if level % 2 == 0:
             # row
@@ -3865,10 +3922,7 @@ class FlexLayout(MUIContainerBase[FlexLayoutProps, MUIComponentType]):
 
     def __init__(
         self,
-        children: Union[List[Union["FlexLayout.Row",
-                                   "FlexLayout.TabSet"]], "FlexLayout.Row",
-                        "FlexLayout.TabSet", "FlexLayout.Tab",
-                        "FlexLayout.HBox", "FlexLayout.VBox", MUIComponentType]
+        children: "list[FlexLayout.Row | FlexLayout.TabSet] | FlexLayout.Row | FlexLayout.TabSet | FlexLayout.Tab | FlexLayout.HBox | FlexLayout.VBox | MUIComponentType"
     ) -> None:
         events = [
             FrontendEventType.ComplexLayoutCloseTab,
@@ -3953,24 +4007,93 @@ class FlexLayout(MUIContainerBase[FlexLayoutProps, MUIComponentType]):
                                            sync_state_after_change=False,
                                            change_status=False)
 
+@dataclasses.dataclass
+class DockViewLayoutProps(ContainerBaseProps):
+    modelJson: Any | Undefined = undefined
+    # model change save debounce.
+    debounce: NumberType | Undefined = undefined
+    allowedDndTypes: list[str] | Undefined = undefined
+    # when you drop a item, we will look for tab name (title) by `dragData[tabNameKey]`
+    # if you provide `tabNameKey`.
+    tabNameKey: str | Undefined = undefined
+    # when you drop a item, we will look for tab id by `dragData[tabIdKey]`
+    # if you provide `tabIdKey`. otherwise use uuidv4 to generate a id.
+    tabIdKey: str | Undefined = undefined
+
+
+class DockViewLayout(MUIContainerBase[DockViewLayoutProps, MUIComponentType]):
+    def __init__(
+        self,
+    ) -> None:
+        events = [
+            FrontendEventType.ComplexLayoutCloseTab,
+            FrontendEventType.ComplexLayoutSelectTab,
+            FrontendEventType.ComplexLayoutSelectTabSet,
+            FrontendEventType.ComplexLayoutTabReload,
+            FrontendEventType.ComplexLayoutStoreModel,
+            FrontendEventType.Drop,
+        ]
+        super().__init__(UIType.DockViewLayout,
+                         DockViewLayoutProps,
+                         {},
+                         False,
+                         allowed_events=[x.value for x in events])
+
+        self.register_event_handler(
+            FrontendEventType.ComplexLayoutStoreModel.value,
+            self._on_save_model)
+
+        self.event_close_tab = self._create_event_slot(
+            FrontendEventType.ComplexLayoutCloseTab)
+        self.event_select_tab = self._create_event_slot(
+            FrontendEventType.ComplexLayoutSelectTab)
+        self.event_select_tabset = self._create_event_slot(
+            FrontendEventType.ComplexLayoutSelectTabSet)
+        self.event_drop = self._create_event_slot(FrontendEventType.Drop)
+        self.event_reload = self._create_event_slot(
+            FrontendEventType.ComplexLayoutTabReload)
+
+    def _on_save_model(self, model):
+        self.props.modelJson = model
+
+    def get_props_dict(self):
+        res = super().get_props_dict()
+        return res
+
+    @property
+    def prop(self):
+        propcls = self.propcls
+        return self._prop_base(propcls, self)
+
+    @property
+    def update_event(self):
+        propcls = self.propcls
+        return self._update_props_base(propcls)
+
+    async def handle_event(self, ev: Event, is_sync: bool = False):
+        return await handle_standard_event(self,
+                                           ev,
+                                           sync_status_first=False,
+                                           is_sync=is_sync,
+                                           sync_state_after_change=False,
+                                           change_status=False)
 
 @dataclasses.dataclass
 class CircularProgressProps(MUIFlexBoxProps):
-    value: Union[NumberType, Undefined] = undefined
-    withLabel: Union[Undefined, bool] = undefined
-    labelColor: Union[Undefined, str] = undefined
-    muiColor: Union[_BtnGroupColor, Undefined] = undefined
-    labelVariant: Union[_TypographyVarient, Undefined] = undefined
-    size: Union[Undefined, str, NumberType] = undefined
-    variant: Union[Undefined, Literal["determinate",
-                                      "indeterminate"]] = undefined
-    thickness: Union[Undefined, NumberType] = undefined
+    value: NumberType | Undefined = undefined
+    withLabel: Undefined | bool = undefined
+    labelColor: Undefined | str = undefined
+    muiColor: _BtnGroupColor | Undefined = undefined
+    labelVariant: _TypographyVarient | Undefined = undefined
+    size: Undefined | str | NumberType = undefined
+    variant: Undefined | Literal["determinate", "indeterminate"] = undefined
+    thickness: Undefined | NumberType = undefined
 
 
 class CircularProgress(MUIComponentBase[CircularProgressProps]):
 
     def __init__(self,
-                 init_value: Union[NumberType, Undefined] = undefined) -> None:
+                 init_value: NumberType | Undefined = undefined) -> None:
         super().__init__(UIType.CircularProgress, CircularProgressProps)
         self.props.value = init_value
 
@@ -3991,21 +4114,20 @@ class CircularProgress(MUIComponentBase[CircularProgressProps]):
 
 @dataclasses.dataclass
 class LinearProgressProps(MUIFlexBoxProps):
-    value: Union[NumberType, Undefined] = undefined
-    valueBuffer: Union[NumberType, Undefined] = undefined
-    withLabel: Union[Undefined, bool] = undefined
-    labelColor: Union[Undefined, str] = undefined
-    muiColor: Union[_BtnGroupColor, Undefined] = undefined
-    labelVariant: Union[_TypographyVarient, Undefined] = undefined
-    variant: Union[Undefined, Literal["determinate", "indeterminate", "buffer",
-                                      "query"]] = undefined
+    value: NumberType | Undefined = undefined
+    valueBuffer: NumberType | Undefined = undefined
+    withLabel: Undefined | bool = undefined
+    labelColor: Undefined | str = undefined
+    muiColor: _BtnGroupColor | Undefined = undefined
+    labelVariant: _TypographyVarient | Undefined = undefined
+    variant: Undefined | Literal["determinate", "indeterminate", "buffer", "query"] = undefined
 
 
 class LinearProgress(MUIComponentBase[LinearProgressProps]):
 
     def __init__(
         self,
-        init_value: Union[NumberType, Undefined] = undefined,
+        init_value: NumberType | Undefined = undefined,
     ) -> None:
         super().__init__(UIType.LinearProgress, LinearProgressProps)
         self.props.value = init_value
@@ -4054,14 +4176,14 @@ class JsonViewer(MUIComponentBase[JsonViewerProps]):
 
 @dataclasses.dataclass
 class JsonEditorProps(JsonViewerProps):
-    restrictEdit: Union[Undefined, bool] = undefined
-    restrictDelete: Union[Undefined, bool] = undefined
-    restrictAdd: Union[Undefined, bool] = undefined
-    restrictDrag: Union[Undefined, bool] = undefined
-    indent: Union[Undefined, int] = undefined
-    collapse: Union[Undefined, bool, int] = undefined
-    rootName: Union[Undefined, str] = undefined
-    containerProps: Union[Undefined, FlexBoxProps] = undefined
+    restrictEdit: Undefined | bool = undefined
+    restrictDelete: Undefined | bool = undefined
+    restrictAdd: Undefined | bool = undefined
+    restrictDrag: Undefined | bool = undefined
+    indent: Undefined | int = undefined
+    collapse: Undefined | bool | int = undefined
+    rootName: Undefined | str = undefined
+    containerProps: Undefined | FlexBoxProps = undefined
 
 class JsonEditor(MUIComponentBase[JsonViewerProps]):
 
@@ -4114,50 +4236,49 @@ class _TreeControlType(enum.IntEnum):
 
 @dataclasses.dataclass
 class JsonLikeTreeFieldMap:
-    name: Union[Undefined, Dict[str, str]] = undefined
-    typeStr: Union[Undefined, Dict[str, str]] = undefined
-    value: Union[Undefined, Dict[str, ValueType]] = undefined
+    name: Undefined | dict[str, str] = undefined
+    typeStr: Undefined | dict[str, str] = undefined
+    value: Undefined | dict[str, ValueType] = undefined
 
 
 @dataclasses.dataclass
 class JsonLikeTreePropsBase(MUIFlexBoxProps):
     tree: JsonLikeNode = dataclasses.field(
         default_factory=JsonLikeNode.create_dummy)
-    multiSelect: Union[Undefined, bool] = undefined
-    disableSelection: Union[Undefined, bool] = undefined
-    ignoreRoot: Union[Undefined, bool] = undefined
+    multiSelect: Undefined | bool = undefined
+    disableSelection: Undefined | bool = undefined
+    ignoreRoot: Undefined | bool = undefined
     # useFastTree: Union[Undefined, bool] = undefined
-    contextMenus: Union[Undefined, List[MenuItem]] = undefined
-    fixedSize: Union[Undefined, bool] = undefined
-    expansionIconTrigger: Union[Undefined, bool] = undefined
-    showLazyExpandButton: Union[Undefined, bool] = undefined
-    fieldMap: Union[Undefined, JsonLikeTreeFieldMap] = undefined
+    contextMenus: Undefined | list[MenuItem] = undefined
+    fixedSize: Undefined | bool = undefined
+    expansionIconTrigger: Undefined | bool = undefined
+    showLazyExpandButton: Undefined | bool = undefined
+    fieldMap: Undefined | JsonLikeTreeFieldMap = undefined
 
 
 @dataclasses.dataclass
 class JsonLikeTreeProps(JsonLikeTreePropsBase):
-    disabledItemsFocusable: Union[Undefined, bool] = undefined
-    rowSelection: List[str] = dataclasses.field(default_factory=list)
-    expanded: List[str] = dataclasses.field(default_factory=list)
+    disabledItemsFocusable: Undefined | bool = undefined
+    rowSelection: list[str] = dataclasses.field(default_factory=list)
+    expanded: list[str] = dataclasses.field(default_factory=list)
 
 
 @dataclasses.dataclass
 class TanstackJsonLikeTreeProps(JsonLikeTreePropsBase):
-    rowSelection: Dict[str, bool] = dataclasses.field(default_factory=dict)
-    expanded: Union[bool, Dict[str,
-                               bool]] = dataclasses.field(default_factory=dict)
-    globalFilter: Union[Undefined, str] = undefined
-    maxLeafRowFilterDepth: Union[Undefined, int] = undefined
-    filterFromLeafRows: Union[Undefined, bool] = undefined
+    rowSelection: dict[str, bool] = dataclasses.field(default_factory=dict)
+    expanded: bool | dict[str, bool] = dataclasses.field(default_factory=dict)
+    globalFilter: Undefined | str = undefined
+    maxLeafRowFilterDepth: Undefined | int = undefined
+    filterFromLeafRows: Undefined | bool = undefined
     # global filter only filter node.name by default
     # if filterNameTypeValue set to true, filter node.value as well
-    filterNameTypeValue: Union[Undefined, bool] = undefined
-    # when your tree id is UniqueTreeId, you can use FQN of tree id 
+    filterNameTypeValue: Undefined | bool = undefined
+    # when your tree id is UniqueTreeId, you can use FQN of tree id
     # instead of name during filtering. note that this only valid
     # when filterFromLeafRows is set.
-    filterFQNAsName: Union[Undefined, bool] = undefined
-    rowFilterMatchProps: Union[Undefined, FlexBoxProps] = undefined
-    globalFilterContiguousOnly: Union[Undefined, bool] = undefined
+    filterFQNAsName: Undefined | bool = undefined
+    rowFilterMatchProps: Undefined | FlexBoxProps = undefined
+    globalFilterContiguousOnly: Undefined | bool = undefined
 
 
 T_tview_base_props = TypeVar("T_tview_base_props", bound=JsonLikeTreePropsBase)
@@ -4165,36 +4286,34 @@ T_tview_base_props = TypeVar("T_tview_base_props", bound=JsonLikeTreePropsBase)
 
 @dataclasses.dataclass
 class RawJsonLikeTreePropsBase(MUIFlexBoxProps):
-    tree: Union[Dict[str, Any],
-                bytes] = dataclasses.field(default_factory=dict)
-    multiSelect: Union[Undefined, bool] = undefined
-    disableSelection: Union[Undefined, bool] = undefined
-    ignoreRoot: Union[Undefined, bool] = undefined
+    tree: dict[str, Any] | bytes = dataclasses.field(default_factory=dict)
+    multiSelect: Undefined | bool = undefined
+    disableSelection: Undefined | bool = undefined
+    ignoreRoot: Undefined | bool = undefined
     # useFastTree: Union[Undefined, bool] = undefined
-    contextMenus: Union[Undefined, List[MenuItem]] = undefined
-    fixedSize: Union[Undefined, bool] = undefined
-    expansionIconTrigger: Union[Undefined, bool] = undefined
-    showLazyExpandButton: Union[Undefined, bool] = undefined
-    fieldMap: Union[Undefined, JsonLikeTreeFieldMap] = undefined
+    contextMenus: Undefined | list[MenuItem] = undefined
+    fixedSize: Undefined | bool = undefined
+    expansionIconTrigger: Undefined | bool = undefined
+    showLazyExpandButton: Undefined | bool = undefined
+    fieldMap: Undefined | JsonLikeTreeFieldMap = undefined
 
 
 @dataclasses.dataclass
 class RawTanstackJsonLikeTreeProps(RawJsonLikeTreePropsBase):
-    rowSelection: Dict[str, bool] = dataclasses.field(default_factory=dict)
-    expanded: Union[bool, Dict[str,
-                               bool]] = dataclasses.field(default_factory=dict)
-    globalFilter: Union[Undefined, str] = undefined
-    maxLeafRowFilterDepth: Union[Undefined, int] = undefined
-    filterFromLeafRows: Union[Undefined, bool] = undefined
+    rowSelection: dict[str, bool] = dataclasses.field(default_factory=dict)
+    expanded: bool | dict[str, bool] = dataclasses.field(default_factory=dict)
+    globalFilter: Undefined | str = undefined
+    maxLeafRowFilterDepth: Undefined | int = undefined
+    filterFromLeafRows: Undefined | bool = undefined
     # global filter only filter node.name by default
     # if filterNameTypeValue set to true, filter node.value as well
-    filterNameTypeValue: Union[Undefined, bool] = undefined
-    # when your tree id is UniqueTreeId, you can use FQN of tree id 
+    filterNameTypeValue: Undefined | bool = undefined
+    # when your tree id is UniqueTreeId, you can use FQN of tree id
     # instead of name during filtering. note that this only valid
     # when filterFromLeafRows is set.
-    filterFQNAsName: Union[Undefined, bool] = undefined
-    rowFilterMatchProps: Union[Undefined, FlexBoxProps] = undefined
-    globalFilterContiguousOnly: Union[Undefined, bool] = undefined
+    filterFQNAsName: Undefined | bool = undefined
+    rowFilterMatchProps: Undefined | FlexBoxProps = undefined
+    globalFilterContiguousOnly: Undefined | bool = undefined
 
 
 T_raw_tview_base_props = TypeVar("T_raw_tview_base_props",
@@ -4205,8 +4324,8 @@ class JsonLikeTreeBase(MUIComponentBase[T_tview_base_props]):
 
     def __init__(self,
                  base_type: UIType,
-                 prop_cls: Type[T_tview_base_props],
-                 tree: Optional[JsonLikeNode] = None) -> None:
+                 prop_cls: type[T_tview_base_props],
+                 tree: JsonLikeNode | None = None) -> None:
         if tree is None:
             tree = JsonLikeNode.create_dummy()
         tview_events = [
@@ -4250,7 +4369,7 @@ class JsonLikeTreeBase(MUIComponentBase[T_tview_base_props]):
 
     def _update_subtree_backend_recursive(self, root: JsonLikeNode,
                                           node: JsonLikeNode,
-                                          parts: List[str]):
+                                          parts: list[str]):
         if len(parts) == 1:
             root.children = list(
                 map(lambda x: node if x.id == node.id else x, root.children))
@@ -4282,9 +4401,9 @@ class JsonLikeTreeBase(MUIComponentBase[T_tview_base_props]):
                 "tree": node,
             }))
 
-    def get_all_expandable_node_ids(self, nodes: List[JsonLikeNode]):
-        res: List[str] = []
-        stack: List[JsonLikeNode] = nodes.copy()
+    def get_all_expandable_node_ids(self, nodes: list[JsonLikeNode]):
+        res: list[str] = []
+        stack: list[JsonLikeNode] = nodes.copy()
         while stack:
             node = stack.pop()
             if node.children:
@@ -4295,7 +4414,7 @@ class JsonLikeTreeBase(MUIComponentBase[T_tview_base_props]):
 
 class JsonLikeTree(JsonLikeTreeBase[JsonLikeTreeProps]):
 
-    def __init__(self, tree: Optional[JsonLikeNode] = None) -> None:
+    def __init__(self, tree: JsonLikeNode | None = None) -> None:
         super().__init__(UIType.JsonLikeTreeView, JsonLikeTreeProps, tree)
 
     @property
@@ -4329,18 +4448,18 @@ class JsonLikeTree(JsonLikeTreeBase[JsonLikeTreeProps]):
         elif type == FrontendEventType.TreeItemExpandChange:
             self.prop(expanded=value)
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["rowSelection"] = self.props.rowSelection
         res["expanded"] = self.props.expanded
         return res
 
     def get_tree_update_event_with_expand(self, new_tree: JsonLikeNode,
-                                          expands: List[JsonLikeNode]):
+                                          expands: list[JsonLikeNode]):
         all_expandable = self.get_all_expandable_node_ids(expands)
         return self.update_event(tree=new_tree, expanded=all_expandable)
 
-    async def select(self, ids: List[str]):
+    async def select(self, ids: list[str]):
         await self.send_and_wait(self.update_event(rowSelection=ids))
 
     async def expand_all(self, use_comp_event: bool = False):
@@ -4363,7 +4482,7 @@ class JsonLikeTree(JsonLikeTreeBase[JsonLikeTreeProps]):
 
 class TanstackJsonLikeTree(JsonLikeTreeBase[TanstackJsonLikeTreeProps]):
 
-    def __init__(self, tree: Optional[JsonLikeNode] = None) -> None:
+    def __init__(self, tree: JsonLikeNode | None = None) -> None:
         super().__init__(UIType.TanstackJsonLikeTreeView,
                          TanstackJsonLikeTreeProps, tree)
 
@@ -4400,13 +4519,13 @@ class TanstackJsonLikeTree(JsonLikeTreeBase[TanstackJsonLikeTreeProps]):
         elif type == FrontendEventType.TreeItemExpandChange:
             self.prop(expanded=value)
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["rowSelection"] = self.props.rowSelection
         res["expanded"] = self.props.expanded
         return res
 
-    async def select(self, ids: List[str]):
+    async def select(self, ids: list[str]):
         await self.send_and_wait(
             self.update_event(rowSelection={k: True
                                             for k in ids}))
@@ -4430,7 +4549,7 @@ class TanstackJsonLikeTree(JsonLikeTreeBase[TanstackJsonLikeTreeProps]):
                                             for k in all_expandable}))
 
     def get_tree_update_event_with_expand(self, new_tree: JsonLikeNode,
-                                          expands: List[JsonLikeNode]):
+                                          expands: list[JsonLikeNode]):
         all_expandable = self.get_all_expandable_node_ids(expands)
         return self.update_event(tree=new_tree,
                                  expanded={k: True
@@ -4444,8 +4563,8 @@ class RawJsonLikeTreeBase(MUIComponentBase[T_raw_tview_base_props]):
 
     def __init__(self,
                  base_type: UIType,
-                 prop_cls: Type[T_raw_tview_base_props],
-                 tree: Optional[dict] = None) -> None:
+                 prop_cls: type[T_raw_tview_base_props],
+                 tree: dict | None = None) -> None:
         if tree is None:
             tree = JsonLikeNode.create_dummy_dict()
         tview_events = [
@@ -4482,7 +4601,7 @@ class RawJsonLikeTreeBase(MUIComponentBase[T_raw_tview_base_props]):
             FrontendEventType.TreeItemRename)
 
     @override
-    def get_props_dict(self) -> Dict[str, Any]:
+    def get_props_dict(self) -> dict[str, Any]:
         # we assume the dict is valid and json serializable
         # so we override standard as_dict to avoid expensive nested asdict
         tree_data = self.props.tree
@@ -4497,9 +4616,9 @@ class RawJsonLikeTreeBase(MUIComponentBase[T_raw_tview_base_props]):
         propcls = self.propcls
         return self._prop_base(propcls, self)
 
-    def get_all_expandable_node_ids(self, nodes: List[dict]):
-        res: List[str] = []
-        stack: List[dict] = nodes.copy()
+    def get_all_expandable_node_ids(self, nodes: list[dict]):
+        res: list[str] = []
+        stack: list[dict] = nodes.copy()
         while stack:
             node = stack.pop()
             if node.get("children"):
@@ -4515,7 +4634,7 @@ class RawTanstackJsonLikeTree(RawJsonLikeTreeBase[RawTanstackJsonLikeTreeProps]
     deal with tree id by yourself.
 
     check fields of JsonLikeNode for supported fields of raw tree dict.
-    e.g. 
+    e.g.
     tree = {
         "id": "root", # must be str
         "name": "root", # must be str
@@ -4528,7 +4647,7 @@ class RawTanstackJsonLikeTree(RawJsonLikeTreeBase[RawTanstackJsonLikeTreeProps]
     and auto conversion in this component.
     """
 
-    def __init__(self, tree: Optional[dict] = None) -> None:
+    def __init__(self, tree: dict | None = None) -> None:
         super().__init__(UIType.TanstackJsonLikeTreeView,
                          RawTanstackJsonLikeTreeProps, tree)
 
@@ -4563,13 +4682,13 @@ class RawTanstackJsonLikeTree(RawJsonLikeTreeBase[RawTanstackJsonLikeTreeProps]
         elif type == FrontendEventType.TreeItemExpandChange:
             self.prop(expanded=value)
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["rowSelection"] = self.props.rowSelection
         res["expanded"] = self.props.expanded
         return res
 
-    async def select(self, ids: List[str]):
+    async def select(self, ids: list[str]):
         await self.send_and_wait(
             self.update_event(rowSelection={k: True
                                             for k in ids}))
@@ -4607,6 +4726,7 @@ class ControlNodeType(enum.IntEnum):
     VectorN = 7
     ColorRGB = 8
     ColorRGBA = 9
+    Autocomplete = 10
 
 
 @dataclasses.dataclass
@@ -4626,61 +4746,57 @@ class ControlNode:
     id: str
     name: str
     type: int
-    value: Union[Undefined, NumberType, bool, str, ControlColorRGBA,
-                 Vector3Type, List[NumberType]] = undefined
-    children: "List[ControlNode]" = dataclasses.field(default_factory=list)
+    value: Undefined | NumberType | bool | str | ControlColorRGBA | Vector3Type | list[NumberType] = undefined
+    children: "list[ControlNode]" = dataclasses.field(default_factory=list)
     # for range
-    min: Union[Undefined, NumberType] = undefined
-    max: Union[Undefined, NumberType] = undefined
-    step: Union[Undefined, NumberType] = undefined
+    min: Undefined | NumberType = undefined
+    max: Undefined | NumberType = undefined
+    step: Undefined | NumberType = undefined
 
     # for select
-    selects: Union[Undefined, List[Tuple[str, ValueType]]] = undefined
+    selects: Undefined | list[tuple[str, ValueType]] = undefined
     # for string
-    rows: Union[Undefined, bool, int] = undefined
+    rows: Undefined | bool | int = undefined
 
-    alias: Union[Undefined, str] = undefined
+    alias: Undefined | str = undefined
     # for vectorN
-    count: Union[Undefined, int] = undefined
-    isInteger: Union[Undefined, bool] = undefined
+    count: Undefined | int = undefined
+    isInteger: Undefined | bool = undefined
 
 
 @dataclasses.dataclass
 class SimpleControlsItem:
     type: int
-    value: Union[Undefined, NumberType, bool, str, ControlColorRGBA,
-                 Vector3Type, List[NumberType]] = undefined
+    value: Undefined | NumberType | bool | str | ControlColorRGBA | Vector3Type | list[NumberType] = undefined
     # for range
-    min: Union[Undefined, NumberType] = undefined
-    max: Union[Undefined, NumberType] = undefined
-    step: Union[Undefined, NumberType] = undefined
+    min: Undefined | NumberType = undefined
+    max: Undefined | NumberType = undefined
+    step: Undefined | NumberType = undefined
     # for select
-    selects: Union[Undefined, List[Tuple[str, ValueType]]] = undefined
+    selects: Undefined | list[tuple[str, ValueType]] = undefined
     # for string
-    rows: Union[Undefined, bool, int] = undefined
+    rows: Undefined | bool | int = undefined
     # for vectorN
-    count: Union[Undefined, int] = undefined
-    isInteger: Union[Undefined, bool] = undefined
+    count: Undefined | int = undefined
+    isInteger: Undefined | bool = undefined
+    tooltip: Undefined | str = undefined
 
 
 @dataclasses.dataclass
 class SimpleControlsProps(MUIFlexBoxProps):
-    tree: List[JsonLikeNode] = dataclasses.field(default_factory=list)
-    contextMenus: Union[Undefined, List[MenuItem]] = undefined
-    reactKey: Union[Undefined, str] = undefined
-    variant: Union[Undefined, Literal["mui",
-                                      "native"]] = undefined  # mui by default
-    controlled: Union[Undefined, bool] = undefined  # True by default
-    expanded: Union[bool, Dict[str,
-                               bool]] = dataclasses.field(default_factory=dict)
-
+    tree: list[JsonLikeNode] = dataclasses.field(default_factory=list)
+    contextMenus: Undefined | list[MenuItem] = undefined
+    reactKey: Undefined | str = undefined
+    variant: Undefined | Literal["mui", "native"] = undefined  # mui by default
+    controlled: Undefined | bool = undefined  # True by default
+    expanded: bool | dict[str, bool] = dataclasses.field(default_factory=dict)
+    rootExcludedIds: Undefined | list[str] = undefined
 
 class SimpleControls(MUIComponentBase[SimpleControlsProps]):
 
     def __init__(self,
-                 callback: Optional[Callable[[Tuple[str, Any]],
-                                             _CORO_NONE]] = None,
-                 init: Optional[List[JsonLikeNode]] = None) -> None:
+                 callback: Callable[[tuple[str, Any]], _CORO_NONE] | None = None,
+                 init: list[JsonLikeNode] | None = None) -> None:
         super().__init__(UIType.SimpleControls,
                          SimpleControlsProps,
                          allowed_events=[FrontendEventType.Change.value])
@@ -4712,7 +4828,7 @@ class SimpleControls(MUIComponentBase[SimpleControlsProps]):
                                            change_status=False,
                                            is_sync=is_sync)
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["tree"] = self.props.tree
         res["expanded"] = self.props.expanded
@@ -4767,7 +4883,7 @@ class VirtualizedBox(MUIContainerBase[MUIVirtualizedBoxProps,
     list of data with same UI components.
     """
 
-    def __init__(self, children: Optional[LayoutType] = None) -> None:
+    def __init__(self, children: LayoutType | None = None) -> None:
         if children is not None and isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
         super().__init__(UIType.VirtualizedBox,
@@ -4812,22 +4928,22 @@ class DataListControlType(enum.IntEnum):
 
 @dataclasses.dataclass
 class MUIDataFlexBoxWithDndProps(MUIFlexBoxWithDndProps):
-    dataList: List[Any] = dataclasses.field(default_factory=list)
+    # NOTE: dataList support None in frontend.
+    dataList: list[Any] = dataclasses.field(default_factory=list)
     idKey: str = "id"
-    virtualized: Union[Undefined, bool] = undefined
+    virtualized: Undefined | bool = undefined
     # if fragment, all flexbox-related attrs and event handlers
     # are ignored
-    variant: Union[Undefined, Literal["default", "list", "fragment"]] = undefined
-    filter: Union[Undefined, str] = undefined
-    filterKey: Union[Undefined, str] = undefined
+    variant: Undefined | Literal["default", "list", "fragment"] = undefined
+    filter: Undefined | str = undefined
+    filterKey: Undefined | str = undefined
 
     # for list only
-    disablePadding: Union[Undefined, bool] = undefined
-    dense: Union[Undefined, bool] = undefined
-    divider: Union[Undefined, bool] = undefined
-    disableGutters: Union[Undefined, bool] = undefined
-    secondaryIconButtonProps: Union[Undefined,
-                                    List[IconButtonBaseProps]] = undefined
+    disablePadding: Undefined | bool = undefined
+    dense: Undefined | bool = undefined
+    divider: Undefined | bool = undefined
+    disableGutters: Undefined | bool = undefined
+    secondaryIconButtonProps: Undefined | list[IconButtonBaseProps] = undefined
 
 
 @dataclasses.dataclass
@@ -4839,13 +4955,13 @@ _T = TypeVar("_T", bound=DataclassType)
 
 class _DataListUpdateContext(Generic[_T]):
     def __init__(self, draft: _T, current_data_length: int):
-        self._update_list: list[tuple[Optional[Union[list[int], int]], list[DraftUpdateOp]]] = []
+        self._update_list: list[tuple[list[int] | int | None, list[DraftUpdateOp]]] = []
         self._already_has_none = False
         self._current_data_length = current_data_length
         self.draft = draft
 
-    @contextlib.contextmanager 
-    def group(self, index: Optional[Union[list[int], int]]):
+    @contextlib.contextmanager
+    def group(self, index: list[int] | int | None):
         if index is None:
             assert not self._already_has_none, "only one None index is allowed"
             self._already_has_none = True
@@ -4857,7 +4973,7 @@ class _DataListUpdateContext(Generic[_T]):
                 assert i >= 0 and i < self._current_data_length, \
                     f"index {i} out of range, current data length is {self._current_data_length}"
         with capture_draft_update() as ctx:
-            yield 
+            yield
         self._update_list.append((index, ctx._ops))
 
 
@@ -4873,7 +4989,7 @@ class DataFlexBox(MUIContainerBase[MUIDataFlexBoxWithDndProps,
 
     def __init__(self,
                  children: Component,
-                 init_data_list: Optional[List[Any]] = None) -> None:
+                 init_data_list: list[Any] | None = None) -> None:
         super().__init__(
             UIType.DataFlexBox,
             MUIDataFlexBoxWithDndProps,
@@ -4928,13 +5044,13 @@ class DataFlexBox(MUIContainerBase[MUIDataFlexBoxWithDndProps,
                                            sync_status_first=False,
                                            is_sync=is_sync)
 
-    async def update_data(self, data_list: List[Dict[str, Any]]):
+    async def update_data(self, data_list: list[dict[str, Any]]):
         return await self.send_and_wait(self.update_event(dataList=data_list))
 
-    async def update_data_in_index(self, index: int, updates: Dict[str, Any]):
+    async def update_data_in_index(self, index: int, updates: dict[str, Any]):
         return await self.update_datas_in_index([DataUpdate(index, updates)])
 
-    async def update_datas_in_index(self, updates: List[DataUpdate]):
+    async def update_datas_in_index(self, updates: list[DataUpdate]):
         for du in updates:
             self.props.dataList[du.index].update(du.update)
         return await self.send_and_wait(
@@ -4959,7 +5075,7 @@ class DataFlexBox(MUIContainerBase[MUIDataFlexBoxWithDndProps,
         draft = create_draft_type_only(model_cls)
         ctx = _DataListUpdateContext(draft, len(self.props.dataList))
         yield ctx
-        none_index_ops: Optional[list[DraftUpdateOp]] = None
+        none_index_ops: list[DraftUpdateOp] | None = None
         idx_to_ops: dict[int, list[DraftUpdateOp]] = {}
         for index, updates in ctx._update_list:
             if index is None:
@@ -5009,7 +5125,7 @@ class DataFlexBox(MUIContainerBase[MUIDataFlexBoxWithDndProps,
 
     def bind_prop(self, comp: Component, prop_name: str):
         """bind a data prop with control component. no type check.
-        **WARNING**: don't bind prop in nested data model component, you 
+        **WARNING**: don't bind prop in nested data model component, you
         need to handle change event in nested template container
         by yourself.
         """
@@ -5043,16 +5159,16 @@ class DataGridColumnSpecialType(enum.IntEnum):
 
 @dataclasses.dataclass
 class DataGridNumberCell:
-    precision: Union[Undefined, int] = undefined
-    fixed: Union[Undefined, int] = undefined
-    fontSize: Union[Undefined, ValueType] = undefined
-    color: Union[Undefined, str] = undefined
-    fontFamily: Union[Undefined, str] = undefined
+    precision: Undefined | int = undefined
+    fixed: Undefined | int = undefined
+    fontSize: Undefined | ValueType = undefined
+    color: Undefined | str = undefined
+    fontFamily: Undefined | str = undefined
 
 
 @dataclasses.dataclass
 class DataGridColumnSpecialProps:
-    NumberCell: Union[Undefined, DataGridNumberCell] = undefined
+    NumberCell: Undefined | DataGridNumberCell = undefined
 
 
 @dataclasses.dataclass
@@ -5060,20 +5176,19 @@ class DataGridColumnDef:
     """id resolution order: id -> accessorKey -> header
     accessorKey resolution order: accessorKey -> header
     """
-    header: Union[Undefined, str] = undefined
-    accessorKey: Union[Undefined, str] = undefined
-    cell: Union[Undefined, Component] = undefined
-    footer: Union[Undefined, str] = undefined
-    id: Union[Undefined, str] = undefined
-    columns: "List[DataGridColumnDef]" = dataclasses.field(
+    header: Undefined | str = undefined
+    accessorKey: Undefined | str = undefined
+    cell: Undefined | Component = undefined
+    footer: Undefined | str = undefined
+    id: Undefined | str = undefined
+    columns: "list[DataGridColumnDef]" = dataclasses.field(
         default_factory=list)
-    align: Union[Undefined, Literal["center", "inherit", "justify", "left",
-                                    "right"]] = undefined
-    editable: Union[Undefined, bool] = undefined
-    specialType: Union[Undefined, int] = undefined
-    width: Union[Undefined, int] = undefined
-    editCell: Union[Undefined, Component] = undefined
-    specialProps: Union[Undefined, DataGridColumnSpecialProps] = undefined
+    align: Undefined | Literal["center", "inherit", "justify", "left", "right"] = undefined
+    editable: Undefined | bool = undefined
+    specialType: Undefined | int = undefined
+    width: Undefined | int = undefined
+    editCell: Undefined | Component = undefined
+    specialProps: Undefined | DataGridColumnSpecialProps = undefined
 
     def _id_resolution(self):
         id_resolu = self.id
@@ -5100,17 +5215,17 @@ class DataGridColumnDef:
 class DataGridProxy(abc.ABC):
     numRows: int
     numColumns: int
-    defaultData: Dict[str, Any]
-    currentRange: Tuple[int, int] = (0, 0)
-    currentDataList: List[Dict[str,
+    defaultData: dict[str, Any]
+    currentRange: tuple[int, int] = (0, 0)
+    currentDataList: list[dict[str,
                                Any]] = dataclasses.field(default_factory=list)
 
     @abc.abstractmethod
-    async def fetch_data(self, start: int, end: int) -> List[Dict[str, Any]]:
+    async def fetch_data(self, start: int, end: int) -> list[dict[str, Any]]:
         raise NotImplementedError
 
     @abc.abstractmethod
-    def fetch_data_sync(self, start: int, end: int) -> List[Dict[str, Any]]:
+    def fetch_data_sync(self, start: int, end: int) -> list[dict[str, Any]]:
         raise NotImplementedError
 
 
@@ -5121,40 +5236,40 @@ class DataGridPropsBase:
     # it may contain component.
     # WARNING when you use data proxy, id is set by us, not user,
     # it will be str(index) of your data list proxy.
-    idKey: Union[Undefined, str] = undefined
-    rowHover: Union[Undefined, bool] = undefined
-    virtualized: Union[Undefined, bool] = undefined
-    virtualizedInfScrolling: Union[Undefined, bool] = undefined
-    enableRowSelection: Union[Undefined, bool] = undefined
-    enableMultiRowSelection: Union[Undefined, bool] = False
-    debugTable: Union[Undefined, bool] = undefined
-    masterDetailUseFetch: Union[Undefined, bool] = undefined
-    stickyHeader: Union[Undefined, bool] = undefined
-    size: Union[Undefined, Literal["small", "medium"]] = undefined
-    cellEdit: Union[Undefined, bool] = undefined
-    rowSelection: Union[Undefined, bool] = undefined
-    enableColumnFilter: Union[Undefined, bool] = undefined
-    enableGlobalFilter: Union[Undefined, bool] = undefined
-    globalFilter: Union[Undefined, str] = undefined
-    fullWidth: Union[Undefined, bool] = undefined
-    tableLayout: Union[Undefined, Literal["auto", "fixed"]] = undefined
-    tableSxProps: Union[Undefined, Dict[str, Any]] = undefined
+    idKey: Undefined | str = undefined
+    rowHover: Undefined | bool = undefined
+    virtualized: Undefined | bool = undefined
+    virtualizedInfScrolling: Undefined | bool = undefined
+    enableRowSelection: Undefined | bool = undefined
+    enableMultiRowSelection: Undefined | bool = False
+    debugTable: Undefined | bool = undefined
+    masterDetailUseFetch: Undefined | bool = undefined
+    stickyHeader: Undefined | bool = undefined
+    size: Undefined | Literal["small", "medium"] = undefined
+    cellEdit: Undefined | bool = undefined
+    rowSelection: Undefined | bool = undefined
+    enableColumnFilter: Undefined | bool = undefined
+    enableGlobalFilter: Undefined | bool = undefined
+    globalFilter: Undefined | str = undefined
+    fullWidth: Undefined | bool = undefined
+    tableLayout: Undefined | Literal["auto", "fixed"] = undefined
+    tableSxProps: Undefined | dict[str, Any] = undefined
     # one component for each header.
     # use mui.MatchCase to select real component by id.
-    customHeaderDatas: Union[Undefined, List[Dict[str, Any]]] = undefined
-    customFooterDatas: Union[Undefined, List[Dict[str, Any]]] = undefined
-    externalCustomHeaderData: Union[Undefined, bool] = undefined
-    externalCustomFooterData: Union[Undefined, bool] = undefined
+    customHeaderDatas: Undefined | list[dict[str, Any]] = undefined
+    customFooterDatas: Undefined | list[dict[str, Any]] = undefined
+    externalCustomHeaderData: Undefined | bool = undefined
+    externalCustomFooterData: Undefined | bool = undefined
 
-    headerMenuItems: Union[Undefined, List[MenuItem]] = undefined
-    tableContainerProps: Union[Undefined, FlexBoxProps] = undefined
+    headerMenuItems: Undefined | list[MenuItem] = undefined
+    tableContainerProps: Undefined | FlexBoxProps = undefined
 
 @dataclasses.dataclass
 class DataGridDataWithMisc:
     # when you need to specify header or footer data, you must use this instead of list.
-    dataList: List[Any] = dataclasses.field(default_factory=list)
-    headerDatas: Union[Undefined, List[Dict[str, Any]]] = undefined
-    footerDatas: Union[Undefined, List[Dict[str, Any]]] = undefined
+    dataList: list[Any] = dataclasses.field(default_factory=list)
+    headerDatas: Undefined | list[dict[str, Any]] = undefined
+    footerDatas: Undefined | list[dict[str, Any]] = undefined
 
 @dataclasses.dataclass
 class DataGridProps(MUIFlexBoxProps, DataGridPropsBase):
@@ -5163,7 +5278,7 @@ class DataGridProps(MUIFlexBoxProps, DataGridPropsBase):
     # it may contain component.
     # WARNING when you use data proxy, id is set by us, not user,
     # it will be str(index) of your data list proxy.
-    dataList: Union[List[Any], DataGridDataWithMisc] = dataclasses.field(default_factory=list)
+    dataList: list[Any] | DataGridDataWithMisc = dataclasses.field(default_factory=list)
 
     @model_validator(mode='after')
     def _validator_post_root(self) -> Self:
@@ -5178,23 +5293,23 @@ class DataGrid(MUIContainerBase[DataGridProps, MUIComponentType]):
     as table. note that this component don't use DataGrid in mui-X,
     it use Tanstack-Table + mui-Table based solution
     we support following pro features in mui-x DataGrid
-    without commercial license: row virtualization, 
+    without commercial license: row virtualization,
     lazy loading, tree data, header filters and master
     detail.
     """
 
     @dataclasses.dataclass
     class ChildDef:
-        columnDefs: List[DataGridColumnDef]
-        masterDetail: Union[Undefined, Component] = undefined
-        customHeaders: Union[Undefined, List[Component]] = undefined
-        customFooters: Union[Undefined, List[Component]] = undefined
+        columnDefs: list[DataGridColumnDef]
+        masterDetail: Undefined | Component = undefined
+        customHeaders: Undefined | list[Component] = undefined
+        customFooters: Undefined | list[Component] = undefined
         # only available for no-virtual table.
-        customPaginationFooters: Union[Undefined, List[Component]] = undefined
+        customPaginationFooters: Undefined | list[Component] = undefined
 
         @field_validator('columnDefs')
-        def column_def_validator(cls, v: List[DataGridColumnDef]):
-            id_set: Set[str] = set()
+        def column_def_validator(cls, v: list[DataGridColumnDef]):
+            id_set: set[str] = set()
             for cdef in v:
                 id_resolu = cdef._id_resolution()
                 assert id_resolu not in id_set, f"duplicate id {id_resolu}"
@@ -5205,12 +5320,12 @@ class DataGrid(MUIContainerBase[DataGridProps, MUIComponentType]):
 
     def __init__(
         self,
-        column_def: List[DataGridColumnDef],
-        init_data_list: Optional[Union[List[Dict[str, Any]], DataGridDataWithMisc]] = None,
-        master_detail: Union[Undefined, Component] = undefined,
-        customHeaders: Union[Undefined, List[Component]] = undefined,
-        customFooters: Union[Undefined, List[Component]] = undefined,
-        customPaginationFooters: Union[Undefined, List[Component]] = undefined,
+        column_def: list[DataGridColumnDef],
+        init_data_list: list[dict[str, Any]] | DataGridDataWithMisc | None = None,
+        master_detail: Undefined | Component = undefined,
+        customHeaders: Undefined | list[Component] = undefined,
+        customFooters: Undefined | list[Component] = undefined,
+        customPaginationFooters: Undefined | list[Component] = undefined,
     ) -> None:
         super().__init__(
             UIType.DataGrid,
@@ -5259,7 +5374,7 @@ class DataGrid(MUIContainerBase[DataGridProps, MUIComponentType]):
             datalist.currentRange = (0, len(init_data))
             # print(datalist)
 
-    async def _data_lazy_load(self, range: Tuple[int, int]):
+    async def _data_lazy_load(self, range: tuple[int, int]):
         datalist = self.props.dataList
         idKey = "id"
         if not isinstance(self.props.idKey, Undefined):
@@ -5293,10 +5408,10 @@ class DataGrid(MUIContainerBase[DataGridProps, MUIComponentType]):
                 "index": index,
             }))
 
-    async def update_data_in_index(self, index: int, updates: Dict[str, Any]):
+    async def update_data_in_index(self, index: int, updates: dict[str, Any]):
         return await self.update_datas_in_index([DataUpdate(index, updates)])
 
-    async def update_datas_in_index(self, updates: List[DataUpdate]):
+    async def update_datas_in_index(self, updates: list[DataUpdate]):
         assert not isinstance(self.props.dataList,
                               DataGridProxy), "can't update data in proxy mode"
         if isinstance(self.props.dataList, DataGridDataWithMisc):
@@ -5315,9 +5430,9 @@ class DataGrid(MUIContainerBase[DataGridProps, MUIComponentType]):
                 } for x in updates],
             }))
 
-    async def update_misc_data(self, header_datas: Optional[List[Dict[str, Any]]] = None, footer_datas: Optional[List[Dict[str, Any]]] = None):
+    async def update_misc_data(self, header_datas: list[dict[str, Any]] | None = None, footer_datas: list[dict[str, Any]] | None = None):
         if header_datas is None and footer_datas is None:
-            return 
+            return
         upd_ev: dict[str, Any] = {
             "type": DataListControlType.SetMiscData.value,
         }
@@ -5345,7 +5460,7 @@ class DataGrid(MUIContainerBase[DataGridProps, MUIComponentType]):
         draft = create_draft_type_only(model_cls)
         ctx = _DataListUpdateContext(draft, len(real_data_list))
         yield ctx
-        none_index_ops: Optional[list[DraftUpdateOp]] = None
+        none_index_ops: list[DraftUpdateOp] | None = None
         idx_to_ops: dict[int, list[DraftUpdateOp]] = {}
         for index, updates in ctx._update_list:
             if index is None:
@@ -5384,7 +5499,7 @@ class DataGrid(MUIContainerBase[DataGridProps, MUIComponentType]):
             real_data_list = self.props.dataList.dataList
         else:
             real_data_list = self.props.dataList
-        
+
         key = event.keys
         indexes = event.indexes
         # print(event, prop_name)
@@ -5431,15 +5546,15 @@ class MatrixDataGridItem:
 @dataclasses.dataclass
 class MatrixDataGridDataWithMisc:
     # when you need to specify header or footer data, you must use this instead of list.
-    dataList: Dict[str, MatrixDataGridItem] = dataclasses.field(default_factory=dict)
-    headerDatas: Union[Undefined, List[Dict[str, Any]]] = undefined
-    footerDatas: Union[Undefined, List[Dict[str, Any]]] = undefined
+    dataList: dict[str, MatrixDataGridItem] = dataclasses.field(default_factory=dict)
+    headerDatas: Undefined | list[dict[str, Any]] = undefined
+    footerDatas: Undefined | list[dict[str, Any]] = undefined
 
 @dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class MatrixDataGridProps(MUIFlexBoxProps, DataGridPropsBase):
     # dict of matrix with same number of rows.
     dataList: MatrixDataGridDataWithMisc = dataclasses.field(default_factory=MatrixDataGridDataWithMisc)
-    rowOffset: Union[Undefined, int] = undefined
+    rowOffset: Undefined | int = undefined
 
 
 class MatrixDataGrid(MUIContainerBase[MatrixDataGridProps, MUIComponentType]):
@@ -5452,12 +5567,12 @@ class MatrixDataGrid(MUIContainerBase[MatrixDataGridProps, MUIComponentType]):
     def __init__(
         self,
         column_def: DataGridColumnDef,
-        init_data_list: Dict[str, Union[MatrixDataGridItem, np.ndarray]],
-        master_detail: Union[Undefined, Component] = undefined,
-        customHeaders: Union[Undefined, List[Component]] = undefined,
-        customFooters: Union[Undefined, List[Component]] = undefined,
-        customHeaderDatas: Union[Undefined, List[Dict[str, Any]]] = undefined,
-        customFooterDatas: Union[Undefined, List[Dict[str, Any]]] = undefined,
+        init_data_list: dict[str, MatrixDataGridItem | np.ndarray],
+        master_detail: Undefined | Component = undefined,
+        customHeaders: Undefined | list[Component] = undefined,
+        customFooters: Undefined | list[Component] = undefined,
+        customHeaderDatas: Undefined | list[dict[str, Any]] = undefined,
+        customFooterDatas: Undefined | list[dict[str, Any]] = undefined,
     ) -> None:
         super().__init__(
             UIType.MatrixDataGrid,
@@ -5473,18 +5588,18 @@ class MatrixDataGrid(MUIContainerBase[MatrixDataGridProps, MUIComponentType]):
                 FrontendEventType.ContextMenuSelect.value,
             ])
         # TODO check set_new_layout argument, it must be DataGrid.ChildDef
-        data_list: Dict[str, MatrixDataGridItem] = {}
+        data_list: dict[str, MatrixDataGridItem] = {}
         for k, v in init_data_list.items():
             if isinstance(v, np.ndarray):
                 data_list[k] = MatrixDataGridItem(v)
             else:
                 data_list[k] = v
         self._check_data(data_list)
-        self.props.dataList = MatrixDataGridDataWithMisc(dataList=data_list, 
+        self.props.dataList = MatrixDataGridDataWithMisc(dataList=data_list,
             headerDatas=customHeaderDatas, footerDatas=customFooterDatas)
         self.event_row_selection = self._create_event_slot(
             FrontendEventType.DataGridRowSelection)
-        self.event_header_menu_item_click: EventSlot[Tuple[
+        self.event_header_menu_item_click: EventSlot[tuple[
             str, str]] = self._create_event_slot(
                 FrontendEventType.ContextMenuSelect)
         # backend events
@@ -5492,9 +5607,9 @@ class MatrixDataGrid(MUIContainerBase[MatrixDataGridProps, MUIComponentType]):
                   customFooterDatas=customFooterDatas)
 
     @staticmethod
-    def _check_data(data_list: Dict[str, MatrixDataGridItem]):
+    def _check_data(data_list: dict[str, MatrixDataGridItem]):
         assert len(data_list) > 0, "empty data list not allowed"
-        init_shape: List[int] = []
+        init_shape: list[int] = []
         for k, v in data_list.items():
             assert isinstance(
                 v, MatrixDataGridItem), "data must be MatrixDataGridItem"
@@ -5514,8 +5629,8 @@ class MatrixDataGrid(MUIContainerBase[MatrixDataGridProps, MUIComponentType]):
                     ), f"all matrix must have same number of rows, {k} has {v.array.shape[:-1]} while others has {init_shape[:-1]}"
 
     @staticmethod
-    def _check_data_np_dict(data_list: Dict[str, np.ndarray]):
-        data_list_items: Dict[str, MatrixDataGridItem] = {}
+    def _check_data_np_dict(data_list: dict[str, np.ndarray]):
+        data_list_items: dict[str, MatrixDataGridItem] = {}
         for k, v in data_list.items():
             if isinstance(v, np.ndarray):
                 data_list_items[k] = MatrixDataGridItem(v)
@@ -5550,8 +5665,8 @@ class MatrixDataGrid(MUIContainerBase[MatrixDataGridProps, MUIComponentType]):
 
 
 def flex_wrapper(obj: Any,
-                 metas: Optional[List[ServFunctionMeta]] = None,
-                 reload_mgr: Optional[ObjectReloadManager] = None):
+                 metas: list[ServFunctionMeta] | None = None,
+                 reload_mgr: ObjectReloadManager | None = None):
     """wrap a object which define a layout function "tensorpc_flow_layout"
     enable simple layout creation for arbitrary object without inherit
     """
@@ -5581,8 +5696,8 @@ def flex_wrapper(obj: Any,
 
 
 def flex_preview_wrapper(obj: Any,
-                         metas: Optional[List[ServFunctionMeta]] = None,
-                         reload_mgr: Optional[ObjectReloadManager] = None):
+                         metas: list[ServFunctionMeta] | None = None,
+                         reload_mgr: ObjectReloadManager | None = None):
     """wrap a object which define a layout function "tensorpc_flow_preview_layout"
     enable simple layout creation for arbitrary object without inherit
     """
@@ -5617,25 +5732,23 @@ class GridItemProps:
     y: int
     w: int
     h: int
-    minW: Union[Undefined, int] = undefined
-    maxW: Union[Undefined, int] = undefined
-    minH: Union[Undefined, int] = undefined
-    maxH: Union[Undefined, int] = undefined
-    static: Union[Undefined, bool] = undefined
-    isDraggable: Union[Undefined, bool] = undefined
-    isResizable: Union[Undefined, bool] = undefined
-    resizeHandles: Union[Undefined,
-                         List[Literal["s", "w", "e", "n", "sw", "nw", "se",
-                                      "ne"]]] = undefined
-    isBounded: Union[Undefined, bool] = undefined
+    minW: Undefined | int = undefined
+    maxW: Undefined | int = undefined
+    minH: Undefined | int = undefined
+    maxH: Undefined | int = undefined
+    static: Undefined | bool = undefined
+    isDraggable: Undefined | bool = undefined
+    isResizable: Undefined | bool = undefined
+    resizeHandles: Undefined | list[Literal["s", "w", "e", "n", "sw", "nw", "se", "ne"]] = undefined
+    isBounded: Undefined | bool = undefined
 
 
 @dataclasses.dataclass
 class GridLayoutProps(MUIFlexBoxProps):
-    autoSize: Union[bool, Undefined] = undefined
-    cols: Union[int, Undefined] = undefined
-    draggableHandle: Union[Undefined, str] = undefined
-    rowHeight: Union[Undefined, int] = undefined
+    autoSize: bool | Undefined = undefined
+    cols: int | Undefined = undefined
+    draggableHandle: Undefined | str = undefined
+    rowHeight: Undefined | int = undefined
 
 
 @dataclasses.dataclass
@@ -5643,18 +5756,18 @@ class GridItem:
     component: Component
     name: str
     props: GridItemProps
-    flexProps: Union[Undefined, MUIFlexBoxProps] = undefined
+    flexProps: Undefined | MUIFlexBoxProps = undefined
 
 
 class GridLayout(MUIContainerBase[GridLayoutProps, MUIComponentType]):
     # we need to take ref of child, so we must use complex layout here.
     @dataclasses.dataclass
     class ChildDef:
-        childs: List[GridItem]
+        childs: list[GridItem]
 
     GridItem: TypeAlias = GridItem
 
-    def __init__(self, children: List[GridItem]) -> None:
+    def __init__(self, children: list[GridItem]) -> None:
         super().__init__(UIType.GridLayout, GridLayoutProps,
                          GridLayout.ChildDef(children))
 
@@ -5677,18 +5790,16 @@ class Anchor:
 
 @dataclasses.dataclass
 class MenuListProps(MUIFlexBoxProps):
-    dense: Union[Undefined, bool] = undefined
-    disablePadding: Union[Undefined, bool] = undefined
-    paperProps: Union[Undefined, PaperProps] = undefined
-    boxProps: Union[Undefined, FlexBoxProps] = undefined
-    triggerMethod: Union[Undefined, Literal["click",
-                                            "contextmenu"]] = undefined
-    anchorOrigin: Union[Undefined, Anchor] = undefined
-    transformOrigin: Union[Undefined, Anchor] = undefined
-    menuItems: Union[List[MenuItem], Undefined] = undefined
-    anchorReference: Union[Undefined, Literal["anchorEl", "anchorPosition",
-                                              "none"]] = undefined
-    stopPropagation: Union[Undefined, bool] = undefined
+    dense: Undefined | bool = undefined
+    disablePadding: Undefined | bool = undefined
+    paperProps: Undefined | PaperProps = undefined
+    boxProps: Undefined | FlexBoxProps = undefined
+    triggerMethod: Undefined | Literal["click", "contextmenu"] = undefined
+    anchorOrigin: Undefined | Anchor = undefined
+    transformOrigin: Undefined | Anchor = undefined
+    menuItems: list[MenuItem] | Undefined = undefined
+    anchorReference: Undefined | Literal["anchorEl", "anchorPosition", "none"] = undefined
+    stopPropagation: Undefined | bool = undefined
     # @model_validator(mode='after')
     # def _validator_post_root(self) -> 'MenuListProps':
     #     assert not isinstance(self.menuItems, Undefined), "menuItems must be provided"
@@ -5703,9 +5814,9 @@ class MenuList(MUIContainerBase[MenuListProps, MUIComponentType]):
 
     def __init__(
             self,
-            items: List[MenuItem],
+            items: list[MenuItem],
             child: Component,
-            callback: Optional[Callable[[str], _CORO_NONE]] = None) -> None:
+            callback: Callable[[str], _CORO_NONE] | None = None) -> None:
         super().__init__(
             UIType.MenuList,
             MenuListProps,
@@ -5736,16 +5847,16 @@ class MenuList(MUIContainerBase[MenuListProps, MUIComponentType]):
 
 @dataclasses.dataclass
 class IFrameProps(MUIComponentBaseProps):
-    url: Union[str, Undefined] = undefined
-    title: Union[Undefined, str] = undefined
+    url: str | Undefined = undefined
+    title: Undefined | str = undefined
     # controlled post message.
-    data: Union[Undefined, Any] = undefined
-    targetOrigin: Union[Undefined, str] = undefined
+    data: Undefined | Any = undefined
+    targetOrigin: Undefined | str = undefined
     # if set this, we will set a message handler
     # and wait for some message equal to this
     # then update data instead of
     # rely on onLoad.
-    pingPongMessage: Union[Undefined, Tuple[str, str]] = undefined
+    pingPongMessage: Undefined | tuple[str, str] = undefined
 
 
 class IFrame(MUIComponentBase[IFrameProps]):
@@ -5757,7 +5868,7 @@ class IFrame(MUIComponentBase[IFrameProps]):
     def __init__(self,
                  url: str,
                  init_data: Any = None,
-                 init_target_origin: Optional[str] = None) -> None:
+                 init_target_origin: str | None = None) -> None:
         super().__init__(UIType.IFrame, IFrameProps)
         self.prop(url=url)
         if init_data is not None:
@@ -5799,19 +5910,18 @@ class IFrame(MUIComponentBase[IFrameProps]):
 @dataclasses.dataclass
 class PaginationProps(MUIComponentBaseProps):
     value: int = 0
-    boundaryCount: Union[Undefined, int] = undefined
-    muiColor: Union[Undefined, Literal["primary", "secondary",
-                                       "standard"]] = undefined
-    count: Union[Undefined, int] = undefined
-    disabled: Union[Undefined, bool] = undefined
-    hideNextButton: Union[Undefined, bool] = undefined
-    hidePrevButton: Union[Undefined, bool] = undefined
-    shape: Union[Undefined, Literal["circular", "rounded"]] = undefined
-    showFirstButton: Union[Undefined, bool] = undefined
-    showLastButton: Union[Undefined, bool] = undefined
-    siblingCount: Union[Undefined, int] = undefined
-    size: Union[Undefined, Literal["small", "medium", "large"]] = undefined
-    variant: Union[Undefined, Literal["text", "outlined"]] = undefined
+    boundaryCount: Undefined | int = undefined
+    muiColor: Undefined | Literal["primary", "secondary", "standard"] = undefined
+    count: Undefined | int = undefined
+    disabled: Undefined | bool = undefined
+    hideNextButton: Undefined | bool = undefined
+    hidePrevButton: Undefined | bool = undefined
+    shape: Undefined | Literal["circular", "rounded"] = undefined
+    showFirstButton: Undefined | bool = undefined
+    showLastButton: Undefined | bool = undefined
+    siblingCount: Undefined | int = undefined
+    size: Undefined | Literal["small", "medium", "large"] = undefined
+    variant: Undefined | Literal["text", "outlined"] = undefined
 
 
 class Pagination(MUIComponentBase[PaginationProps]):
@@ -5820,7 +5930,7 @@ class Pagination(MUIComponentBase[PaginationProps]):
         self,
         count: int,
         init_value: int = 0,
-        callback: Optional[Callable[[int], _CORO_NONE]] = None,
+        callback: Callable[[int], _CORO_NONE] | None = None,
     ) -> None:
         super().__init__(UIType.Pagination, PaginationProps,
                          [FrontendEventType.Change.value])
@@ -5849,7 +5959,7 @@ class Pagination(MUIComponentBase[PaginationProps]):
             type: ValueType = FrontendEventType.Change.value):
         self.props.value = value
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         return res
@@ -5864,16 +5974,16 @@ class Pagination(MUIComponentBase[PaginationProps]):
 
 @dataclasses.dataclass
 class VideoPlayerProps(MUIComponentBaseProps):
-    src: Union[str, Undefined] = undefined
-    title: Union[Undefined, str] = undefined
-    thumbnails: Union[Undefined, str] = undefined
-    type: Union[Undefined, Literal["video/mp4", "video/webm", "video/3gp", "video/ogg", "video/avi", "video/mpeg", "video/object", "video/youtube"]] = undefined
+    src: str | Undefined = undefined
+    title: Undefined | str = undefined
+    thumbnails: Undefined | str = undefined
+    type: Undefined | Literal["video/mp4", "video/webm", "video/3gp", "video/ogg", "video/avi", "video/mpeg", "video/object", "video/youtube"] = undefined
 
 class VideoPlayer(MUIComponentBase[VideoPlayerProps]):
 
     def __init__(
         self,
-        src: Optional[str] = None,
+        src: str | None = None,
     ) -> None:
         super().__init__(UIType.VideoPlayer, VideoPlayerProps)
         if src is not None:
@@ -5896,13 +6006,13 @@ class VideoPlayer(MUIComponentBase[VideoPlayerProps]):
 @dataclasses.dataclass
 class TooltipFlexBoxProps(MUIFlexBoxProps):
     title: str = ""
-    placement: Union[Undefined, _TooltipPlacement] = undefined
-    multiline: Union[Undefined, bool] = undefined
-    enterDelay: Union[Undefined, NumberType] = undefined
-    enterNextDelay: Union[Undefined, NumberType] = undefined
-    leaveDelay: Union[Undefined, NumberType] = undefined
-    arrow: Union[Undefined, bool] = undefined
-    followCursor: Union[Undefined, bool] = undefined
+    placement: Undefined | _TooltipPlacement = undefined
+    multiline: Undefined | bool = undefined
+    enterDelay: Undefined | NumberType = undefined
+    enterNextDelay: Undefined | NumberType = undefined
+    leaveDelay: Undefined | NumberType = undefined
+    arrow: Undefined | bool = undefined
+    followCursor: Undefined | bool = undefined
 
 
 class TooltipFlexBox(MUIContainerBase[TooltipFlexBoxProps, MUIComponentType]):
@@ -5914,7 +6024,7 @@ class TooltipFlexBox(MUIContainerBase[TooltipFlexBoxProps, MUIComponentType]):
     def __init__(
         self,
         title: str,
-        children: Optional[LayoutType] = None,
+        children: LayoutType | None = None,
     ) -> None:
         if children is not None and isinstance(children, Sequence):
             children = {str(i): v for i, v in enumerate(children)}
@@ -5935,24 +6045,24 @@ class TooltipFlexBox(MUIContainerBase[TooltipFlexBoxProps, MUIComponentType]):
 
 @dataclasses.dataclass
 class BreadcrumbsProps(MUIComponentBaseProps):
-    value: List[str] = dataclasses.field(default_factory=list)
-    expandText: Union[Undefined, str] = undefined
-    itemsAfterCollapse: Union[Undefined, int] = undefined
-    itemsBeforeCollapse: Union[Undefined, int] = undefined
-    maxItems: Union[Undefined, int] = undefined
-    separator: Union[Undefined, str] = undefined
-    typographyProps: Union[Undefined, TypographyProps] = undefined
-    underline: Union[Undefined, Literal["always", "hover", "none"]] = undefined
-    variant: Union[Undefined, _TypographyVarient] = undefined
-    muiColor: Union[Undefined, StdColorNoDefault] = undefined
-    muiLastColor: Union[Undefined, StdColorNoDefault] = undefined
+    value: list[str] = dataclasses.field(default_factory=list)
+    expandText: Undefined | str = undefined
+    itemsAfterCollapse: Undefined | int = undefined
+    itemsBeforeCollapse: Undefined | int = undefined
+    maxItems: Undefined | int = undefined
+    separator: Undefined | str = undefined
+    typographyProps: Undefined | TypographyProps = undefined
+    underline: Undefined | Literal["always", "hover", "none"] = undefined
+    variant: Undefined | _TypographyVarient = undefined
+    muiColor: Undefined | StdColorNoDefault = undefined
+    muiLastColor: Undefined | StdColorNoDefault = undefined
     # if keepHistoryPath is true, we will keep history path if current path is subpath of last path.
-    keepHistoryPath: Union[Undefined, bool] = undefined
+    keepHistoryPath: Undefined | bool = undefined
 
 
 class Breadcrumbs(MUIComponentBase[BreadcrumbsProps]):
 
-    def __init__(self, value: List[str]) -> None:
+    def __init__(self, value: list[str]) -> None:
         super().__init__(UIType.Breadcrumbs,
                          BreadcrumbsProps,
                          allowed_events=[FrontendEventType.Change.value])
@@ -5974,11 +6084,11 @@ class Breadcrumbs(MUIComponentBase[BreadcrumbsProps]):
 
     def state_change_callback(
             self,
-            value: List[str],
+            value: list[str],
             type: ValueType = FrontendEventType.Change.value):
         self.props.value = value
 
-    def get_sync_props(self) -> Dict[str, Any]:
+    def get_sync_props(self) -> dict[str, Any]:
         res = super().get_sync_props()
         res["value"] = self.props.value
         return res

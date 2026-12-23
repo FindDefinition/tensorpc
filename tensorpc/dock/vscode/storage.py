@@ -1,7 +1,7 @@
 from tensorpc.core import dataclass_dispatch
 from tensorpc.dock.constants import TENSORPC_APP_STORAGE_VSCODE_TRACE_PATH
 from tensorpc.dock.vscode.coretypes import VscodeTraceItem, VscodeTraceQueries, VscodeTraceQueryResult, VscodeBreakpoint
-import time 
+import time
 from typing import (TYPE_CHECKING, Any, AsyncGenerator, Awaitable, Callable,
                     Coroutine, Dict, Generic, Iterable, List, Optional, Set,
                     Tuple, Type, TypeVar, Union)
@@ -13,9 +13,9 @@ class AppVscodeState:
     """Sync vscode storage, no touch on app storage.
     """
     is_init: bool = False
-    breakpoint_dict: Dict[str, tuple[List[VscodeBreakpoint], int]] = dataclass_dispatch.field(default_factory=dict)
+    breakpoint_dict: dict[str, tuple[list[VscodeBreakpoint], int]] = dataclass_dispatch.field(default_factory=dict)
 
-    def set_workspace_breakpoints(self, workspace_uri: str, breakpoints: List[VscodeBreakpoint]):
+    def set_workspace_breakpoints(self, workspace_uri: str, breakpoints: list[VscodeBreakpoint]):
         self.is_init = True
         self.breakpoint_dict[workspace_uri] = (breakpoints, time.time_ns())
 
@@ -27,18 +27,18 @@ class AppDataStorageForVscodeBase:
     """Vscode can only interact with app, not component.
     so we store all vscode data in app.
     """
-    trace_trees: Dict[str, VscodeTraceItem] 
+    trace_trees: dict[str, VscodeTraceItem]
 
-    def add_or_update_trace_tree(self, key: str, items: List[VscodeTraceItem]):
+    def add_or_update_trace_tree(self, key: str, items: list[VscodeTraceItem]):
         self.trace_trees[key] = VscodeTraceItem("", items, "", -1, timestamp=time.time_ns(), rootKey=key)
 
     def remove_trace_tree(self, key: str):
         self.trace_trees.pop(key, None)
 
     def handle_vscode_trace_query(self, queries: VscodeTraceQueries) -> VscodeTraceQueryResult:
-        updates: List[VscodeTraceItem] = []
-        deleted: List[str] = []
-        all_query_ids = set()            
+        updates: list[VscodeTraceItem] = []
+        deleted: list[str] = []
+        all_query_ids = set()
         for query in queries.queries:
             assert not isinstance(query.timestamp, Undefined)
             assert not isinstance(query.rootKey, Undefined)
@@ -52,17 +52,17 @@ class AppDataStorageForVscodeBase:
         for k, v in self.trace_trees.items():
             if k not in all_query_ids:
                 updates.append(v)
-        return VscodeTraceQueryResult(updates, deleted)   
+        return VscodeTraceQueryResult(updates, deleted)
 
     def to_dict(self):
         res = as_dict_no_undefined(self)
         # don't save breakpoints
         res.pop("breakpoints")
         return res
-        
+
 @dataclass_dispatch.dataclass
 class AppDataStorageForVscode(AppDataStorageForVscodeBase):
-    async def add_or_update_trace_tree_with_update(self, key: str, items: List[VscodeTraceItem]):
+    async def add_or_update_trace_tree_with_update(self, key: str, items: list[VscodeTraceItem]):
         self.add_or_update_trace_tree(key, items)
         await self._update_vscode_storage()
 

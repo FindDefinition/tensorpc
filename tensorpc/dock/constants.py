@@ -65,4 +65,12 @@ TENSORPC_APP_STORAGE_VSCODE_TRACE_PATH = "__tensorpc_vscode_trace"
 
 TENSORPC_APP_ROOT_COMP = "R"
 
+# Fixed identity for standalone / single-app (no flow graph).
+TENSORPC_SINGLE_APP_GRAPH_ID = "single"
+TENSORPC_SINGLE_APP_NODE_ID = "app"
+
+# Frontend origins printed after `python -m tensorpc.dock.serve_app`.
+TENSORPC_SINGLE_APP_DEVFLOW_LOCAL = "http://localhost:3001/devflow"
+TENSORPC_SINGLE_APP_DEVFLOW_GH_PAGES = "https://finddefinition.github.io/devflow"
+
 TENSORPC_APP_DND_SRC_KEY = "uid"

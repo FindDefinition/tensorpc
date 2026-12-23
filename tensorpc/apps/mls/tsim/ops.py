@@ -11,7 +11,7 @@ class _ExtendBinOpType(enum.IntEnum):
     MAXIMUM = 0
     MINIMUM = 1
 
-def where(cond: SimTensor, x: Union[int, float, bool, SimTensor], y: Union[int, float, bool, SimTensor]):
+def where(cond: SimTensor, x: int | float | bool | SimTensor, y: int | float | bool | SimTensor):
     x_dtype = get_may_tensor_dtype(x)
     y_dtype = get_may_tensor_dtype(y)
     assert x_dtype == y_dtype, f"where(, x, y) dtype of x, y must be same, get {x_dtype.name} and {y_dtype.name}."
@@ -25,23 +25,23 @@ def where(cond: SimTensor, x: Union[int, float, bool, SimTensor], y: Union[int, 
         final_shape = np.broadcast_shapes(*shapes)
         return dataclasses.replace(cond, dtype=x_dtype, shape=list(final_shape))
     if isinstance(x, SimTensor):
-        assert x.storage is not None 
-        x_data = x.storage.data 
+        assert x.storage is not None
+        x_data = x.storage.data
     else:
-        x_data = x 
+        x_data = x
     if isinstance(y, SimTensor):
-        assert y.storage is not None 
-        y_data = y.storage.data 
+        assert y.storage is not None
+        y_data = y.storage.data
     else:
-        y_data = y 
+        y_data = y
     # print("WHERE DEBUG", x_data, y_data)
 
     res_data = np.where(cond.storage.data, x_data, y_data).astype(x_dtype.to_numpy_dtype())
     res_storage = dataclasses.replace(cond.storage, data=res_data)
     return dataclasses.replace(cond, dtype=DTypeEnum.from_numpy_dtype(res_data.dtype), shape=list(res_data.shape), storage=res_storage)
 
-def _extend_bin_op(type: _ExtendBinOpType, x: Union[int, float, bool, SimTensor], y: Union[int, float, bool, SimTensor]):
-    tgt_simten: Optional[SimTensor] = None
+def _extend_bin_op(type: _ExtendBinOpType, x: int | float | bool | SimTensor, y: int | float | bool | SimTensor):
+    tgt_simten: SimTensor | None = None
     if isinstance(x, SimTensor):
         if x.storage is None:
             if isinstance(y, SimTensor):
@@ -49,25 +49,25 @@ def _extend_bin_op(type: _ExtendBinOpType, x: Union[int, float, bool, SimTensor]
             # use add for dtype and shape inference
             return x._binary_base(y, BinOpType.ADD, False, False)
         tgt_simten = x
-        x_data = x.storage.data 
+        x_data = x.storage.data
     else:
-        x_data = x 
+        x_data = x
     if isinstance(y, SimTensor):
         if y.storage is None:
             if isinstance(x, SimTensor):
                 assert x.storage is None, "If y is SimTensor without storage, x must also be SimTensor without storage."
             # use add for dtype and shape inference
             return y._binary_base(x, BinOpType.ADD, True, False)
-        y_data = y.storage.data 
+        y_data = y.storage.data
         tgt_simten = y
     else:
-        y_data = y 
+        y_data = y
     if type == _ExtendBinOpType.MAXIMUM:
         res_data = np.maximum(x_data, y_data)
     else:
         res_data = np.minimum(x_data, y_data)
     if tgt_simten is not None:
-        assert tgt_simten.storage is not None 
+        assert tgt_simten.storage is not None
         if not isinstance(res_data, np.ndarray):
             # np maximum return scalar if all operand is scalar
             res_data = np.array(res_data)
@@ -76,11 +76,11 @@ def _extend_bin_op(type: _ExtendBinOpType, x: Union[int, float, bool, SimTensor]
     else:
         return res_data.item()
 
-def maximum(x: Union[int, float, bool, SimTensor], y: Union[int, float, bool, SimTensor]):
+def maximum(x: int | float | bool | SimTensor, y: int | float | bool | SimTensor):
     return _extend_bin_op(_ExtendBinOpType.MAXIMUM, x, y)
 
-def minimum(x: Union[int, float, bool, SimTensor], y: Union[int, float, bool, SimTensor]):
+def minimum(x: int | float | bool | SimTensor, y: int | float | bool | SimTensor):
     return _extend_bin_op(_ExtendBinOpType.MINIMUM, x, y)
 
-def clamp(x: SimTensor, min: Union[int, float, SimTensor], max: Union[int, float, SimTensor]) -> SimTensor:
+def clamp(x: SimTensor, min: int | float | SimTensor, max: int | float | SimTensor) -> SimTensor:
     return maximum(minimum(x, max), min)

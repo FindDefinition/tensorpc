@@ -71,7 +71,7 @@ def _get_flow_css(use_multiple_handle_node: bool):
 
 @dataclasses.dataclass
 class ExpandState:
-    expanded: List[str]
+    expanded: list[str]
 
 ELK_FILE_RESOURCE_KEY = "flow_elk.json"
 
@@ -94,10 +94,10 @@ class TabType(enum.Enum):
 class PytorchModuleViewer(mui.FlexBox):
 
     def __init__(self,
-                 external_submodule_id: Optional[str] = None,
-                 external_module: Optional[torch.nn.Module] = None,
-                 external_pth_flow: Optional[PytorchFlowOutput] = None,
-                 external_ftree_id: Optional[str] = None,
+                 external_submodule_id: str | None = None,
+                 external_module: torch.nn.Module | None = None,
+                 external_pth_flow: PytorchFlowOutput | None = None,
+                 external_ftree_id: str | None = None,
                  max_nested_depth: int = 4,
                  *,
                  _nested_depth: int = 0):
@@ -113,7 +113,7 @@ class PytorchModuleViewer(mui.FlexBox):
         self._info_container = mui.VBox([]).prop(padding="5px", width="100%",
                                                         height="100%",
                                                         overflow="auto")
-        
+
         self._args_tree = BasicObjectTree(use_fast_tree=True, clear_data_when_unmount=True).prop(flex=1)
         self._args_container = mui.VBox([self._args_tree]).prop(padding="5px", width="100%",
                                                         height="100%",
@@ -122,7 +122,7 @@ class PytorchModuleViewer(mui.FlexBox):
         self._dbg_container = mui.VBox([self._debug_json_tree]).prop(padding="5px", width="100%",
                                                         height="100%",
                                                         overflow="auto")
-        
+
         self._stack_trace_container = mui.VBox([]).prop(padding="5px", width="100%",
                                                         height="100%",
                                                         overflow="auto",
@@ -274,14 +274,14 @@ class PytorchModuleViewer(mui.FlexBox):
 
         self._external_ftree_id = external_ftree_id
         self._external_submodule_id = external_submodule_id
-        self._toplevel_pth_flow: Optional[PytorchFlowOutput] = None
-        self._toplevel_module: Optional[torch.nn.Module] = None
+        self._toplevel_pth_flow: PytorchFlowOutput | None = None
+        self._toplevel_module: torch.nn.Module | None = None
         if external_pth_flow is not None and external_submodule_id is not None and external_module is not None:
             self._toplevel_pth_flow = external_pth_flow
             self._toplevel_module = external_module
 
-        self._cur_graph_metadata: Optional[PytorchFlowOutputPartial] = None
-        self._current_state: Optional[ExpandState] = None
+        self._cur_graph_metadata: PytorchFlowOutputPartial | None = None
+        self._current_state: ExpandState | None = None
         self._layout_use_elk = True
 
         self._torch_util_path = Path(torch.utils.__file__).parent.resolve()
@@ -382,7 +382,7 @@ class PytorchModuleViewer(mui.FlexBox):
 
     async def _module_tree_select(self, module_uid_to_sel: str):
         if self._cur_graph_metadata is not None:
-            selections: List[str] = []
+            selections: list[str] = []
             for k, v in self._cur_graph_metadata.node_id_to_data.items():
                 module_id = v.module_id
                 # TODO we don't clear node_id_to_data when create subflow. should we clear?
@@ -397,13 +397,13 @@ class PytorchModuleViewer(mui.FlexBox):
                                           keep_zoom=True,
                                           duration=200)
 
-    async def _set_graph_node_edges_and_layout(self, nodes: List[flowui.Node], edges: List[flowui.Edge], fit_view: bool = False):
+    async def _set_graph_node_edges_and_layout(self, nodes: list[flowui.Node], edges: list[flowui.Edge], fit_view: bool = False):
         if self._layout_use_elk:
             await self.graph.set_flow_and_do_elk_layout(nodes, edges, self._elk_cfg_dialog.config, fit_view=fit_view)
         else:
             await self.graph.set_flow_and_do_dagre_layout(nodes, edges, self._dagre_cfg_dialog.config, fit_view=fit_view)
 
-    async def _node_tree_select(self, node_ids: List[str]):
+    async def _node_tree_select(self, node_ids: list[str]):
         if self._cur_graph_metadata is not None:
             await self.graph.locate_nodes(node_ids,
                                           keep_zoom=True,
@@ -453,7 +453,7 @@ class PytorchModuleViewer(mui.FlexBox):
                     external_submodule_id=module_id,
                     external_module=self._toplevel_module,
                     external_pth_flow=self._toplevel_pth_flow,
-                    external_ftree_id=ftree_id, 
+                    external_ftree_id=ftree_id,
                     max_nested_depth=self._max_nested_depth,
                     _nested_depth=self._nested_depth + 1)
                 await self._subflow_dialog.set_new_layout([
@@ -498,12 +498,12 @@ class PytorchModuleViewer(mui.FlexBox):
 
     async def export_module_to_flow(self,
                                     module: torch.nn.Module,
-                                    args: Tuple[Any, ...],
-                                    kwargs: Optional[Dict[str, Any]] = None,
+                                    args: tuple[Any, ...],
+                                    kwargs: dict[str, Any] | None = None,
                                     strict: bool = True,
                                     for_training: bool = False,
                                     verbose: bool = False,
-                                    external_program: Optional[torch.export.ExportedProgram] = None):
+                                    external_program: torch.export.ExportedProgram | None = None):
         if self.is_external_mode:
             raise ValueError("Cannot export module to flow in external mode")
         t = time.time()
@@ -512,7 +512,7 @@ class PytorchModuleViewer(mui.FlexBox):
             gm = module
         elif external_program is not None:
             gm = external_program
-        else: 
+        else:
             with torch.device("meta"):
                 mod_meta = module.to("meta")
                 LOGGER.warning(f"Start export {mod_qname}")
@@ -529,7 +529,7 @@ class PytorchModuleViewer(mui.FlexBox):
         self._toplevel_pth_flow = pth_flow
         await self._init_set_exported_flow(pth_flow, module)
         return gm
-        
+
     async def _on_node_contextmenu(self, data, pth_flow: PytorchFlowOutput,
                                    state: ExpandState):
         item_id = data["itemId"]
@@ -587,7 +587,7 @@ class PytorchModuleViewer(mui.FlexBox):
                                 parts.insert(0, "")
                             uid_obj = UniqueTreeIdForTree.from_parts(
                                 ["root", *parts]).uid_encoded
-                                
+
                             await self._module_tree.expand_uid(
                                 uid_obj, lazy_expand_event=False)
                             await self._info_container.set_new_layout([])
@@ -601,7 +601,7 @@ class PytorchModuleViewer(mui.FlexBox):
                     await self._on_tree_item_button_click(
                         node_meta.ftree_id, "subflow", is_ftree_id=True)
 
-    def _get_shape_type_from_raw(self, raw: Any) -> Tuple[str, List[int]]:
+    def _get_shape_type_from_raw(self, raw: Any) -> tuple[str, list[int]]:
         if type(raw).__name__ == "FakeTensor":
             shape = list(raw.shape)
             type_str = "Tensor"
@@ -621,20 +621,20 @@ class PytorchModuleViewer(mui.FlexBox):
     async def _set_stacktrace_tab(self, stack_trace_str: str, is_merged_node: bool):
         # parse python stack trace to format: List[Tuple[(path, lineno), stmts]]
         stack_trace = parse_python_traceback(stack_trace_str, self._stacktrace_path_validator)
-        stacktrace_layouts: List[Union[mui.MUIComponentBase, mui.MUIContainerBase]] = []
+        stacktrace_layouts: list[mui.MUIComponentBase | mui.MUIContainerBase] = []
         if is_merged_node:
             stacktrace_layouts.append(mui.Markdown("> Stack trace of first child node."))
         for (path, lineno), lines in stack_trace:
             # keep last three parts of path
             path_last_three_parts = Path(path).parts[-3:]
             path_short = os.path.join(*path_last_three_parts)
-            link = mui.Link(f"{path_short}:{lineno}").prop(isButton=True, href=mui.undefined, 
+            link = mui.Link(f"{path_short}:{lineno}").prop(isButton=True, href=mui.undefined,
                 textOverflow="ellipsis", overflow="hidden", whiteSpace="nowrap", variant="caption")
             link.event_click.on(partial(appctx.copy_text_to_clipboard, f"{path}:{lineno}"))
             stacktrace_layouts.append(mui.TooltipFlexBox(f"Copy (click): {path}:{lineno}", [
                 link,
             ]).prop(enterDelay=500))
-            md_lines: List[str] = []
+            md_lines: list[str] = []
             if lines:
                 md_lines.append("```")
                 for line in lines:
@@ -660,19 +660,19 @@ class PytorchModuleViewer(mui.FlexBox):
                 return f"u{dtype.itemsize * 8}"
 
     def _get_node_io_layouts(self, node_id: str):
-        layouts: List[Union[mui.MUIComponentBase, mui.MUIContainerBase]] = []
+        layouts: list[mui.MUIComponentBase | mui.MUIContainerBase] = []
         if self._cur_graph_metadata is not None:
             inp_handle_to_edges = self._cur_graph_metadata.node_id_to_inp_handle_to_edges[node_id]
             out_handle_to_edges = self._cur_graph_metadata.node_id_to_out_handle_to_edges[node_id]
             for i, handle_to_edges in enumerate([inp_handle_to_edges, out_handle_to_edges]):
-                btns: List[mui.Button] = []
+                btns: list[mui.Button] = []
                 for handle, edges in handle_to_edges.items():
                     # print(handle, len(edges))
                     for edge in edges:
                         # print(edge.id, edge.source, edge.target)
                         edge_data = self._cur_graph_metadata.edge_id_to_data.get(edge.id)
                         if edge_data is not None:
-                            raw = edge_data.raw 
+                            raw = edge_data.raw
                             type_str = ""
                             type_str, shape = self._get_shape_type_from_raw(
                                 raw)
@@ -699,8 +699,8 @@ class PytorchModuleViewer(mui.FlexBox):
 
     def _get_node_desp_layouts(self, data: PytorchNodeMeta, module_id_str: str, module: torch.nn.Module):
         qname = data.module_qname
-        assert qname is not None 
-        layouts: List[Union[mui.MUIComponentBase, mui.MUIContainerBase]] = []
+        assert qname is not None
+        layouts: list[mui.MUIComponentBase | mui.MUIContainerBase] = []
         copy_data = None
         try:
             if compat.Python3_13AndLater:
@@ -741,7 +741,7 @@ class PytorchModuleViewer(mui.FlexBox):
         is_container = is_seq or is_module_list or is_module_dict
         recurse = qname.startswith("torch.") and not is_container
         # official torch module
-        param_md_lines: List[str] = []
+        param_md_lines: list[str] = []
         for name, param in module.named_parameters(recurse=recurse):
             shape_str = ",".join(map(str, param.shape))
             param_md_lines.append(
@@ -754,7 +754,7 @@ class PytorchModuleViewer(mui.FlexBox):
             layouts.append(mui.Divider())
             layouts.append(
                 mui.Markdown("\n".join(param_md_lines)))
-            
+
         return layouts
 
     async def _on_selection_change(self, ev: flowui.EventSelection):
@@ -763,10 +763,10 @@ class PytorchModuleViewer(mui.FlexBox):
             if self._cur_graph_metadata is not None:
                 node = self._cur_graph_metadata.id_to_nodes[node_id]
                 node_json = as_dict_no_undefined(node)
-                inp_edges: List[flowui.Edge] = []
+                inp_edges: list[flowui.Edge] = []
                 for edges in self._cur_graph_metadata.node_id_to_inp_handle_to_edges[node_id].values():
                     inp_edges.extend(edges)
-                out_edges: List[flowui.Edge] = []
+                out_edges: list[flowui.Edge] = []
                 for edges in self._cur_graph_metadata.node_id_to_out_handle_to_edges[node_id].values():
                     out_edges.extend(edges)
                 await self._debug_json_tree.write({
@@ -781,7 +781,7 @@ class PytorchModuleViewer(mui.FlexBox):
                     tab_is_empty = {x.value: False for x in TabType}
                     node = self._cur_graph_metadata.id_to_nodes[node_id]
                     data = self._cur_graph_metadata.node_id_to_data[node_id]
-                    layouts: List[Union[mui.MUIComponentBase, mui.MUIContainerBase]] = []
+                    layouts: list[mui.MUIComponentBase | mui.MUIContainerBase] = []
                     module_id = data.module_id
                     qname = data.module_qname
                     if data.additional_args is not None and len(data.additional_args) > 0:
@@ -802,7 +802,7 @@ class PytorchModuleViewer(mui.FlexBox):
                             out = data.output_desps[0]
                             type_str, shape = self._get_shape_type_from_raw(
                                 out)
-                            
+
                             if not isinstance(node.data, mui.Undefined) and not isinstance(node.data.label, mui.Undefined):
                                 if type_str == "Tensor":
                                     dtype_shortcut = self._dtype_shortcut(out.dtype)
@@ -848,8 +848,8 @@ class PytorchModuleViewer(mui.FlexBox):
                     else:
                         if tab_is_empty[self._tabs.props.value]:
                             await self._tabs.set_value(TabType.INFO.value)
-                    return 
-            
+                    return
+
                     # print(data)
         elif ev.edges and len(ev.edges) == 1:
             edge_id = ev.edges[0]
@@ -878,7 +878,7 @@ class PytorchModuleViewer(mui.FlexBox):
 
     def _elk_format_download(self, req: mui.FileResourceRequest):
         if self._cur_graph_metadata is not None:
-            nodes = self._cur_graph_metadata.nodes 
+            nodes = self._cur_graph_metadata.nodes
             edges = self._cur_graph_metadata.edges
             elk = {
                 "id": "root",
@@ -969,4 +969,4 @@ class PytorchModuleViewer(mui.FlexBox):
 
 
     async def _on_dagre_layout_with_cfg(self, cfg_ev: ConfigDialogEvent[flowui.DagreLayoutOptions]):
-        await self.graph.do_dagre_layout(cfg_ev.cfg) 
+        await self.graph.do_dagre_layout(cfg_ev.cfg)

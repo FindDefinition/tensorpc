@@ -1,5 +1,5 @@
 from types import ModuleType
-from typing import Any, Callable, ClassVar, Optional, Type, Union, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Callable, ClassVar, Optional, Type, Union, TypeVar, cast, get_origin
 
 from tensorpc.core.annolib import DataclassType
 import tensorpc.core.dataclass_dispatch as dataclasses
@@ -8,61 +8,67 @@ import dataclasses
 
 from tensorpc.core.pfl.constants import PFL_BUILTIN_PROXY_INIT_FN
 
-
 @dataclasses.dataclass
 class StdRegistryItem:
-    dcls: Union[Type[DataclassType], Callable]
+    dcls: type[DataclassType] | Callable
     mapped_name: str
-    mapped: Optional[Union[ModuleType, Type, Callable]] = None
+    mapped: ModuleType | type | Callable | None = None
     # if backend is None, it means all backends share this item
-    backend: Optional[str] = "js"
+    backend: str | None = "js"
     is_temp: bool = False
     is_func: bool = False
     is_builtin: bool = False
     # if a dataclass can't be created from auto-generated dataclass __init__ in pfl, we must set this.
+    # PFLCall then rejects Type(...) for that stdlib dataclass.
     disable_dcls_ctor: bool = False
-    namespace_aliases: dict[str, Type[DataclassType]] = dataclasses.field(
+    namespace_aliases: dict[str, type[DataclassType]] = dataclasses.field(
         default_factory=dict)
     # used to register some system std function used in decorator (disable type check)
     _internal_disable_type_check: bool = False
     # only available in dcls.
-    partial_constexpr_fields: Optional[set[str]] = None
+    partial_constexpr_fields: set[str] | None = None
     # wben some args is constexpr in constructor,
     # we can create a partial-constexpr dataclass.
-    constexpr_infer: Optional[Callable[..., Any]] = None
+    constexpr_infer: Callable[..., Any] | None = None
+    is_compiler_fn: bool = False
 
 
 T = TypeVar("T")
 
 
+def _is_classvar_annotation(anno: Any) -> bool:
+    return anno is ClassVar or get_origin(anno) is ClassVar
+
+
 class StdRegistry:
 
     def __init__(self):
-        self.global_dict: dict[tuple[str, Optional[str]], StdRegistryItem] = {}
-        self._mapped_backend_to_item: dict[tuple[Any, Optional[str]], StdRegistryItem] = {}
-        self._type_backend_to_item: dict[tuple[Any, Optional[str]], StdRegistryItem] = {}
+        self.global_dict: dict[tuple[str, str | None], StdRegistryItem] = {}
+        self._mapped_backend_to_item: dict[tuple[Any, str | None], StdRegistryItem] = {}
+        self._type_backend_to_item: dict[tuple[Any, str | None], StdRegistryItem] = {}
         self._type_to_item: dict[Any, StdRegistryItem] = {}
 
     def register(
         self,
         func=None,
         *,
-        mapped_name: Optional[str] = None,
-        mapped: Optional[Union[ModuleType, Type, Callable]] = None,
-        backend: Optional[str] = "js",
-        backend_cfg: Optional[dict[str, tuple[str, Optional[Union[ModuleType, Type, Callable]]]]] = None,
+        mapped_name: str | None = None,
+        mapped: ModuleType | type | Callable | None = None,
+        backend: str | None = "js",
+        backend_cfg: dict[str, tuple[str, ModuleType | type | Callable | None]] | None = None,
         disable_dcls_ctor: bool = False,
-        partial_constexpr_fields: Optional[set[str]] = None,
-        constexpr_infer: Optional[Callable[..., Any]] = None,
+        partial_constexpr_fields: set[str] | None = None,
+        constexpr_infer: Callable[..., Any] | None = None,
         _internal_disable_type_check: bool = False,
         _is_register_builtin_proxy: bool = False,
+        is_compiler_fn: bool = False,
     ):
 
         def wrapper(func: T) -> T:
-                
-            backends: list[Optional[str]] = []
+
+            backends: list[str | None] = []
             mapped_names: list[str] = []
-            mappeds: dict[Optional[str], Union[ModuleType, Type, Callable]] = {}
+            mappeds: dict[str | None, ModuleType | type | Callable] = {}
             if backend_cfg is not None:
                 for backend_, (mapped_name_, mapped_) in backend_cfg.items():
                     backends.append(backend_)
@@ -77,7 +83,7 @@ class StdRegistry:
                     mappeds = {backend: mapped}
                 else:
                     mappeds = {}
-            namespace_aliases: dict[str, Type[DataclassType]] = {}
+            namespace_aliases: dict[str, type[DataclassType]] = {}
             if _is_register_builtin_proxy:
                 assert inspect.isclass(func) and dataclasses.is_dataclass(func), "builtin only support class (dataclass)"
                 init_fn = inspect.getattr_static(func, PFL_BUILTIN_PROXY_INIT_FN, None)
@@ -93,7 +99,7 @@ class StdRegistry:
                     # iterate class vars of this dataclasses since we use it as namespace alias.
                     # the value of classvar must be registered dataclass.
                     for attr, cls in inspect.get_annotations(func).items():
-                        if cls is ClassVar:
+                        if _is_classvar_annotation(cls):
                             value = getattr(func, attr)
                             if inspect.isclass(
                                 value
@@ -103,18 +109,18 @@ class StdRegistry:
                                 ) and dataclasses.is_dataclass(
                                     value
                                 ), "classvar (used as namespace alias) must be a dataclass class"
-                                registered_item = self.get_item_by_dcls(value)
+                                registered_item = self.get_item_by_key(value)
                                 if registered_item is None:
                                     raise ValueError(
                                         f"ClassVar {attr} of {func.__name__} must be registered as a std object."
                                     )
-                                namespace_aliases[attr] = cast(Type[DataclassType],
+                                namespace_aliases[attr] = cast(type[DataclassType],
                                                             registered_item.dcls)
                 else:
                     assert partial_constexpr_fields is None
             for backend_, mapped_name_ in zip(backends, mapped_names):
                 if not mappeds:
-                    mapped_ = None 
+                    mapped_ = None
                 else:
                     mapped_ = mappeds[backend_]
                 assert mapped_name_ is not None
@@ -134,6 +140,7 @@ class StdRegistry:
                     constexpr_infer=constexpr_infer,
                     is_builtin=_is_register_builtin_proxy,
                     _internal_disable_type_check=_internal_disable_type_check,
+                    is_compiler_fn=is_compiler_fn,
                 )
 
                 if mapped is not None:
@@ -162,17 +169,27 @@ class StdRegistry:
     def get_item_by_key(
         self,
         type_or_fn: Any,
-    ) -> Optional[StdRegistryItem]:
+    ) -> StdRegistryItem | None:
         return self._type_to_item.get(type_or_fn, None)
+
+    def _backend_matches(self, item_backend: str | None, backend: str) -> bool:
+        return item_backend is None or item_backend == backend
+
+    def is_registered_type(self, ty: Any, backend: str) -> bool:
+        if (ty, backend) in self._type_backend_to_item:
+            return True
+        if (ty, None) in self._type_backend_to_item:
+            return True
+        return False
 
     def get_item_by_dcls(
         self,
         dcls: Any,
         backend: str = "js",
-    ) -> Optional[StdRegistryItem]:
+    ) -> StdRegistryItem | None:
         check_items = self.global_dict
         for _, item in check_items.items():
-            if item.backend is not None and item.backend != backend:
+            if not self._backend_matches(item.backend, backend):
                 continue
             if item.dcls is dcls:
                 return item
@@ -185,12 +202,12 @@ class StdRegistry:
         mapped_type: Any,
         backend: str = "js",
         _builtin_only: bool = False
-    ) -> Optional[StdRegistryItem]:
+    ) -> StdRegistryItem | None:
         check_items = self.global_dict
         for _, item in check_items.items():
             if _builtin_only and not item.is_builtin:
                 continue
-            if item.backend is not None and item.backend != backend:
+            if not self._backend_matches(item.backend, backend):
                 continue
             if item.mapped is not None and item.mapped is mapped_type:
                 return item
@@ -200,7 +217,7 @@ class StdRegistry:
         self,
         mapped_type: Any,
         backend: str = "js",
-    ) -> Optional[StdRegistryItem]:
+    ) -> StdRegistryItem | None:
         return self.get_dcls_item_by_mapped_type(
             mapped_type,
             backend=backend,
@@ -213,13 +230,13 @@ STD_REGISTRY = StdRegistry()
 def register_pfl_std(
     func=None,
     *,
-    mapped_name: Optional[str] = None,
-    mapped: Optional[Union[ModuleType, Type, Callable]] = None,
-    backend: Optional[str] = "js",
-    backend_cfg: Optional[dict[str, tuple[str, Optional[Union[ModuleType, Type, Callable]]]]] = None,
+    mapped_name: str | None = None,
+    mapped: ModuleType | type | Callable | None = None,
+    backend: str | None = "js",
+    backend_cfg: dict[str, tuple[str, ModuleType | type | Callable | None]] | None = None,
     disable_dcls_ctor: bool = False,
-    partial_constexpr_fields: Optional[set[str]] = None,
-    constexpr_infer: Optional[Callable[..., Any]] = None,
+    partial_constexpr_fields: set[str] | None = None,
+    constexpr_infer: Callable[..., Any] | None = None,
     _internal_disable_type_check: bool = False,
 ):
     return STD_REGISTRY.register(
@@ -236,10 +253,10 @@ def register_pfl_std(
 def register_pfl_builtin_proxy(
     func=None,
     *,
-    mapped_name: Optional[str] = None,
-    mapped: Optional[Union[ModuleType, Type, Callable]] = None,
-    backend: Optional[str] = "js",
-    backend_cfg: Optional[dict[str, tuple[str, Optional[Union[ModuleType, Type, Callable]]]]] = None,
+    mapped_name: str | None = None,
+    mapped: ModuleType | type | Callable | None = None,
+    backend: str | None = "js",
+    backend_cfg: dict[str, tuple[str, ModuleType | type | Callable | None]] | None = None,
     _internal_disable_type_check: bool = False,
 ):
     return STD_REGISTRY.register(
@@ -251,32 +268,22 @@ def register_pfl_builtin_proxy(
         _internal_disable_type_check=_internal_disable_type_check,
         _is_register_builtin_proxy=True)
 
-# compile-time system functions
-@register_pfl_std(mapped_name="compiler_print_type", backend=None)
-def compiler_print_type(x: Any) -> Any:
-    raise NotImplementedError("can't be called directly.")
+ALL_COMPILE_TIME_FUNCS: set[Callable] = set()
 
 
-@register_pfl_std(mapped_name="compiler_print_metadata", backend=None)
-def compiler_print_metadata(x: Any) -> Any:
-    raise NotImplementedError("can't be called directly.")
+def register_pfl_compiler_func(
+    func=None,
+    *,
+    mapped_name: str | None = None,
+    mapped: ModuleType | type | Callable | None = None,
+):
 
-@register_pfl_std(mapped_name="compiler_isinstance", backend=None, mapped=isinstance)
-def compiler_isinstance(x: Any, cls: Any) -> bool:
-    raise NotImplementedError("can't be called directly.")
+    return STD_REGISTRY.register(
+        func,
+        mapped=mapped,
+        mapped_name=mapped_name,
+        backend=None,
+        is_compiler_fn=True)
 
-@register_pfl_std(mapped_name="compiler_remove_optional", backend=None)
-def compiler_remove_optional(x: Any) -> Any:
-    raise NotImplementedError("can't be called directly.")
 
-@register_pfl_std(mapped_name="compiler_cast", backend=None, mapped=cast)
-def compiler_cast(x: Any, cls: Any) -> Any:
-    raise NotImplementedError("can't be called directly.")
 
-ALL_COMPILE_TIME_FUNCS = {
-    compiler_print_type,
-    compiler_print_metadata,
-    compiler_isinstance,
-    compiler_remove_optional,
-    compiler_cast,
-}

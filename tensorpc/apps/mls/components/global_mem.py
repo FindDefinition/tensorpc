@@ -5,7 +5,7 @@ from tensorpc.core.datamodel.draft import DraftBase
 from tensorpc.dock import mui, three, plus, appctx, mark_create_layout
 from tensorpc.core import dataclass_dispatch as dataclasses, pfl
 import numpy as np
-from typing import Any, Optional, Union 
+from typing import Any, Optional, Union
 from tensorpc.dock.components.plus.hud.minimap import MinimapModel
 from tensorpc.dock.components.three.event import KeyboardHoldEvent, PointerEvent
 from tensorpc.core.pfl.backends.js import ColorUtil, Math, MathUtil
@@ -25,20 +25,20 @@ FONTSIZE_WIDTH_APPROX = 0.7
 @dataclasses.dataclass(kw_only=True, config=dataclasses.PyDanticConfigForAnyObject)
 class MatrixBase:
     name: str
-    width: float 
+    width: float
     height: float
-    widthVis: float 
+    widthVis: float
     heightVis: float
-    # for autolayout 
-    widthLayout: float 
+    # for autolayout
+    widthLayout: float
     heightLayout: float
 
     # tensor is always converted to a matrix, this store the shape of the tensor.
     shape: list[int]
     # vis layers
     # [N，2] aabb
-    persist_fill_pos: Optional[np.ndarray] = None
-    persist_fill_color: Optional[np.ndarray] = None
+    persist_fill_pos: np.ndarray | None = None
+    persist_fill_color: np.ndarray | None = None
 
     # if height is too small, we scale height to get better visibility.
     height_scale: float = 1.0
@@ -70,21 +70,21 @@ def _get_matrix_shape_from_tensor_shape(tensor_shape: Sequence[int]):
 @dataclasses.dataclass(kw_only=True, config=dataclasses.PyDanticConfigForAnyObject)
 class Matrix(MatrixBase):
     # vis data
-    offsetX: float 
+    offsetX: float
     offsetY: float
-    data: Optional[np.ndarray] = None 
+    data: np.ndarray | None = None
     # vis layers
-    temp_fill_pos: Optional[np.ndarray] = None
-    temp_fill_color: Optional[np.ndarray] = None
+    temp_fill_pos: np.ndarray | None = None
+    temp_fill_color: np.ndarray | None = None
 
     # [N, 2] segments
-    persist_aabb_line_pos: Optional[np.ndarray] = None
-    persist_aabb_line_size: Optional[np.ndarray] = None
+    persist_aabb_line_pos: np.ndarray | None = None
+    persist_aabb_line_size: np.ndarray | None = None
 
-    temp_aabb_line_pos: Optional[np.ndarray] = None
-    temp_aabb_line_size: Optional[np.ndarray] = None
-    
-    temp_mask_pos: Optional[np.ndarray] = None
+    temp_aabb_line_pos: np.ndarray | None = None
+    temp_aabb_line_size: np.ndarray | None = None
+
+    temp_mask_pos: np.ndarray | None = None
     # currently impossible to use datamodel to control uniforms of shader.
     # temp_mask_color1: str = "sliver"
     # temp_mask_color2: str = "gray"
@@ -92,13 +92,13 @@ class Matrix(MatrixBase):
     # temp_mask_opacity2: float = 0.1
 
 
-    linePosX: Optional[float] = None
-    linePosY: Optional[float] = None
+    linePosX: float | None = None
+    linePosY: float | None = None
     fontSize: float = 3
     selected: bool = False
     hovered: bool = False
 
-    @classmethod 
+    @classmethod
     def empty(cls):
         return cls(
             name="",
@@ -109,20 +109,20 @@ class Matrix(MatrixBase):
             widthLayout=1,
             heightLayout=1,
             shape=[1, 1],
-            offsetX=0.0, 
+            offsetX=0.0,
             offsetY=0.0,
         )
 
 
-    @classmethod 
+    @classmethod
     def from_array(cls, name: str, arr: np.ndarray, padding: int = 2, transposed: bool = False, label_with_shape: bool = True):
         return cls.from_shape(name, list(arr.shape), padding, transposed, label_with_shape)
 
-    @classmethod 
+    @classmethod
     def from_shape(cls, name: str, shape: list[int], padding: int = 2, transposed: bool = False, label_with_shape: bool = True):
         shape = _get_matrix_shape_from_tensor_shape(shape)
         raw_shape = shape
-        width = shape[1] 
+        width = shape[1]
         height = shape[0]
         assert width * height <= MAX_MATRIX_SIZE, f"Matrix size {width}x{height} exceeds maximum size {MAX_MATRIX_SIZE}"
         res = cls(
@@ -144,7 +144,7 @@ class Matrix(MatrixBase):
         res.widthLayout = layout_w
         res.heightLayout = layout_h
         res.fontSize = min(max(1 + padding, layout_w / desc_length), layout_h)
-        return res 
+        return res
 
     def get_desc_length(self, label_with_shape: bool):
         if not label_with_shape:
@@ -162,7 +162,7 @@ class Matrix(MatrixBase):
         self.linePosX = (idx_x + 0.5) - self.width / 2
         self.linePosY = ((-(idx_y + 0.5)) + self.height / 2) * self.height_scale
 
-    @staticmethod 
+    @staticmethod
     def get_value_pos_and_color_gray(tensor: np.ndarray, height_scale: float = 1.0, transposed: bool = False):
         shape = _get_matrix_shape_from_tensor_shape(tensor.shape)
         mat = tensor.reshape(shape)
@@ -188,7 +188,7 @@ class Matrix(MatrixBase):
         mat_flat = mat.flatten()
         color_res = np.zeros((mat_flat.size, 3), dtype=np.float32)
         if mat_max != mat_min:
-            
+
             mat_flat = (mat_flat - mat_min) / (mat_max - mat_min)
             color_res[:, 0] = mat_flat  # R
             color_res[:, 1] = mat_flat  # G
@@ -198,13 +198,13 @@ class Matrix(MatrixBase):
             color_res[:, 1] = 0.5  # G
             color_res[:, 2] = 0.5  # B
         if mat_no_inf_nan.size != mat_flat.size:
-            # has mask 
+            # has mask
             mask_pos = fill_pos[~mat_no_inf_nan_mask]
         else:
             mask_pos = None
         return fill_pos[mat_no_inf_nan_mask], color_res[mat_no_inf_nan_mask], mask_pos
 
-    def get_global_fill(self, global_key: str, inds: np.ndarray, is_persist: bool = True, color_advance: Optional[np.ndarray] = None):
+    def get_global_fill(self, global_key: str, inds: np.ndarray, is_persist: bool = True, color_advance: np.ndarray | None = None):
         inds_flat = inds.reshape(-1).astype(np.float32)
         fill_pos_x = (inds_flat % self.width) + 0.5 - self.width / 2
         fill_pos_y = (np.floor(inds_flat / self.width) + 0.5 - self.height / 2)
@@ -230,7 +230,7 @@ class GlobalMemoryModel:
     matrices: dict[str, Matrix]
     minimap: plus.hud.MinimapModel
     autolayout_width: float = -1
-    @staticmethod 
+    @staticmethod
     def empty():
         return GlobalMemoryModel(
             matrices={},
@@ -418,9 +418,9 @@ class MatrixPanel(three.Group):
             """).prop(transparent=True),
         ]).prop(position=(0, 0, int(GlobalMemLayers.TEMP_MASK)))
 
-        self._persist_lines = three.Line(lines_empty).prop(position=(0, 0, int(GlobalMemLayers.PERSIST_LINE)), 
+        self._persist_lines = three.Line(lines_empty).prop(position=(0, 0, int(GlobalMemLayers.PERSIST_LINE)),
             color="green", lineWidth=1, opacity=0.7, segments=True, variant="aabb")
-        self._temp_lines = three.Line(lines_empty).prop(position=(0, 0, int(GlobalMemLayers.TEMP_LINE)), 
+        self._temp_lines = three.Line(lines_empty).prop(position=(0, 0, int(GlobalMemLayers.TEMP_LINE)),
             color="aqua", lineWidth=1, opacity=0.7, segments=True, variant="aabb")
 
         self._label = three.Text("").prop(position=(0, 0, int(GlobalMemLayers.TEXT)), color="blue", fillOpacity=0.5)
@@ -453,9 +453,9 @@ class MatrixPanel(three.Group):
 
 
 class GlobalMemContainer(mui.FlexBox):
-    def __init__(self, init_matrices: Optional[dict[str, np.ndarray]] = None, 
-            external_dm: Optional[mui.DataModel] = None, 
-            external_draft: Optional[GlobalMemoryModel] = None,
+    def __init__(self, init_matrices: dict[str, np.ndarray] | None = None,
+            external_dm: mui.DataModel | None = None,
+            external_draft: GlobalMemoryModel | None = None,
             use_view: bool = False):
         if init_matrices is not None:
             assert external_draft is None
@@ -472,7 +472,7 @@ class GlobalMemContainer(mui.FlexBox):
         else:
             if external_draft is not None:
                 assert isinstance(external_draft, DraftBase)
-                assert external_dm is not None 
+                assert external_dm is not None
                 dm = external_dm
                 draft = external_draft
             else:
@@ -481,10 +481,10 @@ class GlobalMemContainer(mui.FlexBox):
                 draft = dm.get_draft()
             minimap = plus.hud.MiniMap(draft.minimap, [])
         self.minimap = minimap
-        dm.install_model_update_callback("_gmem_do_auto_layout", GlobalMemoryModel._do_layout_event_on_model_change,   
+        dm.install_model_update_callback("_gmem_do_auto_layout", GlobalMemoryModel._do_layout_event_on_model_change,
             submodel_draft=draft)
         minimap.viewport_group.event_hud_layout_change.add_frontend_handler(
-            dm, 
+            dm,
             GlobalMemoryModel._handle_layout_event,
             use_immer=True,
             targetPath=str(draft))
@@ -518,7 +518,7 @@ class GlobalMemContainer(mui.FlexBox):
                 height="100%",
                 overflow="hidden")
 
-    def _get_global_matrix(self, matrices: dict[str, np.ndarray], layout: Optional[list[list[Optional[str]]]] = None):
+    def _get_global_matrix(self, matrices: dict[str, np.ndarray], layout: list[list[str | None]] | None = None):
         matrices = matrices.copy()
         padding = 1
         cur_offset_y = 0
@@ -537,7 +537,7 @@ class GlobalMemContainer(mui.FlexBox):
                 for j, key in enumerate(row):
                     if key is None:
                         continue
-                    transposed = False 
+                    transposed = False
                     if key.endswith(".T"):
                         key = key[:-2]
                         transposed = True
@@ -554,7 +554,7 @@ class GlobalMemContainer(mui.FlexBox):
                 for j, key in enumerate(row):
                     if key is None:
                         continue
-                    transposed = False 
+                    transposed = False
                     if key.endswith(".T"):
                         key = key[:-2]
                         transposed = True
@@ -586,7 +586,7 @@ class GlobalMemContainer(mui.FlexBox):
         return matrixe_objs, max_width, cur_offset_y
 
 
-    async def set_matrix_dict(self, matrices: dict[str, np.ndarray], layout: Optional[list[list[Optional[str]]]] = None):
+    async def set_matrix_dict(self, matrices: dict[str, np.ndarray], layout: list[list[str | None]] | None = None):
         matrixe_panels: dict[str, MatrixPanel] = {}
         gmatrices, max_width, max_height = self._get_global_matrix(matrices, layout)
         await self.minimap.set_new_childs([])
@@ -607,16 +607,16 @@ class GlobalMemContainer(mui.FlexBox):
 
     def _create_empty_vis_model(self) -> GlobalMemoryModel:
         return GlobalMemoryModel(
-            {}, 
+            {},
             plus.hud.MinimapModel(1, 1))
 
 
-def layout_table_inplace(table: list[list[Optional[Union[Label, Matrix]]]], elem_padding: int = 2):
+def layout_table_inplace(table: list[list[Label | Matrix | None]], elem_padding: int = 2):
     layout_wh = np.zeros((len(table), len(table[0]), 2), dtype=np.int32)
     for i, row in enumerate(table):
         for j, cell in enumerate(row):
             if cell is None:
-                continue 
+                continue
             if isinstance(cell, Label):
                 # string cell, use font height to determine size.
                 layout_wh[i, j] = (len(cell.text) * cell.fontSize * FONTSIZE_WIDTH_APPROX + elem_padding * 2, cell.fontSize + elem_padding * 2)
@@ -634,7 +634,7 @@ def layout_table_inplace(table: list[list[Optional[Union[Label, Matrix]]]], elem
     for i, row in enumerate(table):
         for j, cell in enumerate(row):
             if cell is None:
-                continue 
+                continue
             cell.offsetX = widths[j] / 2 + widths_cumsum[j]
             cell.offsetY = heights[i] / 2 + heights_cumsum[i]
 

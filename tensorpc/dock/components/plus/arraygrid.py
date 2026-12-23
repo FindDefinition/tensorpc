@@ -61,12 +61,12 @@ _SLICE_THEME = mui.Theme(typography={"fontSize": 14},
 
 
 def _get_slice_inputs_from_shape(
-    shape: List[int], callback: Callable[[str], Any]
-) -> Tuple[mui.Component, List[mui.Input], mui.Typography]:
+    shape: list[int], callback: Callable[[str], Any]
+) -> tuple[mui.Component, list[mui.Input], mui.Typography]:
     slice_inputs = []
     shape_str = ",".join([str(i) for i in shape])
     slice_inputs.append(mui.Typography(f"shape=[{shape_str}], slice=["))
-    slices: List[mui.Input] = []
+    slices: list[mui.Input] = []
     for i in range(len(shape) - 2):
         inp = mui.Input("", init="0", callback=callback).prop(
             width=f"{_get_slice_width_by_dim_base_10(shape[i])}px",
@@ -88,8 +88,8 @@ def _get_slice_inputs_from_shape(
 class ArrayMeta:
     min: np.ndarray
     max: np.ndarray
-    nanIndices: Optional[np.ndarray]
-    infIndices: Optional[np.ndarray]
+    nanIndices: np.ndarray | None
+    infIndices: np.ndarray | None
 
 
 class NumpyArrayGrid(mui.FlexBox):
@@ -97,7 +97,7 @@ class NumpyArrayGrid(mui.FlexBox):
     """
 
     def __init__(self,
-                 obj: Union[Dict[str, np.ndarray], np.ndarray],
+                 obj: dict[str, np.ndarray] | np.ndarray,
                  max_columns: int = 25,
                  max_size_row_split: int = 1000000):
         super().__init__()
@@ -106,10 +106,10 @@ class NumpyArrayGrid(mui.FlexBox):
         self.init_add_layout(self.update_numpy_grid(obj))
         self.prop(flexFlow="column nowrap", padding="5px")
 
-    def update_numpy_grid(self, obj: Union[Dict[str, np.ndarray], np.ndarray]):
+    def update_numpy_grid(self, obj: dict[str, np.ndarray] | np.ndarray):
         if isinstance(obj, np.ndarray):
             obj = {"array": obj}
-        obj_atleast_2d: Dict[str, np.ndarray] = {}
+        obj_atleast_2d: dict[str, np.ndarray] = {}
         for k, v in obj.items():
             if v.ndim < 2:
                 v = v.reshape(-1, 1)
@@ -232,14 +232,14 @@ class NumpyArrayGrid(mui.FlexBox):
 
         return init_layout
 
-    async def _on_header_menu_item_click(self, id_col: Tuple[str, str]):
+    async def _on_header_menu_item_click(self, id_col: tuple[str, str]):
         menu_item_id = id_col[0]
         column = id_col[1]
         if menu_item_id == "Scroll To Nan":
             await self._on_scroll_to_first_nan()
 
-    def _get_array_min_maxs(self, obj_flatted_3d: Dict[str, np.ndarray]):
-        obj_flatted_min_maxs: Dict[str, ArrayMeta] = {}
+    def _get_array_min_maxs(self, obj_flatted_3d: dict[str, np.ndarray]):
+        obj_flatted_min_maxs: dict[str, ArrayMeta] = {}
         for k, v in obj_flatted_3d.items():
             # 0 is flatted index, 1 is row, 2 is column
             min_rows = v.min(1)
@@ -311,7 +311,7 @@ class NumpyArrayGrid(mui.FlexBox):
         row_value, col_value, flatted_index = self._get_current_row_column_flatted_index(
         )
 
-        first_nan: Optional[int] = None
+        first_nan: int | None = None
         for k, v in self.obj_flatted_min_maxs.items():
             if v.nanIndices is not None:
                 nan_indices_this_flatted = v.nanIndices[v.nanIndices[:, 0] ==
@@ -351,7 +351,7 @@ class NumpyArrayGrid(mui.FlexBox):
             }
         else:
             # multiple arrays are covered
-            array_dict: Dict[str, mui.MatrixDataGridItem] = {}
+            array_dict: dict[str, mui.MatrixDataGridItem] = {}
             for i in range(start_column_index, int(end_column_index) + 1):
                 array_key = list(self.obj_flatted_3d.keys())[i]
                 array = self.obj_flatted_3d[array_key]
@@ -399,7 +399,7 @@ class NumpyArrayGrid(mui.FlexBox):
 
     def _get_subarray_from_slice_and_col_row_split_slider(
         self
-    ) -> Tuple[Dict[str, mui.MatrixDataGridItem], Tuple[int, int, int]]:
+    ) -> tuple[dict[str, mui.MatrixDataGridItem], tuple[int, int, int]]:
         row_value, col_value, flat_index = self._get_current_row_column_flatted_index(
         )
         subarray = self._get_array_dict_from_offset(
@@ -429,10 +429,7 @@ class NumpyArrayGrid(mui.FlexBox):
 class NumpyArrayGridTable(mui.FlexBox):
 
     def __init__(self,
-                 init_array_items: Optional[Dict[str,
-                                                 Union[Dict[str, np.ndarray],
-                                                       np.ndarray, int, float,
-                                                       bool]]] = None,
+                 init_array_items: dict[str, dict[str, np.ndarray] | np.ndarray | int | float | bool] | None = None,
                  max_columns: int = 25,
                  max_size_row_split: int = 1000000):
         super().__init__()
@@ -471,8 +468,7 @@ class NumpyArrayGridTable(mui.FlexBox):
                                    cell=cbox),
             mui.DataGrid.ColumnDef("remove", cell=remove_btn),
         ]
-        self.array_items: Dict[str, Union[Dict[str, np.ndarray], np.ndarray,
-                                          int, float, bool]] = {}
+        self.array_items: dict[str, dict[str, np.ndarray] | np.ndarray | int | float | bool] = {}
         if init_array_items is not None:
             self.array_items = init_array_items
 
@@ -498,20 +494,14 @@ class NumpyArrayGridTable(mui.FlexBox):
         return False
 
     async def update_array_items(self,
-                                 array_items: Dict[str, Union[Dict[str,
-                                                                   np.ndarray],
-                                                              np.ndarray, int,
-                                                              float, bool]]):
+                                 array_items: dict[str, dict[str, np.ndarray] | np.ndarray | int | float | bool]):
         self.array_items.update(array_items)
         item_datas = self._extract_table_data_from_array_items()
         await self.send_and_wait(self.dgrid.update_event(dataList=item_datas))
 
     async def set_new_array_items(self,
-                                  new_array_items: Dict[str,
-                                                        Union[Dict[str,
-                                                                   np.ndarray],
-                                                              np.ndarray, int,
-                                                              float, bool]]):
+                                  new_array_items: dict[str,
+                                                        dict[str, np.ndarray] | np.ndarray | int | float | bool]):
         self.array_items = new_array_items
         item_datas = self._extract_table_data_from_array_items()
         await self.send_and_wait(self.dgrid.update_event(dataList=item_datas))
@@ -528,7 +518,7 @@ class NumpyArrayGridTable(mui.FlexBox):
         await self.send_and_wait(self.dgrid.update_event(dataList=[]))
 
     def _extract_table_data_from_array_items(self):
-        table_data: List[Dict[str, Any]] = []
+        table_data: list[dict[str, Any]] = []
         for k, v in self.array_items.items():
             if isinstance(v, dict):
                 contiguous = all(

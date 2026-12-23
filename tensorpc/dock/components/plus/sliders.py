@@ -26,8 +26,8 @@ class ListSlider(mui.Slider, Generic[T]):
 
     def __init__(self,
                  callback: Callable[[T], mui.CORO_NONE],
-                 init: Optional[List[T]] = None,
-                 label: Union[str, mui.Undefined] = mui.undefined) -> None:
+                 init: list[T] | None = None,
+                 label: str | mui.Undefined = mui.undefined) -> None:
         if init is None:
             init = []
         super().__init__(0, max(1, len(init) - 1), 1, self._callback, label)
@@ -36,14 +36,14 @@ class ListSlider(mui.Slider, Generic[T]):
         self.register_event_handler(self.__callback_key,
                                     callback,
                                     backend_only=True)
-        self.obj_list: List[T] = init
+        self.obj_list: list[T] = init
 
-        self._prev_init_data: Optional[int] = None
+        self._prev_init_data: int | None = None
 
-    async def update_list(self, objs: List[T]):
+    async def update_list(self, objs: list[T]):
         self.obj_list = objs
         await self.update_ranges(0, len(objs) - 1, 1)
-        self._prev_init_data = None 
+        self._prev_init_data = None
 
     async def _callback(self, value: mui.NumberType):
         handlers = self.get_event_handlers(self.__callback_key)
@@ -61,7 +61,7 @@ class ListSlider(mui.Slider, Generic[T]):
     async def rerun_prev_data(self):
         if self._prev_init_data is not None:
             await self._callback(self._prev_init_data)
-            return True 
+            return True
         return False
 
 class BlenderListSlider(mui.BlenderSlider, Generic[T]):
@@ -70,7 +70,7 @@ class BlenderListSlider(mui.BlenderSlider, Generic[T]):
 
     def __init__(self,
                  callback: Callable[[T], mui.CORO_NONE],
-                 init: Optional[List[T]] = None) -> None:
+                 init: list[T] | None = None) -> None:
         if init is None:
             init = []
         super().__init__(0, max(1, len(init) - 1), 1, self._callback)
@@ -79,10 +79,10 @@ class BlenderListSlider(mui.BlenderSlider, Generic[T]):
         self.register_event_handler(self.__callback_key,
                                     callback,
                                     backend_only=True)
-        self.obj_list: List[T] = init
+        self.obj_list: list[T] = init
         self.prop(fractionDigits=0, isInteger=True)
 
-    async def update_list(self, objs: List[T]):
+    async def update_list(self, objs: list[T]):
         self.obj_list = objs
         await self.update_ranges(0, len(objs) - 1, 1)
 

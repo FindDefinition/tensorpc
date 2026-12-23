@@ -1,5 +1,4 @@
-import enum
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Any
 from typing_extensions import Literal
 import tensorpc.core.dataclass_dispatch as dataclasses
 
@@ -10,13 +9,13 @@ class SSHTarget:
     port: int
     username: str
     password: str
-    known_hosts: Optional[str] = None
-    client_keys: Optional[List[str]] = None
-    env: Optional[Dict[str, str]] = None
+    known_hosts: str | None = None
+    client_keys: list[str] | None = None
+    env: dict[str, str] | None = None
     uid: str = ""
-    forward_port_pairs: List[Tuple[int, int]] = dataclasses.field(
+    forward_port_pairs: list[tuple[int, int]] = dataclasses.field(
         default_factory=list)
-    remote_forward_port_pairs: List[Tuple[int, int]] = dataclasses.field(
+    remote_forward_port_pairs: list[tuple[int, int]] = dataclasses.field(
         default_factory=list)
     init_commands: str = ""
 
@@ -37,31 +36,31 @@ class TaskWrapperArgs:
     password: str
     username: str = "root"
     max_retries: int = 1
-    log_path: Optional[str] = None
+    log_path: str | None = None
     # rate limit for sending message to slack or other notification service
     msg_throttle: int = 30
     # distributed arguments
-    master_url: Optional[str] = None
+    master_url: str | None = None
     num_workers: int = 1
     init_timeout: int = 60
     # message parser arguments
     # called every time a new line event is received
     # sig: def func(events: list[Event], current_cmd: str)
-    msg_handler: Optional[str] = None
+    msg_handler: str | None = None
     # called once after init, can be used to log environment info
     # to file.
-    init_info_getter: Optional[str] = None
+    init_info_getter: str | None = None
     # called when error happens.
     # sig: def func(title: str, msg: str)
     error_handle_throttle: int = 15
-    error_handler: Optional[str] = None
+    error_handler: str | None = None
     # if set, log traceback of all child process to file (main-thread only)
-    # only enabled if log_path is set and pyspy_period is set, 
+    # only enabled if log_path is set and pyspy_period is set,
     # won't be logged to stdout.
-    pyspy_period: Optional[int] = None
+    pyspy_period: int | None = None
     request_pty: bool = False
 
-    @staticmethod 
+    @staticmethod
     def empty():
         return TaskWrapperArgs("", "")
 
@@ -72,5 +71,5 @@ class TaskWrapperWorkerState:
     last_timestamp: int = -1
     is_master: bool = False
     init_timestamp: int = -1
-    pid: Optional[int] = None
+    pid: int | None = None
     userinfo: Any = None

@@ -1,48 +1,40 @@
+from __future__ import annotations
+
 import abc
-import ast
 import asyncio
-import bisect
-from collections.abc import Mapping, MutableMapping
+from collections.abc import MutableMapping
 import contextlib
-import dataclasses
 import enum
 from functools import partial
 import io
 import os
 from pathlib import Path
 import re
-import sys
-import threading
 import uuid
 import async_timeout
 from typing_extensions import Literal
-import warnings
 import time
 import traceback
-from asyncio.tasks import FIRST_COMPLETED
 from contextlib import suppress
-from typing import (TYPE_CHECKING, Any, AnyStr, Awaitable, Callable, Coroutine, Deque,
-                    Dict, Iterable, List, Optional, ParamSpec, Set, Tuple, Type, TypeVar, Union,
-                    cast)
+from typing import (Any, AnyStr, Awaitable, Callable, Coroutine, Iterable, ParamSpec, TypeVar, cast)
 
 import asyncssh
 from asyncssh import stream as asyncsshss
 from asyncssh.misc import SoftEOFReceived
 from asyncssh.scp import scp as asyncsshscp
 
-import tensorpc
-from tensorpc.autossh.constants import TENSORPC_ASYNCSSH_ENV_INIT_INDICATE, TENSORPC_ASYNCSSH_PROXY
+from tensorpc.autossh.constants import TENSORPC_ASYNCSSH_ENV_INIT_INDICATE
 from tensorpc.autossh.coretypes import SSHTarget
 from tensorpc.compat import InWindows
-from tensorpc.constants import PACKAGE_ROOT, TENSORPC_READUNTIL
+from tensorpc.constants import PACKAGE_ROOT
 from tensorpc.core import prim
-from tensorpc.core.moduleid import get_module_id_of_type, get_object_type_from_module_id, import_dynamic_func
-from tensorpc.core.rprint_dispatch import rprint
+from tensorpc.core.moduleid import get_module_id_of_type, import_dynamic_func
+from tensorpc.core import dataclass_dispatch as dataclasses
 
 from tensorpc.utils.rich_logging import get_logger
 from tensorpc.core.bgserver import BACKGROUND_SERVER
 from tensorpc.core.prim import is_in_server_context, check_is_service_available, get_server_grpc_port
-from tensorpc.core.client import RemoteManager, simple_remote_call
+from tensorpc.core.client import RemoteManager
 LOGGER = get_logger("ssh")
 
 _SSH_ARGSERVER_SERV_NAME = "tensorpc.services.collection::ArgServer"
@@ -51,18 +43,24 @@ BASH_HOOKS_FILE_NAME = "hooks-bash.sh"
 
 @dataclasses.dataclass
 class SSHConnDesc:
-    url_with_port: str 
-    username: str 
+    url_with_port: str
+    username: str
     password: str
     init_cmd: str = ""
+    client_key_paths: list[Path] | None = None
+    asyncssh_options: dict[str, Any] | None = None
 
+    def get_url_port_pair(self) -> tuple[str, int]:
+        url = self.url_with_port.split(":")[0]
+        port = int(self.url_with_port.split(":")[1])
+        return url, port
 
 @dataclasses.dataclass
 class ShellInfo:
     type: Literal["bash", "zsh", "fish", "powershell", "cmd", "cygwin"]
     os_type: Literal["linux", "macos", "windows"]
 
-    def multiple_cmd(self, cmds: List[str]):
+    def multiple_cmd(self, cmds: list[str]):
         if self.type == "powershell":
             return "; ".join(cmds)
         elif self.type == "bash" or self.type == "zsh" or self.type == "fish" or self.type == "cygwin":
@@ -80,7 +78,7 @@ class ShellInfo:
             return f"cmd /c {cmd}"
         raise NotImplementedError
 
-async def terminal_shell_type_detector(cmd_runner: Callable[[str, bool], Coroutine[None, None, Optional[str]]]):
+async def terminal_shell_type_detector(cmd_runner: Callable[[str, bool], Coroutine[None, None, str | None]]):
     # TODO pwsh in linux
     # supported shell types: bash, zsh, fish, powershell
     # if not found, return None
@@ -94,7 +92,7 @@ async def terminal_shell_type_detector(cmd_runner: Callable[[str, bool], Corouti
     if res is not None and res.strip().startswith("Microsoft Windows"):
         return ShellInfo("cmd", "windows")
     # now we are in linux or macos or cygwin (windows)
-    # we can use uname to check os types 
+    # we can use uname to check os types
     res = await cmd_runner("uname -s", False)
     if res is None:
         return None
@@ -172,10 +170,17 @@ class OutData:
     def __init__(self) -> None:
         pass
 
+class SSHEventType(enum.Enum):
+    Line = "L"
+    Eof = "Eof"
+    Exception = "Exc"
+    Raw = "R"
+    Command = "C"
+    External = "Ex"
 
 class Event:
     name = "Event"
-
+    ev_type: SSHEventType = SSHEventType.Line
     def __init__(self, timestamp: int, is_stderr: bool, uid: str = ""):
         self.timestamp = timestamp
         self.is_stderr = is_stderr
@@ -193,26 +198,26 @@ class Event:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]):
+    def from_dict(cls, data: dict[str, Any]):
         assert cls.name == data["type"]
         return cls(data["ts"], data["is_stderr"], data["uid"])
 
-    def __lt__(self, other: Union["Event", int]):
+    def __lt__(self, other: Event | int):
         if isinstance(other, Event):
             other = other.timestamp
         return self.timestamp < other
 
-    def __le__(self, other: Union["Event", int]):
+    def __le__(self, other: Event | int):
         if isinstance(other, Event):
             other = other.timestamp
         return self.timestamp <= other
 
-    def __gt__(self, other: Union["Event", int]):
+    def __gt__(self, other: Event | int):
         if isinstance(other, Event):
             other = other.timestamp
         return self.timestamp > other
 
-    def __ge__(self, other: Union["Event", int]):
+    def __ge__(self, other: Event | int):
         if isinstance(other, Event):
             other = other.timestamp
         return self.timestamp >= other
@@ -231,17 +236,9 @@ class Event:
             return self.timestamp != other
         raise NotImplementedError
 
-class EventType(enum.Enum):
-    Line = "L"
-    Eof = "Eof"
-    Exception = "Exc"
-    Raw = "R"
-    Command = "C"
-    External = "Ex"
-
 class EofEvent(Event):
-    name = EventType.Eof.value
-
+    name = SSHEventType.Eof.value
+    ev_type = SSHEventType.Eof
     def __init__(self,
                  timestamp: int,
                  status: int = 0,
@@ -262,13 +259,13 @@ class EofEvent(Event):
         return res
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]):
+    def from_dict(cls, data: dict[str, Any]):
         assert cls.name == data["type"]
         return cls(data["ts"], data["status"], data["is_stderr"], data["uid"])
 
 class ExternalEvent(Event):
-    name = EventType.External.value
-
+    name = SSHEventType.External.value
+    ev_type = SSHEventType.External
     def __init__(self,
                  timestamp: int,
                  data: Any,
@@ -283,14 +280,14 @@ class ExternalEvent(Event):
         return res
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]):
+    def from_dict(cls, data: dict[str, Any]):
         assert cls.name == data["type"]
         return cls(data["ts"], data["data"], data["is_stderr"], data["uid"])
 
 
 class LineEvent(Event):
-    name = EventType.Line.value
-
+    name = SSHEventType.Line.value
+    ev_type = SSHEventType.Line
     def __init__(self,
                  timestamp: int,
                  line: bytes,
@@ -319,14 +316,14 @@ class LineEvent(Event):
         return res
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]):
+    def from_dict(cls, data: dict[str, Any]):
         assert cls.name == data["type"]
         return cls(data["ts"], data["line"], data["is_stderr"], data["uid"])
 
 
 class RawEvent(Event):
-    name = EventType.Raw.value
-
+    name = SSHEventType.Raw.value
+    ev_type = SSHEventType.Raw
     def __init__(self,
                  timestamp: int,
                  raw: bytes,
@@ -346,14 +343,14 @@ class RawEvent(Event):
         return res
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]):
+    def from_dict(cls, data: dict[str, Any]):
         assert cls.name == data["type"]
         return cls(data["ts"], data["line"], data["is_stderr"], data["uid"])
 
 
 class ExceptionEvent(Event):
-    name = EventType.Exception.value
-
+    name = SSHEventType.Exception.value
+    ev_type = SSHEventType.Exception
     def __init__(self,
                  timestamp: int,
                  data: Any,
@@ -370,19 +367,19 @@ class ExceptionEvent(Event):
         return res
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]):
+    def from_dict(cls, data: dict[str, Any]):
         assert cls.name == data["type"]
         return cls(data["ts"], None, data["is_stderr"], data["uid"],
                    data["traceback_str"])
 
 
 class CommandEvent(Event):
-    name = EventType.Command.value
-
+    name = SSHEventType.Command.value
+    ev_type = SSHEventType.Command
     def __init__(self,
                  timestamp: int,
                  type: str,
-                 arg: Optional[bytes],
+                 arg: bytes | None,
                  is_stderr=False,
                  uid: str = ""):
         super().__init__(timestamp, is_stderr, uid)
@@ -390,7 +387,7 @@ class CommandEvent(Event):
         self.arg = arg
 
         self._line_str_cache = None
-        
+
     def get_arg_str(self):
         if self.arg is None or self._line_str_cache is not None:
             return self._line_str_cache
@@ -410,18 +407,18 @@ class CommandEvent(Event):
         return res
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]):
+    def from_dict(cls, data: dict[str, Any]):
         assert cls.name == data["type"]
         return cls(data["ts"], data["cmdtype"], data.get("arg", None),
                    data["is_stderr"], data["uid"])
 
 
-_ALL_EVENT_TYPES: List[Type[Event]] = [
+_ALL_EVENT_TYPES: list[type[Event]] = [
     LineEvent, CommandEvent, EofEvent, ExceptionEvent, ExternalEvent, RawEvent
 ]
 
 
-def event_from_dict(data: Dict[str, Any]):
+def event_from_dict(data: dict[str, Any]):
     for t in _ALL_EVENT_TYPES:
         if data["type"] == t.name:
             return t.from_dict(data)
@@ -477,7 +474,8 @@ class PeerSSHClient:
                  stderr: "VscodeSSHReader",
                  separators: bytes = _DEFAULT_SEPARATORS,
                  uid: str = "",
-                 encoding: Optional[str] = None):
+                 encoding: str | None = None,
+                 init_cmd_pairs: list[tuple[str, str | bytes]] | None = None):
         self.stdin = stdin
         self.stdout = stdout
         self.stderr = stderr
@@ -486,8 +484,17 @@ class PeerSSHClient:
         self._vsc_re = re.compile(rb"\033\]784;([ABPCEFGD])(?:;(.*?))?\007")
 
         self.uid = uid
+        self.is_inited_ev = asyncio.Event()
+        self._is_inited: bool = False
+        if init_cmd_pairs is None:
+            self.is_inited_ev.set()
+            self._is_inited = True
+            self._init_cmd_pairs: list[tuple[str, str | bytes]] = []
+        else:
+            self._init_cmd_pairs: list[tuple[str, str | bytes]] = init_cmd_pairs
 
-    async def send(self, content: str):
+
+    async def send(self, content: str | bytes):
         self.stdin.write(content)
 
     async def send_ctrl_c(self):
@@ -526,7 +533,7 @@ class PeerSSHClient:
             return LineRawEvent(exc, ts, False, True, tb_str.getvalue(), line_ev_type=LineEventType.EXCEPTION)
 
     async def _handle_result(self, res: LineRawEvent,
-                             reader: asyncssh.stream.SSHReader, 
+                             reader: asyncssh.stream.SSHReader,
                              callback: Callable[[Event], Awaitable[None]],
                              is_stderr: bool):
         ts = res.ts
@@ -564,7 +571,25 @@ class PeerSSHClient:
                                   uid=self.uid)
                 if ce.type == CommandEventType.PROMPT_END:
                     ce.arg = data[:match.start()]
+                    if not self._is_inited:
+                        if not self._init_cmd_pairs:
+                            self.is_inited_ev.set()
+                            self._is_inited = True
+                        else:
+                            user_cmd = self._init_cmd_pairs[0][1]
+                            if isinstance(user_cmd, str):
+                                final_cmd = user_cmd.rstrip().rstrip("\n") + "\n"
+                            else:
+                                assert isinstance(user_cmd, bytes)
+                                final_cmd = user_cmd.rstrip(b"\n") + b"\n"
+                            await self.send(final_cmd)
+
                 else:
+                    if not self._is_inited:
+                        if self._init_cmd_pairs:
+                            cur_cmd_indicator, cur_cmd = self._init_cmd_pairs[0]
+                            if cur_cmd_indicator.encode() in data_line:
+                                self._init_cmd_pairs.pop(0)
                     if data_line:
                         await callback(
                             LineEvent(ts,
@@ -574,6 +599,12 @@ class PeerSSHClient:
                                       is_command=True))
                 await callback(ce)
             else:
+                if not self._is_inited:
+                    if self._init_cmd_pairs:
+                        cur_cmd_indicator, cur_cmd = self._init_cmd_pairs[0]
+                        if cur_cmd_indicator.encode() in data:
+                            self._init_cmd_pairs.pop(0)
+
                 await callback(
                     LineEvent(ts, data, is_stderr=is_stderr, uid=self.uid))
         return False
@@ -581,14 +612,13 @@ class PeerSSHClient:
     async def wait_loop_queue(self, callback: Callable[[Event],
                                                        Awaitable[None]],
                               shutdown_task: asyncio.Task,
-                              line_raw_callback: Optional[Callable[[LineRawEvent],
-                                                       Awaitable[None]]] = None):
+                              line_raw_callback: Callable[[LineRawEvent], Awaitable[None]] | None = None):
         """events: stdout/err line, eof, error
         """
         shut_task = shutdown_task
         read_line_task = asyncio.create_task(self._readuntil(self.stdout))
         read_err_line_task = asyncio.create_task(self._readuntil(self.stderr))
-        wait_tasks: List[asyncio.Task] = [
+        wait_tasks: list[asyncio.Task] = [
             shut_task, read_line_task, read_err_line_task
         ]
         while True:
@@ -646,20 +676,20 @@ class VscodeStyleSSHClientStreamSession(asyncssh.stream.SSHClientStreamSession
 
     def __init__(self) -> None:
         super().__init__()
-        self.callback: Optional[Callable[[Event], Awaitable[None]]] = None
+        self.callback: Callable[[Event], Awaitable[None]] | None = None
         self.uid = ""
 
         self.state = CommandEventParseState.VscPromptEnd  # idle
         self._rbuf_max_length = 4000
         self._vscode_raw_recv_buf: list[RawEvent] = []
-        self._wait_event: Optional[asyncio.Event] = None
+        self._wait_event: asyncio.Event | None = None
 
 
     def data_received(self, data: bytes, datatype) -> None:
         res = super().data_received(data, datatype)
         ts = time.time_ns()
         if self._wait_event is not None:
-            ts = time.time_ns() 
+            ts = time.time_ns()
             ev = RawEvent(ts, data, uid=self.uid)
             self._vscode_raw_recv_buf.append(ev)
             self._wait_event.set()
@@ -711,6 +741,16 @@ class VscodeStyleSSHClientStreamSession(asyncssh.stream.SSHClientStreamSession
             pat = re.compile(separators)
         curbuf = 0
         buflen = 0
+        def _flush_buf(buf, curbuf: int, idx: int):
+            recv_buf[:curbuf] = []
+            recv_buf[0] = buf[idx:]
+            buf = buf[:idx]
+            self._recv_buf_len -= idx
+
+            if not recv_buf[0]:
+                recv_buf.pop(0)
+            return buf
+
         async with self._read_locks[datatype]:
             while True:
                 while curbuf < len(recv_buf):
@@ -750,44 +790,23 @@ class VscodeStyleSSHClientStreamSession(asyncssh.stream.SSHClientStreamSession
                             match = pat.search(buf, start)
                             if match:
                                 idx = match.end()
-                                recv_buf[:curbuf] = []
-                                recv_buf[0] = buf[idx:]
-                                buf = buf[:idx]
-                                self._recv_buf_len -= idx
-
-                                if not recv_buf[0]:
-                                    recv_buf.pop(0)
+                                buf = _flush_buf(buf, curbuf, idx)
                                 self._maybe_resume_reading()
                                 return buf, LineEventType.VSCODE_EVENT_END
                         else:
                             idx = idx_start_all
-                            recv_buf[:curbuf] = []
-                            recv_buf[0] = buf[idx:]
-                            buf = buf[:idx]
-                            self._recv_buf_len -= idx
-                            if not recv_buf[0]:
-                                recv_buf.pop(0)
+                            buf = _flush_buf(buf, curbuf, idx)
                             self._maybe_resume_reading()
                             return buf, LineEventType.VSCODE_EVENT_INCOMPLETE_END
                     elif idx_start_all == -1 and idx_end != -1:
                         idx = idx_end + 1
-                        recv_buf[:curbuf] = []
-                        recv_buf[0] = buf[idx:]
-                        buf = buf[:idx]
-                        self._recv_buf_len -= idx
-                        if not recv_buf[0]:
-                            recv_buf.pop(0)
+                        buf = _flush_buf(buf, curbuf, idx)
                         self._maybe_resume_reading()
                         return buf, LineEventType.VSCODE_EVENT_INCOMPLETE_END
                     elif idx_start_all != -1 and idx_end == -1:
                         if idx_start_all != 0:
                             idx = idx_start_all
-                            recv_buf[:curbuf] = []
-                            recv_buf[0] = buf[idx:]
-                            buf = buf[:idx]
-                            self._recv_buf_len -= idx
-                            if not recv_buf[0]:
-                                recv_buf.pop(0)
+                            buf = _flush_buf(buf, curbuf, idx)
                             self._maybe_resume_reading()
                             return buf, LineEventType.UNKNOWN_INCOMPLETE_END
                     else:
@@ -795,22 +814,12 @@ class VscodeStyleSSHClientStreamSession(asyncssh.stream.SSHClientStreamSession
                         idx_r_buf = buf.rfind(b"\r")
                         if idx != -1:
                             idx += 1
-                            recv_buf[:curbuf] = []
-                            recv_buf[0] = buf[idx:]
-                            buf = buf[:idx]
-                            self._recv_buf_len -= idx
-                            if not recv_buf[0]:
-                                recv_buf.pop(0)
+                            buf = _flush_buf(buf, curbuf, idx)
                             self._maybe_resume_reading()
                             return buf, LineEventType.LINE_END
                         if idx_r_buf >= self._rbuf_max_length:
                             idx = idx_r_buf + 1
-                            recv_buf[:curbuf] = []
-                            recv_buf[0] = buf[idx:]
-                            buf = buf[:idx]
-                            self._recv_buf_len -= idx
-                            if not recv_buf[0]:
-                                recv_buf.pop(0)
+                            buf = _flush_buf(buf, curbuf, idx)
                             self._maybe_resume_reading()
                             return buf, LineEventType.RBUF_OVERFLOW
 
@@ -831,7 +840,7 @@ P = ParamSpec("P")
 async def _get_args_and_params(args, kwargs, code: str, is_func_id: bool):
     return args, kwargs, code, is_func_id
 
-async def _set_ret(ret, exception_msg: Optional[str] = None, ret_ev: Optional[asyncio.Event] = None, ret_container: Optional[dict] = None):
+async def _set_ret(ret, exception_msg: str | None = None, ret_ev: asyncio.Event | None = None, ret_container: dict | None = None):
     if ret_container is None or ret_ev is None:
         return # shouldn't happen
     if exception_msg is not None:
@@ -841,17 +850,17 @@ async def _set_ret(ret, exception_msg: Optional[str] = None, ret_ev: Optional[as
     ret_ev.set()
 
 class SubprocessRpcClient(abc.ABC):
-    def __init__(self, port: int, timeout: int = 10, bkgd_loop: Optional[asyncio.AbstractEventLoop] = None):
+    def __init__(self, port: int, timeout: int = 10, bkgd_loop: asyncio.AbstractEventLoop | None = None):
         self._port = port
         self._bkgd_loop = bkgd_loop
         self._is_bkgd = self._bkgd_loop is not None
         self.timeout = timeout
 
     @abc.abstractmethod
-    async def run_command(self, cmds: list[str]) -> Optional[str]: ...
+    async def run_command(self, cmds: list[str]) -> str | None: ...
 
-    @staticmethod 
-    def set_args_to_argserver(args, kwargs, func_id, is_code: bool, bkgd_loop: Optional[asyncio.AbstractEventLoop] = None):
+    @staticmethod
+    def set_args_to_argserver(args, kwargs, func_id, is_code: bool, bkgd_loop: asyncio.AbstractEventLoop | None = None):
         arg_event_id = f"arg-{uuid.uuid4().hex}"
         ret_event_id = f"ret-{uuid.uuid4().hex}"
         ev = asyncio.Event()
@@ -864,8 +873,8 @@ class SubprocessRpcClient(abc.ABC):
             prim.get_service(once_serv_key)(arg_event_id, partial(_get_args_and_params, args, kwargs, func_id, is_code))
             prim.get_service(once_serv_key)(ret_event_id, partial(_set_ret, ret_ev=ev, ret_container=result))
         return arg_event_id, ret_event_id, ev, result
-        
-    @staticmethod 
+
+    @staticmethod
     def remove_args_to_argserver(arg_event_id: str, ret_event_id: str, is_bkgd: bool):
         off_serv_key = f"{_SSH_ARGSERVER_SERV_NAME}.off"
         if is_bkgd:
@@ -896,8 +905,8 @@ class SubprocessRpcClient(abc.ABC):
         finally:
             self.remove_args_to_argserver(arg_event_id, ret_event_id, self._is_bkgd)
 
-        
-    async def call(self, func_id: Union[str, Callable[P, _T_ret]], *args: P.args, **kwargs: P.kwargs) -> _T_ret:
+
+    async def call(self, func_id: str | Callable[P, _T_ret], *args: P.args, **kwargs: P.kwargs) -> _T_ret:
         if not isinstance(func_id, str):
             func_id = get_module_id_of_type(func_id)
         return await self._call_base(args, kwargs, func_id, False)
@@ -905,15 +914,15 @@ class SubprocessRpcClient(abc.ABC):
     async def call_with_code(self, func_code: str, *args, **kwargs):
         return await self._call_base(args, kwargs, func_code, True)
 
-    async def call_without_result(self, func_id: Union[str, Callable[P, _T_ret]], *args: P.args, **kwargs: P.kwargs) -> _T_ret:
+    async def call_without_result(self, func_id: str | Callable[P, _T_ret], *args: P.args, **kwargs: P.kwargs) -> _T_ret:
         if not isinstance(func_id, str):
             func_id = get_module_id_of_type(func_id)
         return await self._call_base(args, kwargs, func_id, False, False)
 
 class SSHRpcClient(SubprocessRpcClient):
-    def __init__(self, conn: asyncssh.SSHClientConnection, port: int, shell_init_cmd: str, 
-            bkgd_loop: Optional[asyncio.AbstractEventLoop] = None, 
-            remote_fwd_listeners: Optional[List[asyncssh.SSHListener]] = None,
+    def __init__(self, conn: asyncssh.SSHClientConnection, port: int, shell_init_cmd: str,
+            bkgd_loop: asyncio.AbstractEventLoop | None = None,
+            remote_fwd_listeners: list[asyncssh.SSHListener] | None = None,
             manual_close: bool = False,
             user_init_cmd: str = "",
             host_url: str = ""):
@@ -940,7 +949,7 @@ class SSHRpcClient(SubprocessRpcClient):
     def set_init_cmd(self, cmd: str):
         self._cmd = cmd
 
-    async def run_command(self, cmds: List[str]) -> Optional[str]:
+    async def run_command(self, cmds: list[str]) -> str | None:
         final_cmds = cmds.copy()
         if self._cmd != "":
             final_cmds.insert(0, self._cmd)
@@ -974,7 +983,7 @@ class SSHClient:
                  password: str,
                  known_hosts: Any = None,
                  uid: str = "",
-                 encoding: Optional[str] = None,
+                 encoding: str | None = None,
                  enable_vscode_cmd_util: bool = True) -> None:
         url_parts = url.split(":")
         if len(url_parts) == 1:
@@ -1014,7 +1023,7 @@ class SSHClient:
                         stdout_content = stdout_content.decode(_ENCODE)
                     elif isinstance(stdout_content, memoryview):
                         stdout_content = stdout_content.tobytes().decode(_ENCODE)
-                    
+
                     return stdout_content
                 elif result.stdout:
                     stdout_content = result.stdout
@@ -1026,11 +1035,11 @@ class SSHClient:
                 else:
                     return ""
             except:
-                return None 
+                return None
         res = await terminal_shell_type_detector(_cmd_runner)
         if res is None:
             return ShellInfo("bash", "linux")
-        return res 
+        return res
 
     @contextlib.asynccontextmanager
     async def simple_connect(self, init_bash: bool = True):
@@ -1045,7 +1054,7 @@ class SSHClient:
         conn_ctx = await asyncio.wait_for(conn_task, timeout=10)
         async with conn_ctx as conn:
             assert isinstance(conn, asyncssh.SSHClientConnection)
-            
+
             shell_info = await self.determine_shell_type_by_conn(conn)
             if (not self.bash_file_inited) and init_bash:
                 p = determine_hook_path_by_shell_info(shell_info)
@@ -1070,16 +1079,16 @@ class SSHClient:
                                                 login_timeout=10,
                                                 known_hosts=self.known_hosts,
                                                 tunnel=self.tunnel)
-        
+
         conn = await asyncio.wait_for(conn_task, timeout=10)
-        rfwd_listeners: List[asyncssh.SSHListener] = []
+        rfwd_listeners: list[asyncssh.SSHListener] = []
         try:
             assert isinstance(conn, asyncssh.SSHClientConnection)
             shell_info = await self.determine_shell_type_by_conn(conn)
             if (not self.bash_file_inited) and init_bash:
                 await self._sync_sh_init_file(conn, shell_info)
                 self.bash_file_inited = True
-            loop: Optional[asyncio.AbstractEventLoop] = None
+            loop: asyncio.AbstractEventLoop | None = None
             if is_in_server_context() and check_is_service_available(_SSH_ARGSERVER_SERV_NAME):
                 # if some service (such as App) is running, we use the service port
                 serv_port = get_server_grpc_port()
@@ -1093,7 +1102,7 @@ class SSHClient:
             fwd_ports, rfwd_ports, fwd_listeners, rfwd_listeners = await self._handle_forward_ports(conn, None, [serv_port])
             # client inside ssh can use this port to connect to server
             forwarded_port = rfwd_ports[0]
-            rpc_client = SSHRpcClient(conn, forwarded_port, 
+            rpc_client = SSHRpcClient(conn, forwarded_port,
                 self._get_shell_single_cmd(shell_info), bkgd_loop=loop,
                 remote_fwd_listeners=rfwd_listeners,
                 manual_close=True,
@@ -1115,7 +1124,7 @@ class SSHClient:
         finally:
             await client.close_and_wait()
 
-    async def create_local_tunnel(self, port_pairs: List[Tuple[int, int]],
+    async def create_local_tunnel(self, port_pairs: list[tuple[int, int]],
                                   shutdown_task: asyncio.Task):
         conn_task = asyncssh.connection.connect(self.url_no_port,
                                                 self.port,
@@ -1154,7 +1163,7 @@ class SSHClient:
                 await asyncsshscp(str(bash_file_path),
                                 (conn, f'~/.tensorpc_hooks-bash{bash_file_path.suffix}'))
 
-    def _get_shell_init_cmd(self, shell_type: ShellInfo, bash_file_path: Optional[Path] = None):
+    def _get_shell_init_cmd(self, shell_type: ShellInfo, bash_file_path: Path | None = None):
         if bash_file_path is not None:
             init_cmd = f"bash --init-file ~/.tensorpc_hooks-bash{bash_file_path.suffix}"
             init_cmd_2 = ""
@@ -1162,7 +1171,7 @@ class SSHClient:
                 pwsh_win_cmds = ['-l', '-noexit', '-command', 'try { . ~/.tensorpc_hooks-bash{bash_file_path.suffix} } catch {}{}']
                 init_cmd = f"powershell {' '.join(pwsh_win_cmds)}"
                 init_cmd_2 = f". ~/.tensorpc_hooks-bash{bash_file_path.suffix}"
-                init_cmd_2 = ""                
+                init_cmd_2 = ""
             elif shell_type.type != "bash" and shell_type.type != "zsh":
                 init_cmd =shell_type.type
                 init_cmd_2 = f"source ~/.tensorpc_hooks-bash{bash_file_path.suffix}"
@@ -1175,7 +1184,7 @@ class SSHClient:
             if shell_type.os_type == "windows":
                 pwsh_win_cmds = ['-l', '-noexit']
                 init_cmd = f"powershell {' '.join(pwsh_win_cmds)}"
-                init_cmd_2 = ""                
+                init_cmd_2 = ""
             elif shell_type.type != "bash" and shell_type.type != "zsh":
                 init_cmd = shell_type.type
                 init_cmd_2 = f""
@@ -1187,16 +1196,16 @@ class SSHClient:
 
     def _get_shell_single_cmd(self, shell_type: ShellInfo):
         if shell_type.os_type == "windows":
-            return f"powershell -c"         
+            return f"powershell -c"
         else:
             return f"{shell_type.type} -ic"
 
-    async def _create_controlled_session(self, conn: asyncssh.SSHClientConnection, 
-            shell_type: ShellInfo, init_bash_file: bool = True, 
-            request_pty: Union[Literal["force", "auto"], bool] = "force",
+    async def _create_controlled_session(self, conn: asyncssh.SSHClientConnection,
+            shell_type: ShellInfo, init_bash_file: bool = True,
+            request_pty: Literal["force", "auto"] | bool = "force",
             rbuf_max_length: int = 4000,
-            term_type: Optional[str] = None,
-            env: Optional[MutableMapping[str, str]] = None,
+            term_type: str | None = None,
+            env: MutableMapping[str, str] | None = None,
             enable_raw_event: bool = True):
         session: VscodeStyleSSHClientStreamSession
         bash_file_path = determine_hook_path_by_shell_info(shell_type)
@@ -1241,24 +1250,23 @@ class SSHClient:
             inp_queue: asyncio.Queue,
             callback: Callable[[Event], Awaitable[None]],
             shutdown_task: asyncio.Task,
-            env: Optional[MutableMapping[str, str]] = None,
-            forward_ports: Optional[List[int]] = None,
-            r_forward_ports: Optional[List[Union[Tuple[int, int],
-                                                 int]]] = None,
-            env_port_modifier: Optional[Callable[
-                [List[int], List[int], MutableMapping[str, str]], None]] = None,
-            exit_callback: Optional[Callable[[], Awaitable[None]]] = None,
-            client_ip_callback: Optional[Callable[[str], None]] = None,
-            init_event: Optional[asyncio.Event] = None,
-            exit_event: Optional[asyncio.Event] = None,
-            term_type: Optional[str] = "xterm-256color",
-            request_pty: Union[Literal["force", "auto"], bool] = "force",
+            env: MutableMapping[str, str] | None = None,
+            forward_ports: list[int] | None = None,
+            r_forward_ports: list[tuple[int, int] | int] | None = None,
+            env_port_modifier: Callable[[list[int], list[int], MutableMapping[str, str]], None] | None = None,
+            exit_callback: Callable[[], Awaitable[None]] | None = None,
+            client_ip_callback: Callable[[str], None] | None = None,
+            init_event: asyncio.Event | None = None,
+            exit_event: asyncio.Event | None = None,
+            term_type: str | None = "xterm-256color",
+            request_pty: Literal["force", "auto"] | bool = "force",
             rbuf_max_length: int = 4000,
             enable_raw_event: bool = True,
-            line_raw_callback: Optional[Callable[[LineRawEvent],
-                                                       Awaitable[None]]] = None,
-            conn_set_callback: Optional[Callable[[Optional[asyncssh.SSHClientConnection]], None]] = None,
-            shell_type_callback: Optional[Callable[[ShellInfo], None]] = None):
+            line_raw_callback: Callable[[LineRawEvent], Awaitable[None]] | None = None,
+            conn_set_callback: Callable[[asyncssh.SSHClientConnection | None], None] | None = None,
+            shell_type_callback: Callable[[ShellInfo], None] | None = None,
+            resize_callback: Callable[[int, int], Awaitable[None]] | None = None,
+            init_cmd_pairs: list[tuple[str, str | bytes]] | None = None):
         if env is None:
             env = {}
         # TODO better keepalive
@@ -1300,38 +1308,19 @@ class SSHClient:
                     self.bash_file_inited = True
                 else:
                     init_bash_file = False
-                chan, session, stdin, stdout, stderr, raw_ev = await self._create_controlled_session(conn, 
+                chan, session, stdin, stdout, stderr, raw_ev = await self._create_controlled_session(conn,
                     shell_type, init_bash_file=init_bash_file, request_pty=request_pty,
                     rbuf_max_length=rbuf_max_length, term_type=term_type,
                     enable_raw_event=enable_raw_event)
                 session.uid = self.uid
-                peer_client = PeerSSHClient(stdin,
-                                            stdout,
-                                            stderr,
-                                            uid=self.uid)
-                loop_task = asyncio.create_task(
-                    peer_client.wait_loop_queue(callback, shutdown_task, line_raw_callback))
-                wait_tasks = [
-                    asyncio.create_task(inp_queue.get(), name=f"autossh-connect_queue-inp_queue-get"), 
-                    shutdown_task, loop_task,
-                ]
-                raw_ev_task = asyncio.create_task(raw_ev.wait(), name="autossh-raw-wait")
-                if enable_raw_event:
-                    wait_tasks.append(raw_ev_task)
+                if init_cmd_pairs is None:
+                    init_cmd_pairs = []
                 fwd_ports, rfwd_ports, fwd_listeners, rfwd_listeners = await self._handle_forward_ports(conn, forward_ports, r_forward_ports)
-                # for listener in rfwd_listeners:
-                #     wait_tasks.append(asyncio.create_task(listener.wait_closed()))
-                # for listener in fwd_listeners:
-                #     wait_tasks.append(asyncio.create_task(listener.wait_closed()))
                 if env_port_modifier is not None and (rfwd_ports or fwd_ports):
                     env_port_modifier(fwd_ports, rfwd_ports, env)
-                if init_event is not None:
-                    init_event.set()
-                if conn_set_callback is not None:
-                    conn_set_callback(conn)
                 if env:
                     if self.encoding is None:
-                        cmds2: List[bytes] = []
+                        cmds2: list[bytes] = []
                         cmds2.append(f"echo \"{TENSORPC_ASYNCSSH_ENV_INIT_INDICATE}\"".encode("utf-8"))
                         for k, v in env.items():
                             if shell_type.os_type == "windows":
@@ -1339,11 +1328,11 @@ class SSHClient:
                             else:
                                 cmds2.append(f"export {k}=\"{v}\"".encode("utf-8"))
                         if shell_type.os_type == "windows":
-                            stdin.write(b" " + b"; ".join(cmds2) + b"\n")
+                            init_cmd_pairs.insert(0, (TENSORPC_ASYNCSSH_ENV_INIT_INDICATE, b" " + b"; ".join(cmds2) + b"\n"))
                         else:
-                            stdin.write(b" " + b" && ".join(cmds2) + b"\n")
+                            init_cmd_pairs.insert(0, (TENSORPC_ASYNCSSH_ENV_INIT_INDICATE, b" " + b" && ".join(cmds2) + b"\n"))
                     else:
-                        cmds: List[str] = []
+                        cmds: list[str] = []
                         cmds.append(f"echo \"{TENSORPC_ASYNCSSH_ENV_INIT_INDICATE}\"")
                         for k, v in env.items():
                             if shell_type.os_type == "windows":
@@ -1351,9 +1340,32 @@ class SSHClient:
                             else:
                                 cmds.append(f"export {k}=\"{v}\"")
                         if shell_type.os_type == "windows":
-                            stdin.write(" " + "; ".join(cmds) + "\n")
+                            init_cmd_pairs.insert(0, (TENSORPC_ASYNCSSH_ENV_INIT_INDICATE, " " + "; ".join(cmds) + "\n"))
                         else:
-                            stdin.write(" " + " && ".join(cmds) + "\n")
+                            init_cmd_pairs.insert(0, (TENSORPC_ASYNCSSH_ENV_INIT_INDICATE, " " + " && ".join(cmds) + "\n"))
+                peer_client = PeerSSHClient(stdin,
+                                            stdout,
+                                            stderr,
+                                            uid=self.uid,
+                                            init_cmd_pairs=init_cmd_pairs)
+                loop_task = asyncio.create_task(
+                    peer_client.wait_loop_queue(callback, shutdown_task, line_raw_callback))
+                wait_tasks = [
+                    asyncio.create_task(inp_queue.get(), name=f"autossh-connect_queue-inp_queue-get"),
+                    shutdown_task, loop_task,
+                ]
+                raw_ev_task = asyncio.create_task(raw_ev.wait(), name="autossh-raw-wait")
+                if enable_raw_event:
+                    wait_tasks.append(raw_ev_task)
+                # for listener in rfwd_listeners:
+                #     wait_tasks.append(asyncio.create_task(listener.wait_closed()))
+                # for listener in fwd_listeners:
+                #     wait_tasks.append(asyncio.create_task(listener.wait_closed()))
+                await peer_client.is_inited_ev.wait()
+                if init_event is not None:
+                    init_event.set()
+                if conn_set_callback is not None:
+                    conn_set_callback(conn)
                 while True:
                     done, pending = await asyncio.wait(
                         wait_tasks, return_when=asyncio.FIRST_COMPLETED)
@@ -1378,12 +1390,14 @@ class SSHClient:
                             await _cancel(task)
                         break
                     if wait_tasks[0] not in done:
-                        continue 
+                        continue
                     text = wait_tasks[0].result()
                     if isinstance(text, SSHRequest):
                         if text.type == SSHRequestType.ChangeSize:
                             chan.change_terminal_size(text.data[0],
                                                       text.data[1])
+                            if resize_callback is not None:
+                                await resize_callback(text.data[0], text.data[1])
                     else:
                         if isinstance(text, bytes):
                             if self.encoding is not None:
@@ -1409,11 +1423,11 @@ class SSHClient:
             if exit_callback is not None:
                 await exit_callback()
 
-    async def _handle_forward_ports(self, conn: asyncssh.SSHClientConnection, forward_ports: Optional[List[int]], r_forward_ports: Optional[List[Union[Tuple[int, int], int]]]):
-        rfwd_ports: List[int] = []
-        fwd_ports: List[int] = []
-        rfwd_listeners: List[asyncssh.SSHListener] = []
-        fwd_listeners: List[asyncssh.SSHListener] = []
+    async def _handle_forward_ports(self, conn: asyncssh.SSHClientConnection, forward_ports: list[int] | None, r_forward_ports: list[tuple[int, int] | int] | None):
+        rfwd_ports: list[int] = []
+        fwd_ports: list[int] = []
+        rfwd_listeners: list[asyncssh.SSHListener] = []
+        fwd_listeners: list[asyncssh.SSHListener] = []
         if r_forward_ports is not None:
             for p in r_forward_ports:
                 if isinstance(p, (tuple, list)):
@@ -1440,7 +1454,7 @@ class SSHClient:
         return fwd_ports, rfwd_ports, fwd_listeners, rfwd_listeners
 
 def run_ssh_rpc_call(arg_event_id: str, ret_event_id: str, rf_port: int, need_result: bool = True):
-    # should be run inside remote ssh 
+    # should be run inside remote ssh
     with RemoteManager(f"localhost:{rf_port}") as robj:
         args, kwargs, code, is_func_code = robj.remote_call(f"{_SSH_ARGSERVER_SERV_NAME}.call_event", arg_event_id)
         try:
@@ -1458,10 +1472,52 @@ def remove_trivial_r_lines(buffer: bytes):
     # buf content: ...unknown...\r...rline0...\r...rline1...\r[...]\r...lastrline...\r...unknown...
     # we need to remove duplicate (invalid) r lines:
     # valid buf content: ...lastrline...\r...unknown...
-    r_bytes = buffer 
+    r_bytes = buffer
     first_r_idx = r_bytes.rfind(b"\r")
     if first_r_idx != -1:
         second_r_idx = r_bytes.rfind(b"\r", 0, first_r_idx)
         if second_r_idx != -1:
             r_bytes = r_bytes[second_r_idx + 1:]
     return r_bytes
+
+@contextlib.asynccontextmanager
+async def enter_ssh_jumps(ssh_jumps: list[SSHConnDesc] | None = None):
+    async with contextlib.AsyncExitStack() as stack:
+        conn: asyncssh.SSHClientConnection | None = None
+        if ssh_jumps:
+            for desc in ssh_jumps:
+                opts = desc.asyncssh_options or {}
+                opts_final = {
+                    "keepalive_interval": 10,
+                    "login_timeout": 10,
+                    "known_hosts": None,
+                }
+                if desc.client_key_paths is not None:
+                    opts_final["client_keys"] = desc.client_key_paths
+                opts_final.update(opts)
+                url, port = desc.get_url_port_pair()
+                conn = await stack.enter_async_context(
+                    asyncssh.connect(url, port, username=desc.username,
+                                                tunnel=conn,
+                                                password=desc.password,
+                                                **opts_final)
+                )
+        yield conn
+
+
+@contextlib.asynccontextmanager
+async def enter_ssh_jumped_addr(addr: str, ssh_jumps: list[SSHConnDesc] | None = None):
+    url_port = addr.split(":")
+    assert len(url_port) == 2
+    url, port = url_port[0], int(url_port[1])
+    async with enter_ssh_jumps(ssh_jumps) as conn:
+        if conn is not None:
+            # assume last jump host can access self._url:self._port.
+            # forward remote url+port to a port in localhost.
+            async with conn.forward_local_port(
+                '', 0, url, port) as listener:
+                fwd_port = listener.get_port()
+                addr = f"localhost:{fwd_port}"
+                yield (addr, conn)
+        else:
+            yield (addr, conn)

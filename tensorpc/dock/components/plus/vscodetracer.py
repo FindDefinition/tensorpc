@@ -36,8 +36,8 @@ from tensorpc.dock.vscode.tracer import parse_frame_result_to_trace_item
 @dataclasses.dataclass
 class VscodeTracerData:
     func: Callable
-    args: Tuple
-    kwargs: Dict
+    args: tuple
+    kwargs: dict
     run_in_executor: bool = False
 
 
@@ -47,20 +47,20 @@ class VscodeTracerBox(mui.FlexBox):
         TraceEnd = "vscode_tracer_box_trace_end"
 
     def __init__(self,
-                 children: Optional[mui.LayoutType] = None,
-                 traced_folders: Optional[Set[Union[str, Path]]] = None,
+                 children: mui.LayoutType | None = None,
+                 traced_folders: set[str | Path] | None = None,
                  max_depth: int = 10000):
         super().__init__(children)
 
         self.event_trace_start = self._create_emitter_event_slot_noarg(
             VscodeTracerBox.EventType.TraceStart.value)
         self.event_trace_end: EventSlotEmitter[
-            Optional[CodeFragTracerResult]] = self._create_emitter_event_slot(
+            CodeFragTracerResult | None] = self._create_emitter_event_slot(
                 VscodeTracerBox.EventType.TraceEnd.value)
 
         self._vscode_handler_registered = False
         self._tracer = CursorFuncTracer()
-        self._trace_data: Optional[VscodeTracerData] = None
+        self._trace_data: VscodeTracerData | None = None
         self._is_tracing = False
         self.event_before_unmount.on(self.unset_trace_data)
         self._traced_folders = traced_folders
@@ -107,9 +107,9 @@ class VscodeTracerBox(mui.FlexBox):
 
     async def prepare_trace(self,
                             func: Callable,
-                            args: Tuple,
-                            kwargs: Dict,
-                            save_key: Optional[str] = None,
+                            args: tuple,
+                            kwargs: dict,
+                            save_key: str | None = None,
                             run_in_executor: bool = False):
         try:
             self._is_tracing = True

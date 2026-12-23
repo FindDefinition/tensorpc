@@ -20,261 +20,261 @@ from tensorpc.dock.components.mui import IFrame, MUIComponentBase, ValueType
 
 @dataclasses.dataclass
 class ScatterValueType:
-    x: NumberType 
+    x: NumberType
     y: NumberType
-    z: Union[Any, Undefined] = undefined
-    id: Union[str, NumberType, Undefined] = undefined
+    z: Any | Undefined = undefined
+    id: str | NumberType | Undefined = undefined
 
 @dataclasses.dataclass
 class ScatterDatasetKeyType:
-    x: str 
-    y: str 
-    z: Union[str, Undefined] = undefined
-    id: Union[str, Undefined] = undefined
+    x: str
+    y: str
+    z: str | Undefined = undefined
+    id: str | Undefined = undefined
 
 @dataclasses.dataclass
 class CommonSeriesType:
-    id: Union[str, NumberType, Undefined] = undefined
-    color: Union[str, Undefined] = undefined
-    labelMarkType: Union[Literal["circle", "square", "square"], Undefined] = undefined
-    xAxisId: Union[str, Undefined] = undefined
-    yAxisId: Union[str, Undefined] = undefined
-    stack: Union[str, Undefined] = undefined
-    stackOffset: Union[Literal["none", "expand", "diverging", "silhouette", "wiggle"], Undefined] = undefined
-    stackOrder: Union[Literal["reverse", "none", "appearance", "ascending", "descending", "insideOut"], Undefined] = undefined
+    id: str | NumberType | Undefined = undefined
+    color: str | Undefined = undefined
+    labelMarkType: Literal["circle", "square", "square"] | Undefined = undefined
+    xAxisId: str | Undefined = undefined
+    yAxisId: str | Undefined = undefined
+    stack: str | Undefined = undefined
+    stackOffset: Literal["none", "expand", "diverging", "silhouette", "wiggle"] | Undefined = undefined
+    stackOrder: Literal["reverse", "none", "appearance", "ascending", "descending", "insideOut"] | Undefined = undefined
 
 @dataclasses.dataclass
 class BarSeries(CommonSeriesType):
-    data: Union[Sequence[Optional[NumberType]], Undefined] = undefined
-    dataKey: Union[str, Undefined] = undefined
-    label: Union[str, Undefined] = undefined
-    layout: Union[Literal["horizontal", "vertical"], Undefined] = undefined
-    stackOffset: Union[Literal["none", "expand", "diverging", "silhouette", "wiggle"], Undefined] = undefined
-    minBarSize: Union[NumberType, Undefined] = undefined
-    
+    data: Sequence[NumberType | None] | Undefined = undefined
+    dataKey: str | Undefined = undefined
+    label: str | Undefined = undefined
+    layout: Literal["horizontal", "vertical"] | Undefined = undefined
+    stackOffset: Literal["none", "expand", "diverging", "silhouette", "wiggle"] | Undefined = undefined
+    minBarSize: NumberType | Undefined = undefined
+
 @dataclasses.dataclass
 class LineSeries(CommonSeriesType):
-    data: Union[Sequence[Optional[NumberType]], Undefined] = undefined
-    dataKey: Union[str, Undefined] = undefined
-    label: Union[str, Undefined] = undefined
-    curve: Union[Literal["linear", "step", "catmullRom", "monotoneX", "monotoneY", "natural", "stepBefore", "stepAfter", "bumpY", "bumpX"], Undefined] = undefined
-    strictStepCurve: Union[bool, Undefined] = undefined
-    showMark: Union[bool, Undefined] = undefined
-    shape: Union[Literal['circle', 'cross', 'diamond', 'square', 'star', 'triangle', 'wye'], Undefined] = undefined
-    disableHighlight: Union[bool, Undefined] = undefined
-    connectNulls: Union[bool, Undefined] = undefined
-    stackOffset: Union[Literal["none", "expand", "diverging", "silhouette", "wiggle"], Undefined] = undefined
-    baseline: Union[NumberType, Literal["min", "max"], Undefined] = undefined
-    
+    data: Sequence[NumberType | None] | Undefined = undefined
+    dataKey: str | Undefined = undefined
+    label: str | Undefined = undefined
+    curve: Literal["linear", "step", "catmullRom", "monotoneX", "monotoneY", "natural", "stepBefore", "stepAfter", "bumpY", "bumpX"] | Undefined = undefined
+    strictStepCurve: bool | Undefined = undefined
+    showMark: bool | Undefined = undefined
+    shape: Literal['circle', 'cross', 'diamond', 'square', 'star', 'triangle', 'wye'] | Undefined = undefined
+    disableHighlight: bool | Undefined = undefined
+    connectNulls: bool | Undefined = undefined
+    stackOffset: Literal["none", "expand", "diverging", "silhouette", "wiggle"] | Undefined = undefined
+    baseline: NumberType | Literal["min", "max"] | Undefined = undefined
+
 @dataclasses.dataclass
 class ScatterSeriesPreview:
-    markerSize: Union[NumberType, Undefined] = undefined
+    markerSize: NumberType | Undefined = undefined
 
 
 @dataclasses.dataclass
 class ScatterSeries(CommonSeriesType):
-    data: Union[Sequence[ScatterValueType], Undefined] = undefined
-    markerSize: Union[NumberType, Undefined] = undefined
-    datasetKeys: Union[ScatterDatasetKeyType, Undefined] = undefined
-    label: Union[str, Undefined] = undefined
-    disableHover: Union[bool, Undefined] = undefined
-    zAxisId: Union[str, Undefined] = undefined
-    preview: Union[ScatterSeriesPreview, Undefined] = undefined
+    data: Sequence[ScatterValueType] | Undefined = undefined
+    markerSize: NumberType | Undefined = undefined
+    datasetKeys: ScatterDatasetKeyType | Undefined = undefined
+    label: str | Undefined = undefined
+    disableHover: bool | Undefined = undefined
+    zAxisId: str | Undefined = undefined
+    preview: ScatterSeriesPreview | Undefined = undefined
 
 @dataclasses.dataclass
 class ChartsAxisHighlightProps:
-    x: Union[Literal['none', 'line', 'band'], Undefined] = undefined
-    y: Union[Literal['none', 'line', 'band'], Undefined] = undefined
+    x: Literal['none', 'line', 'band'] | Undefined = undefined
+    y: Literal['none', 'line', 'band'] | Undefined = undefined
 
 @dataclasses.dataclass
 class ChartsGridProps:
-    vertical: Union[bool, Undefined] = undefined
-    horizontal: Union[bool, Undefined] = undefined
+    vertical: bool | Undefined = undefined
+    horizontal: bool | Undefined = undefined
 
 @dataclasses.dataclass
 class AxisItemIdentifier:
-    axisId: Union[str, NumberType]
+    axisId: str | NumberType
     dataIndex: NumberType
 
 @dataclasses.dataclass
 class HighlightItemData:
-    seriesId: Union[str, NumberType]
+    seriesId: str | NumberType
     dataIndex: NumberType
 
 @dataclasses.dataclass
 class ChartMargin:
-    left: NumberType 
+    left: NumberType
     right: NumberType
     top: NumberType
     bottom: NumberType
 
 @dataclasses.dataclass
 class CommonAxisConfig:
-    id: Union[str, NumberType, Undefined] = undefined
-    min: Union[NumberType, Undefined] = undefined
-    max: Union[NumberType, Undefined] = undefined
-    data: Union[Sequence[Any], Undefined] = undefined
-    dataKey: Union[str, Undefined] = undefined
-    hideTooltip: Union[bool, Undefined] = undefined
-    reverse: Union[bool, Undefined] = undefined
-    domainLimit: Union[Literal['nice', 'strict'], Undefined] = undefined
-    ignoreTooltip: Union[bool, Undefined] = undefined
+    id: str | NumberType | Undefined = undefined
+    min: NumberType | Undefined = undefined
+    max: NumberType | Undefined = undefined
+    data: Sequence[Any] | Undefined = undefined
+    dataKey: str | Undefined = undefined
+    hideTooltip: bool | Undefined = undefined
+    reverse: bool | Undefined = undefined
+    domainLimit: Literal['nice', 'strict'] | Undefined = undefined
+    ignoreTooltip: bool | Undefined = undefined
 
 @dataclasses.dataclass
 class ChartsAxisProps:
-    tickMaxStep: Union[NumberType, Undefined] = undefined
-    tickMinStep: Union[NumberType, Undefined] = undefined
-    tickNumber: Union[NumberType, Undefined] = undefined
-    tickPlacement: Union[Literal['start', 'end', 'middle', 'extremities'], Undefined] = undefined
-    tickLabelPlacement: Union[Literal['middle', 'tick'], Undefined] = undefined
-    axisId: Union[str, NumberType, Undefined] = undefined
-    disableLine: Union[bool, Undefined] = undefined
-    disableTicks: Union[bool, Undefined] = undefined
+    tickMaxStep: NumberType | Undefined = undefined
+    tickMinStep: NumberType | Undefined = undefined
+    tickNumber: NumberType | Undefined = undefined
+    tickPlacement: Literal['start', 'end', 'middle', 'extremities'] | Undefined = undefined
+    tickLabelPlacement: Literal['middle', 'tick'] | Undefined = undefined
+    axisId: str | NumberType | Undefined = undefined
+    disableLine: bool | Undefined = undefined
+    disableTicks: bool | Undefined = undefined
     # tickLabelStyle: Union[Dict[str, Any], Undefined] = undefined
     # labelStyle: Union[Dict[str, Any], Undefined] = undefined
     # tickLabelInterval: Union[Literal['auto'], Callable[[Any, NumberType], bool], Undefined] = undefined
-    label: Union[str, Undefined] = undefined
-    tickSize: Union[NumberType, Undefined] = undefined
-    scaleType: Union[Literal['time', 'utc', 'linear', 'sqrt', 'pow', 'log', 'symlog', 'point', 'band'], Undefined] = undefined
+    label: str | Undefined = undefined
+    tickSize: NumberType | Undefined = undefined
+    scaleType: Literal['time', 'utc', 'linear', 'sqrt', 'pow', 'log', 'symlog', 'point', 'band'] | Undefined = undefined
 
-    position: Union[Literal['top', 'bottom', 'left', 'right', 'none'], Undefined] = undefined
+    position: Literal['top', 'bottom', 'left', 'right', 'none'] | Undefined = undefined
     # only available when type is band (bar chart)
-    categoryGapRatio: Union[NumberType, Undefined] = undefined
-    barGapRatio: Union[NumberType, Undefined] = undefined
+    categoryGapRatio: NumberType | Undefined = undefined
+    barGapRatio: NumberType | Undefined = undefined
 
 @dataclasses.dataclass
 class XAxis(CommonAxisConfig, ChartsAxisProps):
-    tickLabelMinGap: Union[NumberType, Undefined] = undefined
-    
+    tickLabelMinGap: NumberType | Undefined = undefined
+
 @dataclasses.dataclass
 class YAxis(CommonAxisConfig, ChartsAxisProps):
     pass
 
 @dataclasses.dataclass
 class ZAxis:
-    id: Union[str, Undefined] = undefined
-    data: Union[Sequence[Any], Undefined] = undefined
-    dataKey: Union[str, Undefined] = undefined
-    min: Union[NumberType, Undefined] = undefined
-    max: Union[NumberType, Undefined] = undefined
+    id: str | Undefined = undefined
+    data: Sequence[Any] | Undefined = undefined
+    dataKey: str | Undefined = undefined
+    min: NumberType | Undefined = undefined
+    max: NumberType | Undefined = undefined
 
 
 @dataclasses.dataclass
 class BarChartProps(BasicProps):
     series: Sequence[BarSeries] = dataclasses.field(default_factory=list)
-    dataset: Union[Sequence[Any], Undefined] = undefined
-    axisHighlight: Union[ChartsAxisHighlightProps, Undefined] = undefined
-    borderRadius: Union[NumberType, Undefined] = undefined
-    disableAxisListener: Union[bool, Undefined] = undefined
-    grid: Union[ChartsGridProps, Undefined] = undefined
-    width: Union[NumberType, Undefined] = undefined
-    height: Union[NumberType, Undefined] = undefined
-    margin: Union[ChartMargin, Undefined] = undefined
-    hideLegend: Union[bool, Undefined] = undefined
-    highlightedAxis: Union[Sequence[AxisItemIdentifier], Undefined] = undefined
-    highlightedItem: Union[HighlightItemData, Undefined] = undefined
-    layout: Union[Literal['horizontal', 'vertical'], Undefined] = undefined
-    showToolbar: Union[bool, Undefined] = undefined
-    skipAnimation: Union[bool, Undefined] = undefined
-    xAxis: Union[Sequence[XAxis], Undefined] = undefined
-    yAxis: Union[Sequence[YAxis], Undefined] = undefined
+    dataset: Sequence[Any] | Undefined = undefined
+    axisHighlight: ChartsAxisHighlightProps | Undefined = undefined
+    borderRadius: NumberType | Undefined = undefined
+    disableAxisListener: bool | Undefined = undefined
+    grid: ChartsGridProps | Undefined = undefined
+    width: NumberType | Undefined = undefined
+    height: NumberType | Undefined = undefined
+    margin: ChartMargin | Undefined = undefined
+    hideLegend: bool | Undefined = undefined
+    highlightedAxis: Sequence[AxisItemIdentifier] | Undefined = undefined
+    highlightedItem: HighlightItemData | Undefined = undefined
+    layout: Literal['horizontal', 'vertical'] | Undefined = undefined
+    showToolbar: bool | Undefined = undefined
+    skipAnimation: bool | Undefined = undefined
+    xAxis: Sequence[XAxis] | Undefined = undefined
+    yAxis: Sequence[YAxis] | Undefined = undefined
 
 @dataclasses.dataclass
 class LineChartProps(BasicProps):
     series: Sequence[LineSeries] = dataclasses.field(default_factory=list)
-    dataset: Union[Sequence[Any], Undefined] = undefined
-    axisHighlight: Union[ChartsAxisHighlightProps, Undefined] = undefined
-    disableAxisListener: Union[bool, Undefined] = undefined
-    grid: Union[ChartsGridProps, Undefined] = undefined
-    width: Union[NumberType, Undefined] = undefined
-    height: Union[NumberType, Undefined] = undefined
-    margin: Union[ChartMargin, Undefined] = undefined
-    hideLegend: Union[bool, Undefined] = undefined
-    highlightedAxis: Union[Sequence[AxisItemIdentifier], Undefined] = undefined
-    highlightedItem: Union[HighlightItemData, Undefined] = undefined
-    showToolbar: Union[bool, Undefined] = undefined
-    skipAnimation: Union[bool, Undefined] = undefined
-    xAxis: Union[Sequence[XAxis], Undefined] = undefined
-    yAxis: Union[Sequence[YAxis], Undefined] = undefined
-    lineWidth: Union[NumberType, Undefined] = undefined
+    dataset: Sequence[Any] | Undefined = undefined
+    axisHighlight: ChartsAxisHighlightProps | Undefined = undefined
+    disableAxisListener: bool | Undefined = undefined
+    grid: ChartsGridProps | Undefined = undefined
+    width: NumberType | Undefined = undefined
+    height: NumberType | Undefined = undefined
+    margin: ChartMargin | Undefined = undefined
+    hideLegend: bool | Undefined = undefined
+    highlightedAxis: Sequence[AxisItemIdentifier] | Undefined = undefined
+    highlightedItem: HighlightItemData | Undefined = undefined
+    showToolbar: bool | Undefined = undefined
+    skipAnimation: bool | Undefined = undefined
+    xAxis: Sequence[XAxis] | Undefined = undefined
+    yAxis: Sequence[YAxis] | Undefined = undefined
+    lineWidth: NumberType | Undefined = undefined
 
 @dataclasses.dataclass
 class ScatterChartProps(BasicProps):
     series: Sequence[ScatterSeries] = dataclasses.field(default_factory=list)
-    dataset: Union[Sequence[Any], Undefined] = undefined
-    axisHighlight: Union[ChartsAxisHighlightProps, Undefined] = undefined
-    disableAxisListener: Union[bool, Undefined] = undefined
-    grid: Union[ChartsGridProps, Undefined] = undefined
-    width: Union[NumberType, Undefined] = undefined
-    height: Union[NumberType, Undefined] = undefined
-    margin: Union[ChartMargin, Undefined] = undefined
-    hideLegend: Union[bool, Undefined] = undefined
-    highlightedAxis: Union[Sequence[AxisItemIdentifier], Undefined] = undefined
-    highlightedItem: Union[HighlightItemData, Undefined] = undefined
-    showToolbar: Union[bool, Undefined] = undefined
-    skipAnimation: Union[bool, Undefined] = undefined
-    xAxis: Union[Sequence[XAxis], Undefined] = undefined
-    yAxis: Union[Sequence[YAxis], Undefined] = undefined
-    zAxis: Union[Sequence[ZAxis], Undefined] = undefined
+    dataset: Sequence[Any] | Undefined = undefined
+    axisHighlight: ChartsAxisHighlightProps | Undefined = undefined
+    disableAxisListener: bool | Undefined = undefined
+    grid: ChartsGridProps | Undefined = undefined
+    width: NumberType | Undefined = undefined
+    height: NumberType | Undefined = undefined
+    margin: ChartMargin | Undefined = undefined
+    hideLegend: bool | Undefined = undefined
+    highlightedAxis: Sequence[AxisItemIdentifier] | Undefined = undefined
+    highlightedItem: HighlightItemData | Undefined = undefined
+    showToolbar: bool | Undefined = undefined
+    skipAnimation: bool | Undefined = undefined
+    xAxis: Sequence[XAxis] | Undefined = undefined
+    yAxis: Sequence[YAxis] | Undefined = undefined
+    zAxis: Sequence[ZAxis] | Undefined = undefined
 
 @dataclasses.dataclass
 class SparkLineClipAreaOffset:
-    top: Union[NumberType, Undefined] = undefined
-    bottom: Union[NumberType, Undefined] = undefined
-    left: Union[NumberType, Undefined] = undefined
-    right: Union[NumberType, Undefined] = undefined
+    top: NumberType | Undefined = undefined
+    bottom: NumberType | Undefined = undefined
+    left: NumberType | Undefined = undefined
+    right: NumberType | Undefined = undefined
 
 @dataclasses.dataclass
 class SparkLineChartProps(BasicProps):
     data: Sequence[NumberType] = dataclasses.field(default_factory=list)
-    dataset: Union[Sequence[Any], Undefined] = undefined
-    axisHighlight: Union[ChartsAxisHighlightProps, Undefined] = undefined
-    disableAxisListener: Union[bool, Undefined] = undefined
-    grid: Union[ChartsGridProps, Undefined] = undefined
-    width: Union[NumberType, Undefined] = undefined
-    height: Union[NumberType, Undefined] = undefined
-    margin: Union[ChartMargin, Undefined] = undefined
-    highlightedAxis: Union[Sequence[AxisItemIdentifier], Undefined] = undefined
-    highlightedItem: Union[HighlightItemData, Undefined] = undefined
-    skipAnimation: Union[bool, Undefined] = undefined
-    xAxis: Union[Sequence[XAxis], Undefined] = undefined
-    yAxis: Union[Sequence[YAxis], Undefined] = undefined
-    clipAreaOffset: Union[SparkLineClipAreaOffset, Undefined] = undefined
-    disableClipping: Union[bool, Undefined] = undefined
-    disableVoronoi: Union[bool, Undefined] = undefined
-    plotType: Union[Literal["line", "bar"], Undefined] = undefined
-    showHighlight: Union[bool, Undefined] = undefined
-    showTooltip: Union[bool, Undefined] = undefined
-    voronoiMaxRadius: Union[NumberType, Undefined] = undefined
+    dataset: Sequence[Any] | Undefined = undefined
+    axisHighlight: ChartsAxisHighlightProps | Undefined = undefined
+    disableAxisListener: bool | Undefined = undefined
+    grid: ChartsGridProps | Undefined = undefined
+    width: NumberType | Undefined = undefined
+    height: NumberType | Undefined = undefined
+    margin: ChartMargin | Undefined = undefined
+    highlightedAxis: Sequence[AxisItemIdentifier] | Undefined = undefined
+    highlightedItem: HighlightItemData | Undefined = undefined
+    skipAnimation: bool | Undefined = undefined
+    xAxis: Sequence[XAxis] | Undefined = undefined
+    yAxis: Sequence[YAxis] | Undefined = undefined
+    clipAreaOffset: SparkLineClipAreaOffset | Undefined = undefined
+    disableClipping: bool | Undefined = undefined
+    disableVoronoi: bool | Undefined = undefined
+    plotType: Literal["line", "bar"] | Undefined = undefined
+    showHighlight: bool | Undefined = undefined
+    showTooltip: bool | Undefined = undefined
+    voronoiMaxRadius: NumberType | Undefined = undefined
     # only available when plotType is line
-    curve: Union[Literal["linear", "step", "catmullRom", "monotoneX", "monotoneY", "natural", "stepBefore", "stepAfter", "bumpY", "bumpX"], Undefined] = undefined
-    baseline: Union[NumberType, Literal["min", "max"], Undefined] = undefined
-    area: Union[bool, Undefined] = undefined
-    lineWidth: Union[NumberType, Undefined] = undefined
+    curve: Literal["linear", "step", "catmullRom", "monotoneX", "monotoneY", "natural", "stepBefore", "stepAfter", "bumpY", "bumpX"] | Undefined = undefined
+    baseline: NumberType | Literal["min", "max"] | Undefined = undefined
+    area: bool | Undefined = undefined
+    lineWidth: NumberType | Undefined = undefined
 
 @dataclasses.dataclass
 class BarItemIdentifier:
-    type: str 
-    seriesId: Union[str, NumberType]
+    type: str
+    seriesId: str | NumberType
     dataIndex: NumberType
 
 
 @dataclasses.dataclass
 class LineItemIdentifier:
-    type: str 
-    seriesId: Union[str, NumberType]
-    dataIndex: Union[NumberType, Undefined] = undefined
+    type: str
+    seriesId: str | NumberType
+    dataIndex: NumberType | Undefined = undefined
 
 @dataclasses.dataclass
 class ChartsAxisData:
     dataIndex: NumberType
-    axisValue: Union[NumberType, str]
-    seriesValues: dict[str, Optional[NumberType]]
+    axisValue: NumberType | str
+    seriesValues: dict[str, NumberType | None]
 
 @dataclasses.dataclass
 class ScatterItemIdentifier:
-    type: str 
-    seriesId: Union[str, NumberType]
+    type: str
+    seriesId: str | NumberType
     dataIndex: NumberType
 
 class BarChart(MUIComponentBase[BarChartProps]):
@@ -289,7 +289,7 @@ class BarChart(MUIComponentBase[BarChartProps]):
             converter=lambda x: BarItemIdentifier(**x))
         self.event_axis_click = self._create_event_slot(FrontendEventType.ChartAxisClick,
             converter=lambda x: ChartsAxisData(**x) if x is not None else None)
-    
+
     @property
     def prop(self):
         propcls = self.propcls
@@ -373,7 +373,7 @@ class SparkLineChart(MUIComponentBase[SparkLineChartProps]):
             converter=lambda x: ScatterItemIdentifier(**x))
         self.event_axis_click = self._create_event_slot(FrontendEventType.ChartAxisClick,
             converter=lambda x: ChartsAxisData(**x) if x is not None else None)
-    
+
     @property
     def prop(self):
         propcls = self.propcls

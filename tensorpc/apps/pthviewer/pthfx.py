@@ -36,10 +36,9 @@ class GraphContext:
         self.node_id_to_data = {}
 
 
-NODE_CONTEXT: contextvars.ContextVar[Optional[
-    torch.fx.Node]] = contextvars.ContextVar("PTH_FX_NODE_CTX", default=None)
+NODE_CONTEXT: contextvars.ContextVar[torch.fx.Node | None] = contextvars.ContextVar("PTH_FX_NODE_CTX", default=None)
 GRAPH_CONTEXT: contextvars.ContextVar[
-    Optional[GraphContext]] = contextvars.ContextVar("PTH_FX_GRAPH_CTX",
+    GraphContext | None] = contextvars.ContextVar("PTH_FX_GRAPH_CTX",
                                                      default=None)
 
 
@@ -95,12 +94,12 @@ _ATEN_NAME_MAP = {
 
 @dataclasses.dataclass
 class FunctionalFlowTree:
-    root: Dict
-    module_id_to_tree_ids: Dict[str, List[List[int]]]
-    all_node_ids_with_stack: List[str]
-    tree_id_to_node: Dict[str, Dict]
+    root: dict
+    module_id_to_tree_ids: dict[str, list[list[int]]]
+    all_node_ids_with_stack: list[str]
+    tree_id_to_node: dict[str, dict]
 
-    def get_node_by_list_idx(self, idxes: List[int]):
+    def get_node_by_list_idx(self, idxes: list[int]):
         cur = self.root
         for i in idxes:
             cur = cur["childs"][i]
@@ -111,19 +110,19 @@ class FunctionalFlowTree:
 @dataclasses.dataclass
 class PytorchFlowOutputPartial(flowui.SymbolicGraphOutput[PytorchNodeMeta,
                                                    EdgeTensorMeta]):
-    id_to_nodes: Dict[str, flowui.Node] = dataclasses.field(default_factory=dict)
-    id_to_edges: Dict[str, flowui.Edge] = dataclasses.field(default_factory=dict)
-    node_id_to_inp_handle_to_edges: Dict[
-        str, Dict[Optional[str],
-                  List[flowui.Edge]]] = dataclasses.field(default_factory=dict)
-    node_id_to_out_handle_to_edges: Dict[
-        str, Dict[Optional[str],
-                  List[flowui.Edge]]] = dataclasses.field(default_factory=dict)
+    id_to_nodes: dict[str, flowui.Node] = dataclasses.field(default_factory=dict)
+    id_to_edges: dict[str, flowui.Edge] = dataclasses.field(default_factory=dict)
+    node_id_to_inp_handle_to_edges: dict[
+        str, dict[str | None,
+                  list[flowui.Edge]]] = dataclasses.field(default_factory=dict)
+    node_id_to_out_handle_to_edges: dict[
+        str, dict[str | None,
+                  list[flowui.Edge]]] = dataclasses.field(default_factory=dict)
 
-def _default_qname_to_cared_params_and_name(name: str, qname: str, submodule_id: str, module: torch.nn.Module) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+def _default_qname_to_cared_params_and_name(name: str, qname: str, submodule_id: str, module: torch.nn.Module) -> tuple[dict[str, Any] | None, str | None]:
     try:
         subm = module.get_submodule(submodule_id)
-        layer_params: Optional[Dict[str, Any]] = None
+        layer_params: dict[str, Any] | None = None
         if qname.startswith("torch.nn.modules"):
             # use __constants__ to get constant params
             if hasattr(subm, "__constants__"):
@@ -134,7 +133,7 @@ def _default_qname_to_cared_params_and_name(name: str, qname: str, submodule_id:
                         layer_params[k] = getattr(subm, k)
                 except:
                     traceback.print_exc()
-                
+
         if qname.startswith("torch.nn.modules.conv.Conv"):
             conv_layer_types = (torch.nn.Conv2d, torch.nn.ConvTranspose2d, torch.nn.Conv1d, torch.nn.ConvTranspose1d,
                                 torch.nn.Conv3d, torch.nn.ConvTranspose3d)
@@ -185,21 +184,21 @@ def _default_qname_to_cared_params_and_name(name: str, qname: str, submodule_id:
 
     except AttributeError:
         traceback.print_exc()
-        return None, None 
-    return None, None 
+        return None, None
+    return None, None
 
 @dataclasses.dataclass
 class PytorchFlowOutput(flowui.SymbolicGraphOutput[PytorchNodeMeta,
                                                    EdgeTensorMeta]):
-    ftree: Optional[FunctionalFlowTree] = None
+    ftree: FunctionalFlowTree | None = None
     use_multiple_handle_node: bool = False
 
     def create_graph_with_expanded_ids(
         self,
-        expanded_ids: List[str],
+        expanded_ids: list[str],
         expanded_id_is_module: bool = False,
-        module: Optional[torch.nn.Module] = None,
-        submodule_id: Optional[str] = None,
+        module: torch.nn.Module | None = None,
+        submodule_id: str | None = None,
         submodule_id_is_module: bool = True,
     ) -> PytorchFlowOutputPartial:
         """Create a new graph with expanded nodes.
@@ -214,9 +213,9 @@ class PytorchFlowOutput(flowui.SymbolicGraphOutput[PytorchNodeMeta,
         """
         assert self.ftree is not None
         if not expanded_id_is_module:
-            id_need_expand: Set[str] = set(expanded_ids)
+            id_need_expand: set[str] = set(expanded_ids)
         else:
-            id_need_expand: Set[str] = set()
+            id_need_expand: set[str] = set()
             for module_id in expanded_ids:
                 if module_id not in self.ftree.module_id_to_tree_ids:
                     continue
@@ -224,8 +223,8 @@ class PytorchFlowOutput(flowui.SymbolicGraphOutput[PytorchNodeMeta,
                 for tree_id in tree_ids:
                     for j in range(len(tree_id)):
                         id_need_expand.add(".".join(map(str, tree_id[:j + 1])))
-        submod_node_range: Tuple[int, int] = (-1, -1)
-        submod_node_module: Optional[str] = None
+        submod_node_range: tuple[int, int] = (-1, -1)
+        submod_node_module: str | None = None
         if submodule_id is not None:
             if submodule_id_is_module:
                 for expanded_id in expanded_ids:
@@ -241,9 +240,9 @@ class PytorchFlowOutput(flowui.SymbolicGraphOutput[PytorchNodeMeta,
 
         # iterate ftree, if id not in id_need_expand, it will be merged to single node.
         stack = [self.ftree.root]
-        merge_list: List[Tuple[flowui.Node, List[str]]] = []
-        merged_node_data: List[PytorchNodeMeta] = []
-        submod_merge_nodes: List[flowui.Node] = []
+        merge_list: list[tuple[flowui.Node, list[str]]] = []
+        merged_node_data: list[PytorchNodeMeta] = []
+        submod_merge_nodes: list[flowui.Node] = []
         while stack:
             cur = stack.pop()
             if cur["id"] in id_need_expand:
@@ -265,7 +264,7 @@ class PytorchFlowOutput(flowui.SymbolicGraphOutput[PytorchNodeMeta,
                 additional_args = None
                 if module is not None:
                     merged_module_id = cur["module"]
-                    new_name: Optional[str] = None
+                    new_name: str | None = None
                     # print(merged_module_id, submod_node_module)
                     if submod_node_module is not None and submod_node_module != "":
                         # if submodule is used, we only update params and name for nodes in submodule
@@ -288,19 +287,19 @@ class PytorchFlowOutput(flowui.SymbolicGraphOutput[PytorchNodeMeta,
                             additional_args = self.node_id_to_data[node_id].additional_args
                         merged_meta.stack_trace = self.node_id_to_data[node_id].stack_trace
 
-                # for merged node, we use first stack trace from child nodes 
+                # for merged node, we use first stack trace from child nodes
                 for node_id_test in nodes_to_merge:
                     if node_id_test in self.node_id_to_data:
                         stt = self.node_id_to_data[node_id_test].stack_trace
                         if stt is not None:
                             merged_meta.stack_trace = self.node_id_to_data[node_id_test].stack_trace
-                            break   
+                            break
                 merged_meta.additional_args = additional_args
                 merged_node_data.append(
                     merged_meta)
                 if cur["start"] >= submod_node_range[0] and cur["end"] <= submod_node_range[1]:
                     submod_merge_nodes.append(merged_node)
-        
+
         # merge nodes
         nodes = self.nodes
         edges = self.edges
@@ -340,7 +339,7 @@ class PytorchFlowOutput(flowui.SymbolicGraphOutput[PytorchNodeMeta,
                     prev_node_id_to_data[n.id] = new_data
             for n, edges in out_node_edges:
                 n.style = mui.undefined
-                # since we just copy node as output node, we need to create a io meta. 
+                # since we just copy node as output node, we need to create a io meta.
                 new_data = PytorchNodeMeta("placeholder", is_io_node=True)
                 if edges[0].id in prev_edge_id_to_data:
                     new_data.output_desps = [prev_edge_id_to_data[edges[0].id].raw]
@@ -359,9 +358,9 @@ class PytorchFlowOutput(flowui.SymbolicGraphOutput[PytorchNodeMeta,
 
     def create_graph_with_expanded_modules(
             self,
-            expanded_modules: List[str],
-            module: Optional[torch.nn.Module] = None,
-            submodule_id: Optional[str] = None,
+            expanded_modules: list[str],
+            module: torch.nn.Module | None = None,
+            submodule_id: str | None = None,
             submodule_id_is_module: bool = True):
         return self.create_graph_with_expanded_ids(expanded_modules,
                                                    expanded_id_is_module=True,
@@ -375,10 +374,10 @@ class PytorchExportBuilder(flowui.SymbolicFlowBuilder[PytorchNodeMeta,
 
     def __init__(self, use_multiple_handle_node: bool = False):
         super().__init__(use_multiple_handle_node=use_multiple_handle_node)
-        self._ftree_cache: Optional[FunctionalFlowTree] = None
+        self._ftree_cache: FunctionalFlowTree | None = None
 
     def _build_tree_from_module_stack(self,
-                                      node_id_to_meta: Dict[str,
+                                      node_id_to_meta: dict[str,
                                                             PytorchNodeMeta]):
         """Tree Structure:
         {
@@ -399,12 +398,12 @@ class PytorchExportBuilder(flowui.SymbolicFlowBuilder[PytorchNodeMeta,
             "module": "",
             "qname": "",
         }
-        stack: List[dict] = [root_node]
-        stack_child_cnts: List[int] = [-1]
+        stack: list[dict] = [root_node]
+        stack_child_cnts: list[int] = [-1]
 
-        module_id_to_tree_ids: Dict[str, List[List[int]]] = {"": []}
-        all_node_ids_with_stack: List[str] = []
-        tree_id_to_node: Dict[str, Dict] = {}
+        module_id_to_tree_ids: dict[str, list[list[int]]] = {"": []}
+        all_node_ids_with_stack: list[str] = []
+        tree_id_to_node: dict[str, dict] = {}
         for node_id, meta in node_id_to_meta.items():
             if meta.module_stack is not None:
                 all_node_ids_with_stack.append(node_id)
@@ -460,7 +459,7 @@ class PytorchExportBuilder(flowui.SymbolicFlowBuilder[PytorchNodeMeta,
             self,
             module: torch.nn.Module,
             out_immedinates: Sequence[flowui.SymbolicImmediate]):
-        out_datas: List[PytorchNodeMeta] = []
+        out_datas: list[PytorchNodeMeta] = []
         for imme in out_immedinates:
             meta = PytorchNodeMeta("placeholder", is_io_node=True)
             if imme.userdata is not None:
@@ -482,9 +481,9 @@ class PytorchExportBuilder(flowui.SymbolicFlowBuilder[PytorchNodeMeta,
 class FlowUIInterpreter(Interpreter):
 
     def __init__(self,
-                 gm: Union["GraphModule", ExportedProgram],
+                 gm: "GraphModule | ExportedProgram",
                  builder: PytorchExportBuilder,
-                 original_mod: Optional[torch.nn.Module] = None,
+                 original_mod: torch.nn.Module | None = None,
                  verbose: bool = False):
 
         if isinstance(gm, ExportedProgram):
@@ -537,7 +536,7 @@ class FlowUIInterpreter(Interpreter):
         with enter_node_context(n):
             return super().run_node(n)
 
-    def call_module(self, target: Any, args: Tuple, kwargs: dict) -> Any:
+    def call_module(self, target: Any, args: tuple, kwargs: dict) -> Any:
         mod = self.fetch_attr(target)
         if isinstance(mod, torch.nn.Module):
             name = type(mod).__name__
@@ -559,7 +558,7 @@ class FlowUIInterpreter(Interpreter):
         c_list = self._builder.call_op_node(op, inp_handles)
         return c_list[0]
 
-    def call_function(self, target: Any, args: Tuple, kwargs: dict) -> Any:
+    def call_function(self, target: Any, args: tuple, kwargs: dict) -> Any:
         op_ret_type_fields = None
         node = get_node_context_noexcept()
         if target is getattr:
@@ -621,7 +620,7 @@ class FlowUIInterpreter(Interpreter):
             return super().call_function(target, args, kwargs)
         if op_ret_type_fields is None:
             if self._is_export:
-                # for split, export can return list of tensors instead of 
+                # for split, export can return list of tensors instead of
                 # single symbolic result.
                 # TODO if split dim is dynamic
                 if "val" in node.meta:
@@ -676,7 +675,7 @@ class FlowUIInterpreter(Interpreter):
         parts = module_scope.split(".")
         i = 0
         failed = False
-        real_parts: List[str] = []
+        real_parts: list[str] = []
         while i < len(parts):
             part = parts[i]
             if part.startswith("slice("):
@@ -684,7 +683,7 @@ class FlowUIInterpreter(Interpreter):
                     slice_obj = eval(part)
                 except:
                     LOGGER.error("eval slice in module id failed. %s %s", module_scope, part)
-                    failed = True 
+                    failed = True
                     break
                 parent = ".".join(parts[:i])
                 assert self._original_mod is not None
@@ -708,7 +707,7 @@ class FlowUIInterpreter(Interpreter):
                         i += 3
                     except:
                         LOGGER.error("resolve slice in module id failed. %s", module_scope)
-                        failed = True 
+                        failed = True
                         break
                 else:
                     LOGGER.error("resolve slice in module id failed. %s", module_scope)
@@ -724,14 +723,14 @@ class FlowUIInterpreter(Interpreter):
 
     def create_op_node(self,
                        name: str,
-                       inputs: List[Optional[str]],
-                       outputs: List[Optional[str]],
+                       inputs: list[str | None],
+                       outputs: list[str | None],
                        target: Any,
-                       args: Tuple,
+                       args: tuple,
                        kwargs: dict,
-                       raw_op_name: Optional[str] = None,
-                       addi_args: Optional[Dict[str, Any]] = None,
-                       module_stack_fx: Optional[List[Tuple[str, str]]] = None):
+                       raw_op_name: str | None = None,
+                       addi_args: dict[str, Any] | None = None,
+                       module_stack_fx: list[tuple[str, str]] | None = None):
         if name == "linear":
             w = args[1]
             name = f"Linear {w.shape[1]}x{w.shape[0]}"
@@ -788,9 +787,9 @@ class FlowUIInterpreter(Interpreter):
         node = get_node_context_noexcept()
         # attach node meta datas
         # nn_module_stack available for both fx and export.
-        module_scope_uid: Optional[UniqueTreeIdForTree] = None
-        module_stack: Optional[List[Tuple[str, str]]] = None
-        module_qname: Optional[str] = None
+        module_scope_uid: UniqueTreeIdForTree | None = None
+        module_stack: list[tuple[str, str]] | None = None
+        module_qname: str | None = None
         if module_stack_fx is not None:
             module_stack = module_stack_fx
             module_scope = module_stack[-1][0]
@@ -807,7 +806,7 @@ class FlowUIInterpreter(Interpreter):
             #     'getattr_L__self___layer3___1___bn1': ('layer3.1.bn1', 'torch.nn.modules.batchnorm.BatchNorm2d')
             # },
 
-            # TODO known issue: if top-level node contains any decorator or is nn.Sequential, 
+            # TODO known issue: if top-level node contains any decorator or is nn.Sequential,
             # nn_module_stack will contains wrong module id.
             module_stack = [v for v in nn_module_stack.values()]
             for i in range(len(module_stack)):
@@ -821,7 +820,7 @@ class FlowUIInterpreter(Interpreter):
             module_scope_uid = UniqueTreeIdForTree.from_parts(
                 module_scope.split("."))
             module_qname = list(nn_module_stack.values())[-1][1]
-        output_desps: Optional[Sequence[Any]] = None
+        output_desps: Sequence[Any] | None = None
         if "val" in node.meta:
             val = node.meta["val"]
             if not isinstance(val, (tuple, list)):
@@ -868,7 +867,7 @@ class FlowUIInterpreter(Interpreter):
                 additional_args[k] = v
         return inp_handles, additional_args
 
-    def call_method(self, target: Any, args: Tuple, kwargs: dict) -> Any:
+    def call_method(self, target: Any, args: tuple, kwargs: dict) -> Any:
         if isinstance(target, torch.nn.Module):
             name = type(target).__name__
         else:

@@ -3,7 +3,7 @@ import tensorpc.core.dataclass_dispatch as dataclasses
 from typing_extensions import Literal, get_type_hints, is_typeddict, Annotated, TypeAlias
 from tensorpc.core.annolib import (AnnotatedArg, AnnotatedReturn,
                                     extract_annotated_type_and_meta, get_args,
-                                    is_async_gen, is_not_required, 
+                                    is_async_gen, is_not_required,
                                     parse_annotated_function)
 from tensorpc import compat
 from tensorpc.dock.components.flowplus.style import ComputeFlowClasses
@@ -29,7 +29,7 @@ class AnnoHandle:
     name: str
     is_optional: bool
     anno: AnnotatedArg
-    meta: Optional[HandleMeta] = None
+    meta: HandleMeta | None = None
 
 T_handle = TypeVar("T_handle")
 

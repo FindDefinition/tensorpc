@@ -222,7 +222,7 @@ def is_typeddict_or_typeddict_async_gen(type):
 
 @dataclasses.dataclass
 class NodeSideLayoutOptions:
-    vertical: Union[bool, mui.Undefined] = mui.undefined
+    vertical: bool | mui.Undefined = mui.undefined
 
 
 @dataclasses.dataclass
@@ -238,7 +238,7 @@ class AnnoHandle:
     name: str
     is_optional: bool
     anno: AnnotatedArg
-    meta: Optional[HandleMeta] = None
+    meta: HandleMeta | None = None
 
 T_handle = TypeVar("T_handle")
 
@@ -254,7 +254,7 @@ class NodeStatus(enum.IntEnum):
 @dataclasses.dataclass
 class ComputeNodeWrapperState:
     status: NodeStatus
-    duration: Optional[float] = None
+    duration: float | None = None
     is_cached_node: bool = False
 
 
@@ -279,8 +279,8 @@ class PaneContextMenuItemNames:
 
 @dataclasses.dataclass
 class NodeConfig:
-    width: Optional[int] = None
-    height: Optional[int] = None
+    width: int | None = None
+    height: int | None = None
 
 
 class DontSchedule:
@@ -290,9 +290,9 @@ class DontSchedule:
 
 @dataclasses.dataclass
 class WrapperConfig:
-    boxProps: Optional[mui.FlexBoxProps] = None
-    resizerProps: Optional[flowui.NodeResizerProps] = None
-    nodeMiddleLayoutOverflow: Optional[Union[mui.Undefined, mui.OverflowType]] = None
+    boxProps: mui.FlexBoxProps | None = None
+    resizerProps: flowui.NodeResizerProps | None = None
+    nodeMiddleLayoutOverflow: mui.Undefined | mui.OverflowType | None = None
 
 
 T_cnode = TypeVar("T_cnode", bound="ComputeNode")
@@ -302,10 +302,10 @@ class ComputeNode:
     def __init__(self,
                  id: str,
                  name: str,
-                 node_type: Optional[str] = None,
-                 init_cfg: Optional[NodeConfig] = None,
-                 init_pos: Optional[flowui.XYPosition] = None,
-                 icon_cfg: Optional[mui.IconProps] = None) -> None:
+                 node_type: str | None = None,
+                 init_cfg: NodeConfig | None = None,
+                 init_pos: flowui.XYPosition | None = None,
+                 icon_cfg: mui.IconProps | None = None) -> None:
         self._name = name
         self.__compute_node_id = id
         if node_type is None:
@@ -355,15 +355,15 @@ class ComputeNode:
         self._name = value
 
     @property
-    def icon_cfg(self) -> Optional[mui.IconProps]:
+    def icon_cfg(self) -> mui.IconProps | None:
         return self._icon_cfg
 
     @property
-    def init_cfg(self) -> Optional[NodeConfig]:
+    def init_cfg(self) -> NodeConfig | None:
         return self._init_cfg
 
     @property
-    def init_wrapper_config(self) -> Optional[WrapperConfig]:
+    def init_wrapper_config(self) -> WrapperConfig | None:
         return None
 
     def init_node(self):
@@ -371,7 +371,7 @@ class ComputeNode:
         pass
 
     async def init_node_async(self, is_node_mounted: bool):
-        """init node when compute flow mount, you can override 
+        """init node when compute flow mount, you can override
         this method to do some async init work.
         """
         pass
@@ -379,14 +379,13 @@ class ComputeNode:
     @abc.abstractmethod
     def compute(
         self, *args, **kwargs
-    ) -> Union[Coroutine[None, None, Optional[Mapping[str, Any]]],
-               AsyncGenerator[Mapping[str, Any], None]]:
+    ) -> Coroutine[None, None, Mapping[str, Any] | None] | AsyncGenerator[Mapping[str, Any], None]:
         raise NotImplementedError
 
-    def get_side_layout(self) -> Optional[mui.FlexBox]:
+    def get_side_layout(self) -> mui.FlexBox | None:
         return None
 
-    def get_node_layout(self) -> Optional[mui.FlexBox]:
+    def get_node_layout(self) -> mui.FlexBox | None:
         return None
 
     def state_dict(self) -> dict[str, Any]:
@@ -415,7 +414,7 @@ class ComputeNode:
 
     @staticmethod
     def from_state_dict_default(data: dict[str, Any],
-                                cls: Type[T_cnode]) -> T_cnode:
+                                cls: type[T_cnode]) -> T_cnode:
         internal = data[FLOWUI_CNODE_NODEDATA_KEY]
         init_cfg = None
         if "init_cfg" in internal:
@@ -487,13 +486,13 @@ class ComputeNode:
 
 @dataclasses.dataclass
 class ComputeNodeRegistryItem:
-    type: Type[ComputeNode]
-    icon_cfg: Optional[mui.IconProps] = None
+    type: type[ComputeNode]
+    icon_cfg: mui.IconProps | None = None
     name: str = ""
-    node_type: Optional[str] = None
+    node_type: str | None = None
 
 
-T = TypeVar("T", bound=Type[ComputeNode])
+T = TypeVar("T", bound=type[ComputeNode])
 
 
 class ComputeNodeRegistry:
@@ -504,10 +503,10 @@ class ComputeNodeRegistry:
     def register(self,
                  func=None,
                  *,
-                 key: Optional[str] = None,
-                 name: Optional[str] = None,
-                 icon_cfg: Optional[mui.IconProps] = None,
-                 node_type: Optional[str] = None):
+                 key: str | None = None,
+                 name: str | None = None,
+                 icon_cfg: mui.IconProps | None = None,
+                 node_type: str | None = None):
         def wrapper(func: T) -> T:
             key_ = key
             if key_ is None:
@@ -541,10 +540,10 @@ NODE_REGISTRY = ComputeNodeRegistry()
 
 def register_compute_node(func=None,
                           *,
-                          key: Optional[str] = None,
-                          name: Optional[str] = None,
-                          icon_cfg: Optional[mui.IconProps] = None,
-                          node_type: Optional[str] = None):
+                          key: str | None = None,
+                          name: str | None = None,
+                          icon_cfg: mui.IconProps | None = None,
+                          node_type: str | None = None):
     if node_type is None:
         node_type = key
     return NODE_REGISTRY.register(func,
@@ -607,11 +606,11 @@ class ComputeFlowNodeContext:
 
 
 COMPUTE_FLOW_NODE_CONTEXT_VAR: contextvars.ContextVar[
-    Optional[ComputeFlowNodeContext]] = contextvars.ContextVar(
+    ComputeFlowNodeContext | None] = contextvars.ContextVar(
         "computeflow_node_context", default=None)
 
 
-def get_compute_flow_node_context() -> Optional[ComputeFlowNodeContext]:
+def get_compute_flow_node_context() -> ComputeFlowNodeContext | None:
     return COMPUTE_FLOW_NODE_CONTEXT_VAR.get()
 
 
@@ -624,7 +623,7 @@ def enter_flow_ui_node_context_object(ctx: ComputeFlowNodeContext):
         COMPUTE_FLOW_NODE_CONTEXT_VAR.reset(token)
 
 class BaseNodeWrapper(mui.FlexBox):
-    def __init__(self, node_type: ComputeFlowNodeType, children: Optional[mui.LayoutType] = None):
+    def __init__(self, node_type: ComputeFlowNodeType, children: mui.LayoutType | None = None):
         super().__init__(children)
         self._node_type = node_type
 
@@ -634,7 +633,7 @@ class BaseNodeWrapper(mui.FlexBox):
 class ComputeNodeWrapper(BaseNodeWrapper):
     def __init__(self,
                  cnode: ComputeNode,
-                 init_state: Optional[ComputeNodeWrapperState] = None):
+                 init_state: ComputeNodeWrapperState | None = None):
         self.header = mui.Typography(cnode.name).prop(variant="body2")
         self.icon_container = mui.Fragment([])
         icon_cfg = cnode.icon_cfg
@@ -672,7 +671,7 @@ class ComputeNodeWrapper(BaseNodeWrapper):
         self.input_args = mui.Fragment([*inp_handles])
         self.output_args = mui.Fragment([*out_handles])
 
-        self.middle_node_layout: Optional[mui.FlexBox] = None
+        self.middle_node_layout: mui.FlexBox | None = None
         node_layout = cnode.get_node_layout()
         if node_layout is not None:
             self.middle_node_layout = node_layout
@@ -683,11 +682,11 @@ class ComputeNodeWrapper(BaseNodeWrapper):
         ]).prop(
             className=
             f"{ComputeFlowClasses.NodeItem} {ComputeFlowClasses.BottomStatus}")
-        moddle_node_overflow = mui.undefined 
+        moddle_node_overflow = mui.undefined
         if cnode.init_wrapper_config is not None:
             if cnode.init_wrapper_config.nodeMiddleLayoutOverflow is not None:
                 moddle_node_overflow = cnode.init_wrapper_config.nodeMiddleLayoutOverflow
-        
+
         self.middle_node_container = mui.Fragment(([
             mui.VBox([self.middle_node_layout]).prop(
                 className=ComputeFlowClasses.NodeItem,
@@ -719,7 +718,7 @@ class ComputeNodeWrapper(BaseNodeWrapper):
             self._state = init_state
         else:
             self._state = ComputeNodeWrapperState(NodeStatus.Ready)
-        self._cached_inputs: Optional[dict[str, Any]] = None
+        self._cached_inputs: dict[str, Any] | None = None
 
         self._ctx = ComputeFlowNodeContext(self.cnode.id)
         self.set_flow_event_context_creator(
@@ -731,7 +730,7 @@ class ComputeNodeWrapper(BaseNodeWrapper):
 
     def _set_handles(self, inp_handles: list[IOHandle], out_handles: list[IOHandle]):
         self.inp_handles = inp_handles
-        self.out_handles = out_handles 
+        self.out_handles = out_handles
         self.handle_name_to_inp_handle = {h.name: h for h in inp_handles}
         self.handle_name_to_out_handle = {h.name: h for h in out_handles}
 
@@ -746,7 +745,7 @@ class ComputeNodeWrapper(BaseNodeWrapper):
             self._cached_inputs = None
             await self.header_icons.set_new_layout([])
 
-    async def set_cache_inputs(self, inputs: Optional[dict[str, Any]] = None):
+    async def set_cache_inputs(self, inputs: dict[str, Any] | None = None):
         if self.is_cached_node:
             if self._cached_inputs is not None:
                 if inputs is None:
@@ -765,7 +764,7 @@ class ComputeNodeWrapper(BaseNodeWrapper):
             self._cached_inputs = inputs
 
     def _get_resizer_from_cnode(
-            self, cnode: ComputeNode) -> Optional[flowui.NodeResizer]:
+            self, cnode: ComputeNode) -> flowui.NodeResizer | None:
         if cnode.init_wrapper_config is not None:
             if cnode.init_wrapper_config.resizerProps is not None:
                 resizer = flowui.NodeResizer()
@@ -823,7 +822,7 @@ class ComputeNodeWrapper(BaseNodeWrapper):
                     muiColor=icon_cfg.muiColor)
                 await self.icon_container.set_new_layout([icon])
             if node_layout is not None:
-                moddle_node_overflow = mui.undefined 
+                moddle_node_overflow = mui.undefined
                 if cnode.init_wrapper_config is not None:
                     if cnode.init_wrapper_config.nodeMiddleLayoutOverflow is not None:
                         moddle_node_overflow = cnode.init_wrapper_config.nodeMiddleLayoutOverflow
@@ -862,7 +861,7 @@ class ComputeNodeWrapper(BaseNodeWrapper):
 
     def update_status_event(self,
                             status: NodeStatus,
-                            duration: Optional[float] = None) -> AppEvent:
+                            duration: float | None = None) -> AppEvent:
         self._state.status = status
         self._state.duration = duration
         ev = AppEvent("", [])
@@ -894,7 +893,7 @@ class ComputeNodeWrapper(BaseNodeWrapper):
 
     def update_status_locally(self,
                               status: NodeStatus,
-                              duration: Optional[float] = None) -> None:
+                              duration: float | None = None) -> None:
         self._state.status = status
         self._state.duration = duration
         if duration is not None:
@@ -920,7 +919,7 @@ class ComputeNodeWrapper(BaseNodeWrapper):
 
     async def update_status(self,
                             status: NodeStatus,
-                            duration: Optional[float] = None):
+                            duration: float | None = None):
         return await self.send_and_wait(
             self.update_status_event(status, duration))
 
@@ -928,17 +927,17 @@ class ComputeNodeWrapper(BaseNodeWrapper):
         res = super().state_dict()
         cnode_res = self.cnode.state_dict()
         res.update({
-            FLOWUI_CNODE_STATE_KEY: cnode_res, 
+            FLOWUI_CNODE_STATE_KEY: cnode_res,
             "state": dataclasses.asdict(self._state),
         })
         return res
 
     @classmethod
     async def from_state_dict(cls, data: dict[str, Any],
-                              cnode_cls: Type[ComputeNode]):
+                              cnode_cls: type[ComputeNode]):
         cnode = await (cnode_cls.from_state_dict(data[FLOWUI_CNODE_STATE_KEY]))
         await cnode.init_node_async(False)
-        init_state: Optional[ComputeNodeWrapperState] = None
+        init_state: ComputeNodeWrapperState | None = None
         if "state" in data:
             init_state = ComputeNodeWrapperState(**data["state"])
             # TODO should we recover status here?
@@ -982,7 +981,7 @@ class ComputeNodeWrapper(BaseNodeWrapper):
 
 
 class ComputeFlowManager(mui.FlexBox):
-    def __init__(self, items: list[Tuple[str, mui.ValueType]], init_code: str,
+    def __init__(self, items: list[tuple[str, mui.ValueType]], init_code: str,
                  init_path: str):
         self._template_select = mui.Select("template", items,
                                            self._handle_template_select)
@@ -1012,7 +1011,7 @@ class ComputeFlowManager(mui.FlexBox):
         all_templates_item = await glob_read_data_storage(
             "__cflow_templates/*")
         all_templates = {k: v.data for k, v in all_templates_item.items()}
-        items: list[Tuple[str, mui.ValueType]] = []
+        items: list[tuple[str, mui.ValueType]] = []
         for template_key_path in all_templates:
             template_key = template_key_path.split("/")[-1]
             items.append((template_key, template_key_path))
@@ -1061,18 +1060,17 @@ class ComputeFlowManager(mui.FlexBox):
 @dataclasses.dataclass(config=dataclasses.PyDanticConfigForAnyObject)
 class _ComputeTaskResult:
     result: Any
-    exception: Optional[BaseException] = None
-    exc_msg: Optional[UserMessage] = None
-    duration: Optional[float] = None
+    exception: BaseException | None = None
+    exc_msg: UserMessage | None = None
+    duration: float | None = None
 
 
 class ComputeFlow(mui.FlexBox):
     def __init__(self,
                  storage_key: str,
-                 cnodes: Optional[list[ComputeNode]] = None,
-                 edges: Optional[list[flowui.Edge]] = None,
-                 type_to_cnode_cls: Optional[dict[str,
-                                                  Type[ComputeNode]]] = None,
+                 cnodes: list[ComputeNode] | None = None,
+                 edges: list[flowui.Edge] | None = None,
+                 type_to_cnode_cls: dict[str, type[ComputeNode]] | None = None,
                  dont_read_from_storage: bool = False):
         """
         Args:
@@ -1217,7 +1215,7 @@ class ComputeFlow(mui.FlexBox):
 
         self._shutdown_ev = asyncio.Event()
 
-        self._schedule_task: Optional[asyncio.Task] = None
+        self._schedule_task: asyncio.Task | None = None
 
     async def _handle_dialog_close(self, value: mui.DialogCloseEvent):
         if value.ok:
@@ -1978,11 +1976,11 @@ class ComputeFlowContext:
 
 
 COMPUTE_FLOW_CONTEXT_VAR: contextvars.ContextVar[
-    Optional[ComputeFlowContext]] = contextvars.ContextVar(
+    ComputeFlowContext | None] = contextvars.ContextVar(
         "computeflow_context", default=None)
 
 
-def get_compute_flow_context() -> Optional[ComputeFlowContext]:
+def get_compute_flow_context() -> ComputeFlowContext | None:
     return COMPUTE_FLOW_CONTEXT_VAR.get()
 
 
@@ -2083,7 +2081,7 @@ class CNodeSourceTest1(ComputeNode):
     async def compute(self) -> OutputDict:
         return {"a": self.ui_input.int()}
 
-    def get_node_layout(self) -> Optional[mui.FlexBox]:
+    def get_node_layout(self) -> mui.FlexBox | None:
         return mui.HBox([self.ui_input])
 
 
@@ -2094,7 +2092,7 @@ class CNodeViewer(ComputeNode):
     async def compute(self, inp: Any) -> None:
         return await self.md.write(str(inp))
 
-    def get_node_layout(self) -> Optional[mui.FlexBox]:
+    def get_node_layout(self) -> mui.FlexBox | None:
         return mui.HBox([self.md])
 
 

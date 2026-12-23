@@ -10,10 +10,10 @@ from typing import Any, Awaitable, Callable, Optional, Union
 import async_timeout
 import grpc
 import rich
-import re 
-import os 
+import re
+import os
 from tensorpc.apps.dbg.serv_names import serv_names as dbg_serv_names
-from tensorpc.apps.dbg.components.dbgpanel import MasterDebugPanel
+from tensorpc.apps.dbg.components.dbgpanel import MasterDebugPanel, list_all_dbg_server_in_machine
 from tensorpc.autossh.core import SSHConnDesc
 from tensorpc.core.asyncclient import AsyncRemoteManager
 from tensorpc.core.asynctools import cancel_task
@@ -23,18 +23,21 @@ import dataclasses
 import uuid
 from tensorpc.utils import get_service_key_by_type, rich_logging
 from tensorpc.utils.json_utils import json_load_from_bytes
-from tensorpc.utils.wait_tools import get_primary_ip 
+from tensorpc.utils.wait_tools import get_primary_ip
 from tensorpc.core import BuiltinServiceKeys, marker, prim
 from tensorpc.core.moduleid import import_dynamic_func
 from tensorpc.autossh.core import Event as SSHEvent
-import humanize 
+import humanize
 import tensorpc.core.datamodel as D
-import psutil 
+import psutil
 from tensorpc.dock.serv_names import serv_names as app_serv_names
-from tensorpc.apps.distssh.constants import (TENSORPC_DISTSSH_CLIENT_DEBUG_UI_KEY, TENSORPC_DISTSSH_UI_KEY, TENSORPC_ENV_DISTSSH_RANK, TENSORPC_ENV_DISTSSH_URL_WITH_PORT, TENSORPC_ENV_DISTSSH_WORKDIR, TENSORPC_ENV_DISTSSH_WORLD_SIZE)
-from ..typedefs import FTState, FTSSHServerArgs, FTStatus, PyspyTraceMode, SSHStatus, CmdStatus, MasterUIState, MasterActions
+from tensorpc.apps.distssh.constants import (TENSORPC_DISTSSH_CLIENT_DEBUG_UI_KEY, TENSORPC_DISTSSH_UI_KEY, )
+from tensorpc.apps.cm.constants import (TENSORPC_ENV_CM_NODEMGR_BACKEND, TENSORPC_ENV_CM_NODEMGR_RANK, TENSORPC_ENV_CM_NODEMGR_URL_WITH_PORT, TENSORPC_ENV_CM_NODEMGR_WORKDIR, TENSORPC_ENV_CM_NODEMGR_WORLD_SIZE)
+from ..typedefs import FTState, FTSSHServerArgs, FTStatus, SSHStatus, CmdStatus, MasterUIState, MasterActions
 from ..components.sshui import FaultToleranceUIMaster, FaultToleranceUIClient
 import shlex
+from tensorpc.utils.pyspyutil import PyspyTraceMode
+
 from tensorpc.utils.pyspyutil import get_all_subprocess_traceback_by_pyspy, get_process_traceback_by_pyspy, get_pyspy_style_asyncio_task_traceback, get_torchrun_traceback_by_pyspy
 
 LOGGER = rich_logging.get_logger("distssh")
@@ -103,7 +106,7 @@ class FaultToleranceSSHServer:
             master_uuid="",
             master_ip=ip,
         )
-        LOGGER.warning(f"UUID {state.uuid} for rank {cfg.rank} Assigned")
+        LOGGER.warning(f"UUID {state.uuid} (IP: {ip}:{prim.get_server_grpc_port()}) for rank {cfg.rank} Assigned")
         self._is_master = cfg.rank == self._master_rank
         if self._is_master:
             state.master_uuid = state.uuid
@@ -129,35 +132,35 @@ class FaultToleranceSSHServer:
         self._debug_panel = MasterDebugPanel(rpc_call_external=self._debug_panel_broadcast).prop(flex=1)
         workdir_p = Path(self._cfg.workdir).resolve()
 
-        self._master_ui = FaultToleranceUIMaster(self._master_rank, master_ui_state, 
+        self._master_ui = FaultToleranceUIMaster(self._master_rank, master_ui_state,
             self._terminal, self._debug_panel, prim.get_server_grpc_port(),
             self._handle_master_actions,
-            self._release_all_bkpt, 
+            self._release_all_bkpt,
             self.master_fetch_pyspy_info,
             enabled=self._is_master,
             default_path=f"{workdir_p}/cmd.sh")
 
         self._client_ui = FaultToleranceUIClient(state, self._terminal)
 
-        self._master_discovery_fn: Optional[Callable[[], Optional[tuple[str, str]]]] = None
+        self._master_discovery_fn: Callable[[], tuple[str, str] | None] | None = None
 
         self._client_robjs: dict[int, AsyncRemoteManager] = {}
-        self._master_robj: Optional[AsyncRemoteManager] = None
+        self._master_robj: AsyncRemoteManager | None = None
 
-        self._loop_task: Optional[asyncio.Task] = None
-        self._cmd_task: Optional[CmdTaskState] = None
+        self._loop_task: asyncio.Task | None = None
+        self._cmd_task: CmdTaskState | None = None
 
         self._disconnect_retry_count = 0
 
-        self._cur_logger: Optional[SSHEventLogger] = None
-        self._root_logger: Optional[SSHEventLogger] = None
+        self._cur_logger: SSHEventLogger | None = None
+        self._root_logger: SSHEventLogger | None = None
 
         self._cmd_start_ts: int = 0
 
         self._master_lock = asyncio.Lock()
         self._fast_wakeup_event = asyncio.Event()
 
-    @property 
+    @property
     def state(self):
         if self._is_master:
             return self._master_ui.dm.model.client_states[self._master_rank]
@@ -167,10 +170,12 @@ class FaultToleranceSSHServer:
     def _get_init_cmds(self):
         workdir_p = Path(self._cfg.workdir).resolve()
         init_cmds = [
-            f" export {TENSORPC_ENV_DISTSSH_URL_WITH_PORT}=localhost:{prim.get_server_grpc_port()}\n",
-            f" export {TENSORPC_ENV_DISTSSH_WORKDIR}={str(workdir_p)}\n",
-            f" export {TENSORPC_ENV_DISTSSH_RANK}={self._cfg.rank}\n",
-            f" export {TENSORPC_ENV_DISTSSH_WORLD_SIZE}={self._cfg.world_size}\n",
+            f" export {TENSORPC_ENV_CM_NODEMGR_URL_WITH_PORT}=localhost:{prim.get_server_grpc_port()}\n",
+            f" export {TENSORPC_ENV_CM_NODEMGR_WORKDIR}={str(workdir_p)}\n",
+            f" export {TENSORPC_ENV_CM_NODEMGR_RANK}={self._cfg.rank}\n",
+            f" export {TENSORPC_ENV_CM_NODEMGR_WORLD_SIZE}={self._cfg.world_size}\n",
+            f" export {TENSORPC_ENV_CM_NODEMGR_BACKEND}=distssh\n",
+
         ]
         if self._cfg.env_fwd_re != "":
             # use re to capture env thatt need to forward to ssh
@@ -192,7 +197,7 @@ class FaultToleranceSSHServer:
         await self._terminal.connect_with_new_desc(self._conn_desc, init_cmds=init_cmds,
             term_line_event_callback=self._line_event_cb)
         term_state = self._terminal.get_current_state()
-        assert term_state is not None 
+        assert term_state is not None
         self._debug_panel.set_parent_pid(term_state.pid)
         file_name = workdir_p / "sync" / f"distssh-rank-{self.state.rank}.json"
         if not workdir_p.exists():
@@ -221,9 +226,9 @@ class FaultToleranceSSHServer:
         else:
             self._client_ui.dm.model.port = prim.get_server_grpc_port()
         self._loop_task = asyncio.create_task(self._heartbeat_loop())
-        self._master_state_backup_path: Optional[Path] = None 
+        self._master_state_backup_path: Path | None = None
         if self._is_master:
-            workdir = Path(self._cfg.workdir) 
+            workdir = Path(self._cfg.workdir)
             # if not workdir.exists():
             #     workdir.mkdir(parents=True, exist_ok=True, mode=0o755)
             fs_backend = DraftSimpleFileStoreBackend(workdir, verbose_fs=False, with_bak=True)
@@ -267,14 +272,14 @@ class FaultToleranceSSHServer:
     async def _debug_panel_broadcast(self, key: str, *args, **kwargs):
         exclude_rank = self.state.rank
         if self._is_master:
-            await self.master_debug_panel_broadcast(key, *args, exclude_rank=exclude_rank, **kwargs) 
+            await self.master_debug_panel_broadcast(key, *args, exclude_rank=exclude_rank, **kwargs)
         else:
             if self._master_robj is not None:
                 try:
                     await self._master_robj.remote_call(get_service_key_by_type(FaultToleranceSSHServer, "master_debug_panel_broadcast"), key, *args, exclude_rank=exclude_rank, **kwargs)
                 except:
                     traceback.print_exc()
-                    self._master_robj = None 
+                    self._master_robj = None
                     LOGGER.warning(f"Master disconnected")
                     async with self._client_ui.dm.draft_update() as draft:
                         draft.status = FTStatus.MASTER_DISCONNECTED
@@ -317,13 +322,13 @@ class FaultToleranceSSHServer:
         else:
             await self._master_call_all_client(get_service_key_by_type(FaultToleranceSSHServer, "handle_misc_actions"), set(), act)
             await self.handle_misc_actions(act)
-            # return res 
+            # return res
 
     def _master_check_is_all_ssh_idle_or_err(self):
         for client_state in self._master_ui.dm.model.client_states:
             if client_state.ssh_status != SSHStatus.IDLE and client_state.ssh_status != SSHStatus.ERROR:
-                return False 
-        return True 
+                return False
+        return True
 
     def start_logging(self, logdir: str, open_mode: str = "a"):
         # real logger will be created when a command started, and reset
@@ -373,7 +378,7 @@ class FaultToleranceSSHServer:
                     child.terminate()
                 else:
                     child.kill()
-        
+
     def _num_client_robj_is_valid(self):
         if self._is_master:
             return len(self._client_robjs) == self._cfg.world_size - 1
@@ -399,11 +404,11 @@ class FaultToleranceSSHServer:
             return {"" : res_dict}
         if mode == PyspyTraceMode.LOCAL_AIO_TASKS:
             res = get_pyspy_style_asyncio_task_traceback()
-            # import rich 
+            # import rich
             # rich.print(res)
             return {"" : res}
         state = self._terminal.get_current_state()
-        assert state is not None 
+        assert state is not None
         pid = state.pid
         if mode == PyspyTraceMode.PYTORCH_DISTRIBUTED or mode == PyspyTraceMode.PYTORCH_LOCAL:
             try:
@@ -420,7 +425,7 @@ class FaultToleranceSSHServer:
             # only pytorch mode collect all rank.
             client_res = await self._master_call_all_client(get_service_key_by_type(FaultToleranceSSHServer, "fetch_pyspy_info"), set(), mode)
             if client_res is None:
-                return None 
+                return None
             for rank, r in client_res.items():
                 for v in r.values():
                     for pid, info in v.items():
@@ -429,9 +434,9 @@ class FaultToleranceSSHServer:
         for v in root_pyspy_info.values():
             for pid, info in v.items():
                 res[(self._master_rank, pid)] = info
-        return res 
+        return res
 
-    async def _master_call_all_client(self, key: str, exclude_ranks: set[int], *args, rpc_timeout: Optional[int] = None, rpc_is_health_check: bool = False, **kwargs):
+    async def _master_call_all_client(self, key: str, exclude_ranks: set[int], *args, rpc_timeout: int | None = None, rpc_is_health_check: bool = False, **kwargs):
         async with self._master_lock:
             is_all_worker_conn = self._num_client_robj_is_valid()
             tasks = []
@@ -463,18 +468,18 @@ class FaultToleranceSSHServer:
                         res_dict[rank] = r
                 if has_disconnect or not is_all_worker_conn:
                     draft.client_states[self._master_rank].status = FTStatus.WORKER_DISCONNECTED
-                    return None 
+                    return None
                 else:
                     return res_dict
 
     async def _master_run_cmd(self, cmd: str):
-        assert self._cmd_task is None, "master can only run one command at a time, shutdown it first." 
+        assert self._cmd_task is None, "master can only run one command at a time, shutdown it first."
         cmd = cmd.rstrip()
         if self.state.status != FTStatus.OK or not self._num_client_robj_is_valid():
             raise RuntimeError("master is not in OK state")
         for client_state in self._master_ui.dm.model.client_states:
             if client_state.ssh_status != SSHStatus.IDLE and client_state.ssh_status != SSHStatus.ERROR:
-                raise RuntimeError(f"worker {client_state.rank} is not in IDLE state")  
+                raise RuntimeError(f"worker {client_state.rank} is not in IDLE state")
         async with self._master_ui.dm.draft_update() as draft:
             draft.cmd_status = CmdStatus.RUNNING
         res = await self._master_call_all_client(get_service_key_by_type(FaultToleranceSSHServer, "client_run_cmd"), set(), cmd)
@@ -483,14 +488,14 @@ class FaultToleranceSSHServer:
             self._cmd_task = CmdTaskState(asyncio.create_task(self._cmd_waiter(cmd, exit_ev)), exit_ev)
         return res
 
-    async def _set_perf_data(self, rpc_done_ev: Optional[asyncio.Event], step: int, data: Union[list[list[dict]], bytes], metadata: list[Any], scale: Optional[float] = None):
+    async def _set_perf_data(self, rpc_done_ev: asyncio.Event | None, step: int, data: list[list[dict]] | bytes, metadata: list[Any], scale: float | None = None):
         if rpc_done_ev is not None:
             await rpc_done_ev.wait()
         if isinstance(data, bytes):
             data = json_load_from_bytes(data)
         return await self._debug_panel.perf_monitor.append_perf_data(step, data, metadata, scale)
 
-    def set_perf_data(self, step: int, data: Union[list[list[dict]], bytes], metadata: list[Any], scale: Optional[float] = None):
+    def set_perf_data(self, step: int, data: list[list[dict]] | bytes, metadata: list[Any], scale: float | None = None):
         if self._is_master:
             asyncio.create_task(self._set_perf_data(prim.get_async_rpc_done_event(), step, data, metadata, scale))
 
@@ -519,7 +524,7 @@ class FaultToleranceSSHServer:
                 f"state: {ft_state.status}")
 
     async def client_run_cmd(self, cmd: str):
-        assert self._cmd_task is None, "master can only run one command at a time" 
+        assert self._cmd_task is None, "master can only run one command at a time"
         if self.state.status != FTStatus.OK:
             raise RuntimeError("worker is not in OK state")
         exit_ev = asyncio.Event()
@@ -531,8 +536,8 @@ class FaultToleranceSSHServer:
             await self._terminal.send_ctrl_c()
 
 
-    async def _client_set_worker_state(self, wait_ev: Optional[asyncio.Event] = None, handle_restart: bool = True):
-        assert self._master_robj is not None 
+    async def _client_set_worker_state(self, wait_ev: asyncio.Event | None = None, handle_restart: bool = True):
+        assert self._master_robj is not None
         try:
             master_ftstate = await self._master_robj.remote_call(get_service_key_by_type(FaultToleranceSSHServer, "set_worker_state"), self.state)
             if handle_restart:
@@ -544,15 +549,15 @@ class FaultToleranceSSHServer:
             self.state.master_ip = master_ftstate.master_ip
         except:
             traceback.print_exc()
-            self._master_robj = None 
+            self._master_robj = None
             LOGGER.warning(f"Master disconnected")
             async with self._client_ui.dm.draft_update() as draft:
                 draft.status = FTStatus.MASTER_DISCONNECTED
 
 
-    async def _cmd_shutdown_sequence(self, try_cancel_and_term: bool = True, wait_ev: Optional[asyncio.Event] = None):
+    async def _cmd_shutdown_sequence(self, try_cancel_and_term: bool = True, wait_ev: asyncio.Event | None = None):
         if wait_ev is None:
-            assert self._cmd_task is not None 
+            assert self._cmd_task is not None
             wait_ev = self._cmd_task.event
         if try_cancel_and_term:
             # 1. send ctrl c
@@ -567,7 +572,7 @@ class FaultToleranceSSHServer:
                     if i == self._cfg.cmd_ctrl_c_retry - 1:
                         raise RuntimeError("ctrl-c timeout")
                 # except asyncio.CancelledError:
-                #     return 
+                #     return
             # 2. send sigterm to all subprocess of ssh process
             self._term_or_kill_all_ssh_child(True)
             try:
@@ -577,14 +582,14 @@ class FaultToleranceSSHServer:
             except asyncio.TimeoutError:
                 LOGGER.warning(f"sigterm timeout, perform kill.")
             # except asyncio.CancelledError:
-            #     return 
+            #     return
 
         # 3. send sigkill to all subprocess of ssh process
         self._term_or_kill_all_ssh_child(False)
         # try:
         await wait_ev.wait()
         # except asyncio.CancelledError:
-        #     return 
+        #     return
 
     def _get_active_logger(self):
         if self._cur_logger is not None:
@@ -607,9 +612,9 @@ class FaultToleranceSSHServer:
         LOGGER.warning("Launch command:")
         rich.print(cmd)
         ssh_state = self._terminal.get_current_state()
-        assert ssh_state is not None 
+        assert ssh_state is not None
         shell_info = ssh_state.shell_info
-        assert shell_info is not None 
+        assert shell_info is not None
         if shell_info.type == "zsh":
             shell_file_path = Path(self._cfg.workdir) / "sync" / f"_distssh-rank-cmd-{self.state.rank}.zsh"
             with shell_file_path.open("w") as f:
@@ -642,11 +647,11 @@ class FaultToleranceSSHServer:
             run_cmd_task = asyncio.create_task(self._terminal.ssh_command_rpc(cmd), name="cmd task")
             if self._is_master:
                 async with self._master_ui.dm.draft_update() as draft:
-                    draft.client_states[self._master_rank].cur_cmd = cmd 
+                    draft.client_states[self._master_rank].cur_cmd = cmd
                     draft.client_states[self._master_rank].ssh_status = SSHStatus.RUNNING
             else:
                 async with self._client_ui.dm.draft_update() as draft:
-                    draft.cur_cmd = cmd 
+                    draft.cur_cmd = cmd
                     draft.ssh_status = SSHStatus.RUNNING
             if not self._is_master:
                 await self._client_set_worker_state(wait_ev=exit_ev)
@@ -657,7 +662,7 @@ class FaultToleranceSSHServer:
                 await cancel_task(run_cmd_task)
                 # TODO use ctrl-c->terminal->kill sequence
                 await self._terminal.disconnect()
-                return 
+                return
 
             assert run_cmd_task in done, "run_cmd_task should be done"
             res = run_cmd_task.result()
@@ -836,7 +841,7 @@ class FaultToleranceSSHServer:
                     if shutdown_ev_task in done:
                         await cancel_task(sleep_task)
                         await cancel_task(fast_wakeup_task)
-                        break 
+                        break
                     if fast_wakeup_task in done:
                         self._fast_wakeup_event.clear()
                         fast_wakeup_task = asyncio.create_task(
@@ -864,7 +869,7 @@ class FaultToleranceSSHServer:
                                 if not client_st.is_master and client_st.rank not in self._client_robjs:
                                     disconnected_ranks.append(client_st.rank)
                             self._disconnect_retry_count += 1
-                            LOGGER.warning("master wait for all worker retry: %d/%d, disconnected ranks: %s", 
+                            LOGGER.warning("master wait for all worker retry: %d/%d, disconnected ranks: %s",
                                 self._disconnect_retry_count, self._cfg.disconnect_total_retry, str(disconnected_ranks))
                             if self._disconnect_retry_count > self._cfg.disconnect_total_retry:
                                 LOGGER.warning("master wait for all worker timeout, exit.")
@@ -885,7 +890,7 @@ class FaultToleranceSSHServer:
                         return_when=asyncio.FIRST_COMPLETED)
                     if shutdown_ev_task in done:
                         await cancel_task(sleep_task)
-                        break 
+                        break
                     LOGGER.info("Worker Heartbeat|status: %s.", self.state.status.name)
                     if self.state.status == FTStatus.OK:
                         if self._master_robj is None:
@@ -894,7 +899,7 @@ class FaultToleranceSSHServer:
                                 LOGGER.warning(f"Master disconnected")
                                 async with self._client_ui.dm.draft_update() as draft:
                                     draft.status = FTStatus.MASTER_DISCONNECTED
-                                continue 
+                                continue
                             else:
                                 LOGGER.warning(f"Master {robj.url} connected")
                                 self._master_robj = robj
@@ -926,12 +931,12 @@ class FaultToleranceSSHServer:
 
         except:
             LOGGER.warning("heartbeat loop exception", exc_info=True)
-            raise 
+            raise
         finally:
             print("heartbeat loop exit")
 
     def is_user_control_enabled(self):
-        """pth control point will access this value and 
+        """pth control point will access this value and
         enter breakpoint when set.
         """
         return self.state.is_user_control_enabled
@@ -943,3 +948,6 @@ class FaultToleranceSSHServer:
             return self._master_ui.dm.model.client_states[rank]
         else:
             return self._client_ui.dm.model
+
+    def list_all_debug_servers(self):
+        return list_all_dbg_server_in_machine()

@@ -17,17 +17,17 @@ class PointerEvent:
     clientWidth: NumberType
     clientHeight: NumberType
     button: int
-    id: Optional[str] = None
-    deltaMode: Optional[int] = None
-    deltaX: Optional[NumberType] = None
-    deltaY: Optional[NumberType] = None
-    deltaZ: Optional[NumberType] = None
-    movementX: Optional[NumberType] = None
-    movementY: Optional[NumberType] = None
+    id: str | None = None
+    deltaMode: int | None = None
+    deltaX: NumberType | None = None
+    deltaY: NumberType | None = None
+    deltaZ: NumberType | None = None
+    movementX: NumberType | None = None
+    movementY: NumberType | None = None
 
 @dataclasses.dataclass
 class KeyboardEvent:
-    code: str 
+    code: str
     altKey: bool
     ctrlKey: bool
     metaKey: bool
