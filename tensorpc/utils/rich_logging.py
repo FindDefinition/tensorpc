@@ -1,7 +1,7 @@
 from typing import Optional
 from rich.logging import RichHandler
 from tensorpc.constants import TENSORPC_ENABLE_RICH_LOG
-import logging 
+import logging
 from logging import Handler, LogRecord
 from rich.text import Text
 
@@ -14,7 +14,7 @@ TENSORPC_LOGGING_OVERRIDED_PATH_LINENO_KEY = "__tensorpc_overrided_path_lineno_k
 # )
 
 class ModifiedRichHandler(RichHandler):
-    """A custom rich handler that add ability to override the path and 
+    """A custom rich handler that add ability to override the path and
     lineno of the log record.
     """
     def get_level_text(self, record: LogRecord):
@@ -45,8 +45,9 @@ def get_logger(name: str, level: str = "WARNING", show_path: bool = False, log_t
     logger = logging.getLogger(name)
     if logger.handlers:
         for handler in logger.handlers:
-            if isinstance(handler, ModifiedRichHandler):
-                # already initialized
+            # The two compilers use independent handler classes on one logger.
+            if isinstance(handler, ModifiedRichHandler) or (
+                    name == "pfl" and isinstance(handler, RichHandler)):
                 return logger
     logger.setLevel(level)
     formatter = logging.Formatter("%(name)s|%(message)s")
@@ -60,4 +61,3 @@ def get_logger(name: str, level: str = "WARNING", show_path: bool = False, log_t
         logger.addHandler(ch)
     logger.propagate = False
     return logger
-

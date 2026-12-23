@@ -21,6 +21,7 @@ classifiers = [
 ]
 dynamic = ["version"]
 dependencies = [
+    "pflang>=0.1.0",
     "protobuf>=3.18.0",
     "grpcio>=1.48.2",
     "grpcio-tools>=1.48.2",
