@@ -24,62 +24,23 @@ from pathlib import Path
 from typing import (Any, Callable, Deque, Dict, List, Optional, Set, Tuple,
                     Type, Union)
 import time
-from typing_extensions import TypeAlias
 import importlib.machinery
+
+from pflang.moduleid import (
+    get_function_qualname as get_function_qualname,
+    get_module_id_of_type as get_module_id_of_type,
+    get_mro_qualnames_of_type as get_mro_qualnames_of_type,
+    get_object_type_from_module_id as get_object_type_from_module_id,
+    get_qualname_of_type as get_qualname_of_type,
+    is_lambda as is_lambda,
+    is_valid_function as is_valid_function,
+    loose_isinstance as loose_isinstance,
+)
 from tensorpc.constants import TENSORPC_FILE_NAME_PREFIX
 
 
-def get_qualname_of_type(klass: type | Callable) -> str:
-    module = klass.__module__
-    if module == 'builtins':
-        return klass.__qualname__  # avoid outputs like 'builtins.str'
-    return module + '.' + klass.__qualname__
-
-def get_module_id_of_type(klass: type | Callable) -> str:
-    module = klass.__module__
-    if module == 'builtins':
-        return klass.__qualname__  # avoid outputs like 'builtins.str'
-    return module + '::' + "::".join(klass.__qualname__.split("."))
-
-def get_mro_qualnames_of_type(klass: type) -> set[str]:
-    mros = inspect.getmro(klass)
-    return set(get_qualname_of_type(mro) for mro in mros)
-
-
-def is_lambda(obj: Callable):
-    if not inspect.isfunction(obj) and not inspect.ismethod(obj):
-        return False
-    return "<lambda>" in obj.__qualname__
-
 def is_tensorpc_fname(fname: str):
     return fname.startswith(f"<{TENSORPC_FILE_NAME_PREFIX}") and fname.endswith(">")
-
-def is_valid_function(obj: Callable):
-    return inspect.isfunction(obj) or inspect.ismethod(obj)
-
-
-def get_function_qualname(obj: Callable):
-    return obj.__qualname__
-
-
-if sys.version_info >= (3, 10):
-    _ClassInfo: TypeAlias = type | types.UnionType | tuple["_ClassInfo", ...]
-else:
-    _ClassInfo: TypeAlias = type | tuple["_ClassInfo", ...]
-
-
-def loose_isinstance(obj, _class_or_tuple: _ClassInfo):
-    """for reloaded code, the type of obj may be different from the
-    type of the class in the current module.
-    """
-    obj_qnames = get_mro_qualnames_of_type(type(obj))
-    if not isinstance(_class_or_tuple, (list, tuple)):
-        _class_or_tuple = (_class_or_tuple, )
-
-    for c in _class_or_tuple:
-        if get_qualname_of_type(c) in obj_qnames:
-            return True
-    return False
 
 
 @dataclasses.dataclass
@@ -286,21 +247,6 @@ def get_obj_type_meta(obj_type) -> TypeMeta | None:
     return TypeMeta(module_import_path, local_import_path,
                     not is_standard_module, is_in_memory)
 
-
-def get_object_type_from_module_id(module_id: str):
-    """Get object type from module id."""
-    module_key = module_id.split("::")[0]
-    mod = importlib.import_module(module_key)
-
-    local_key = "::".join(module_id.split("::")[1:])
-    module_dict = mod.__dict__
-    if module_dict is None:
-        return None
-    parts = local_key.split("::")
-    obj = module_dict[parts[0]]
-    for part in parts[1:]:
-        obj = getattr(obj, part)
-    return obj
 
 def import_dynamic_func(func_id_or_code: str, is_func_id: bool):
     """Import runtime func from function id (mod1.mod2.mod3::SubClass::Func) or
