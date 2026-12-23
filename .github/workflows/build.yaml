@@ -3,11 +3,12 @@ name: build
 
 on:
   push:
-    branches:
-      - master
-      - develop
-    tags:
-      - '*'
+    branches: [main]
+  pull_request:
+    branches: [main]
+  release:
+    types:
+      - published
   
 jobs:
   build-windows:
@@ -16,9 +17,9 @@ jobs:
       matrix:
         python-version: ['3.10', '3.11', '3.12', "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@master
+      - uses: actions/checkout@v7
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v2
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - uses: ilammy/msvc-dev-cmd@v1
@@ -36,9 +37,9 @@ jobs:
         python-version: ['3.10', '3.11', '3.12', "3.13", "3.14"]
 
     steps:
-      - uses: actions/checkout@master
+      - uses: actions/checkout@v7
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 
@@ -65,8 +66,14 @@ jobs:
           .
 
       - name: Publish a Python distribution to PyPI
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags') && matrix.python-version == 3.12
-        uses: pypa/gh-action-pypi-publish@master
+        # GitHub reports the accounts involved, but not the client they used.
+        if: >-
+          github.event_name == 'release' &&
+          github.event.action == 'published' &&
+          github.event.sender.type == 'User' &&
+          github.event.release.author.type == 'User' &&
+          matrix.python-version == '3.12'
+        uses: pypa/gh-action-pypi-publish@release/v1
         with:
           user: __token__
           password: ${{ secrets.pypi_password }}
