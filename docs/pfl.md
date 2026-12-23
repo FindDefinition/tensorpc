@@ -2,7 +2,15 @@
 
 PFL is a statically typed subset of Python. You write ordinary Python functions; the parser turns them into a PFL AST that backends can compile (most often JavaScript for DataModel / frontend handlers) or interpret (`PFLAsyncRunner`, `pflpath.search`).
 
-Source: `tensorpc/core/pfl`. Tests: `test/pfl`.
+Installing TensorPC also installs the `pflang` compiler from PyPI (version
+0.1.0 or later). To work on both projects locally, install the sibling
+checkout with `python -m pip install -e ../pflang`.
+Existing imports such as `from tensorpc.core import pfl` use that compiler.
+TensorPC registers its JS, Motion Canvas, NumPy, Perfetto and path bindings
+from `tensorpc/core/pfl_extensions`. Both import paths share one registry.
+
+Run `python -m pytest -q test/pfl test/apps/adv test/pfl_extensions` to check
+the compiler integration.
 
 ## Why it exists
 
@@ -33,7 +41,7 @@ Optional narrowing (`x is not None`, `and` / `or` short-circuit, `not`, `while`,
 
 **Not OK (examples):** `set` literals, `try` / `with` / `async`, comprehensions, generators, `lambda`, arbitrary imports inside the function, most stdlib, runtime unions.
 
-Parse config lives in `PFLParseConfig` (`tensorpc/core/pfl/core.py`). The JS backend (`tensorpc/core/pfl/backends/js.py`) sets slice, dynamic empty containers, tuple-assign homogeneity, and optional narrowing.
+Parse config lives in `PFLParseConfig` (`pflang.core`). The JS backend (`pflang.backends.js`) sets slice, dynamic empty containers, tuple-assign homogeneity, and optional narrowing.
 
 ## How to write PFL functions
 
