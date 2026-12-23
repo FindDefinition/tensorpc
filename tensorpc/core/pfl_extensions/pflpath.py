@@ -2,6 +2,10 @@ from collections.abc import Mapping, Sequence
 import inspect
 from typing import Any, Union
 
+from tensorpc.utils.perfetto_colors import (
+    create_slice_name as create_slice_name,
+    perfetto_string_to_color as perfetto_string_to_color,
+)
 from pflang.tree_id import UniqueTreeId
 from pflang.parser import parse_expr_string_to_pfl_ast, pfl_ast_to_dict
 from . import js

@@ -1,5 +1,20 @@
 """TensorPC's extended JS namespace for use with pflang."""
 
+# Preserve the names previously importable from tensorpc.core.pfl.backends.js.
+import math as math
+import random as random
+import struct as struct
+from typing import (Callable as Callable, Optional as Optional, TypeVar as TypeVar,
+                    Union as Union)
+from typing_extensions import Self as Self
+
+from pflang import (PFLCompileFuncMeta as PFLCompileFuncMeta, PFLExprInfo as PFLExprInfo,
+                    PFLExprType as PFLExprType, PFLParseConfig as PFLParseConfig,
+                    configure_std_func as configure_std_func, mark_meta_infer as mark_meta_infer,
+                    mark_pfl_compilable as mark_pfl_compilable, register_backend as register_backend)
+from pflang.backends.js import T as T
+from tensorpc.utils import perfetto_colors as perfetto_colors
+
 import dataclasses
 import time
 from typing import Any, overload
