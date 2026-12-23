@@ -3,9 +3,9 @@ name: build
 
 on:
   push:
-    branches:
-      - master
-      - develop
+    branches: [main]
+  pull_request:
+    branches: [main]
   release:
     types:
       - published
